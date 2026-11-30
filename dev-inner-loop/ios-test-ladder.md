@@ -7,11 +7,12 @@ session re-verify.
 | Rung      | Cost    | What it sees                                         |
 | --------- | ------- | ---------------------------------------------------- |
 | Host      | ~1 s    | Pure logic in a Swift package, `swift test`          |
-| Simulator | minutes | The app running: launch hooks, assertions on the log |
+| Simulator | minutes | App behavior in a simulated environment              |
 | Device    | a human | Camera, sensors, signing, real iCloud, feel          |
 
-Simulator checks assert on log events (`jq` over the session log, see `device-debug-loop.md`), not on
-screenshots or UI automation.
+For launch-hook smoke checks, assert on log events (`jq` over the session log, see `device-debug-loop.md`).
+For XCTest UI batches, follow the
+[ios-codev simulator guidance](../skills/ios-codev/SKILL.md#look-things-up-dont-guess).
 
 ## Simulator hooks instead of tapping
 
