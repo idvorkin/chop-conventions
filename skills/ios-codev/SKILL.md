@@ -138,6 +138,18 @@ This is the one copy; each repo's AGENTS.md points here.
     every category the tests touch, and switch categories off one at a time with a full test run after each: Context
     Grabber lost three UI test classes in one night to `widgets` and to `linkd` (the App Intents index, inside
     `other`) being off.
+  - **Run each test on the slimmest simulator it can pass on** (Igor, 2026-11-30: "split tests for what it needs so
+    that we can maintain minimum size"). One fat keep-list for every lane wastes the saving. Instead:
+    - The repo keeps a **needs manifest**: each test group (a UI test class, or a named set of them) maps to the
+      simslim categories and daemons it needs (`widgets` plus `com.apple.linkd` for widget intents, `health`,
+      `siri` for dictation, `icloud`, `photos`). Commit each profile as a simslim JSON and apply it with
+      `simslim on <udid> --profile <file>`.
+    - A group that declares nothing runs on a **fully slim** simulator. That is the default lane, and most tests
+      belong there.
+    - A **profile simulator** exists only for a group that needs one, slimmed to exactly that profile and no
+      more. Tests run grouped by profile, so each needs-set boots once.
+    - A new test that touches a service declares it in the manifest, and the host rung fails a test the manifest
+      doesn't name (like context-grabber's `mic-tests.txt` check for tests that open the mic).
   - A repo's own one-simulator and build-lane rules still apply on top.
 
 ## A repo joins: checklist
@@ -160,6 +172,8 @@ practice this today; `—` is a gap, not a decision.
 | no-mistakes gate, host-only test step                        | yes                                      | yes                                    | yes                         |
 | device ids out of the repo (gitignored `*.local` or env)     | yes                                      | —                                      | —                           |
 | BugKit linked; reports filed by its listener, not by hand    | listener                                 | `bugs-monitor.sh` + `file-bugs`        | listener (`mac_dir`)        |
+| AGENTS.md points at this skill                               | yes                                      | yes                                    | —                           |
+| simulator needs manifest; tests split by what they need      | partial: one keep-list for every lane    | —                                      | —                           |
 
 The scripts are per-repo, not shared tools: `story-ids.py` names its canonical remote, and the lane scripts know
 the repo's schemes. Copy and adapt the reference; extract a shared version when a second repo needs the same one.
