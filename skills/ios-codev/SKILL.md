@@ -130,26 +130,27 @@ This is the one copy; each repo's AGENTS.md points here.
   - The simulator itself: Apple's own CLIs. `xcodebuild` builds and runs the app and its tests;
     `xcrun simctl` boots, installs, launches and screenshots (`xcrun simctl io booted screenshot out.png`).
   - Write small, targeted tests and run only those, not the full UI suite.
-  - One simulator per agent, deleted when it finishes, slimmed with [simslim](https://github.com/MobAI-App/simslim)
-    (`brew install mobai-app/tap/simslim`, then `simslim on <udid> --except <what the app's tests need>`).
+  - One simulator per agent, deleted when it finishes. Slim it through the repo's wrapper with
+    [simslim](https://github.com/MobAI-App/simslim) (`brew install mobai-app/tap/simslim`).
     It stops daemons and saves memory, not time or disk. Measured paired on one iPad simulator (2026-11-25,
     slim and stock alternated): idle processes 214 → 120 and summed RSS 29.9 → 16.6 GB (about -45%), test
-    wall time unchanged, disk unchanged. So it buys more booted simulators per Mac, not faster tests. Keep on
-    every category the tests touch, and switch categories off one at a time with a full test run after each: Context
-    Grabber lost three UI test classes in one night to `widgets` and to `linkd` (the App Intents index, inside
-    `other`) being off.
+    wall time unchanged, disk unchanged. So it buys more booted simulators per Mac, not faster tests. Context
+    Grabber lost three UI test classes in one night when `widgets` and `linkd` (the App Intents index, inside
+    `other`) were off.
   - **Run each test on the slimmest simulator it can pass on** (Igor, 2026-11-30: "split tests for what it needs so
     that we can maintain minimum size"). One fat keep-list for every lane wastes the saving. Instead:
     - The repo keeps a **needs manifest**: each test group (a UI test class, or a named set of them) maps to the
       simslim categories and daemons it needs (`widgets` plus `com.apple.linkd` for widget intents, `health`,
-      `siri` for dictation, `icloud`, `photos`). Commit each profile as a simslim JSON and apply it with
-      `simslim on <udid> --profile <file>`.
-    - A group that declares nothing runs on a **fully slim** simulator. That is the default lane, and most tests
-      belong there.
-    - A **profile simulator** exists only for a group that needs one, slimmed to exactly that profile and no
-      more. Tests run grouped by profile, so each needs-set boots once.
-    - A new test that touches a service declares it in the manifest, and the host rung fails a test the manifest
-      doesn't name (like context-grabber's `mic-tests.txt` check for tests that open the mic).
+      `siri` for dictation, `icloud`, `photos`). Commit each profile as a simslim JSON.
+    - Groups with no service needs use the **fully slim** default profile with empty `except` and `keep` lists.
+      Most tests belong there. A service profile keeps only the categories and daemons its groups declare.
+      Batch groups that share a profile so they can test on the same boot.
+    - The repo's wrapper applies the batch's profile with `simslim on <udid> --profile <file>`, then runs the
+      tests on that same UDID, passing `-parallel-testing-enabled NO` to `xcodebuild`. Xcode's parallel workers
+      boot stock clones.
+    - Declare every service a new test uses in its group's manifest entry. The host rung fails a service-using
+      test if its group's entry or the profile it runs on omits any required category or daemon. Follow the lead
+      of context-grabber's `mic-tests.txt` check for tests that open the mic.
   - A repo's own one-simulator and build-lane rules still apply on top.
 
 ## A repo joins: checklist
