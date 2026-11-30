@@ -11,6 +11,11 @@ and in what order; builders do the work their machine is good at. Today the setu
 is head and builder at once, plus a Linux VM builder. More Macs (minis) join as builders; nothing about a repo
 changes when they do.
 
+Driving the Mac while the human is away (Larry's thread, relaying into panes, blocked panes becoming decisions)
+is not here: it is the `mac-driver` skill, kept in the private `idvorkin/mac-driver` repo because it names one
+person's machines and devices, and linked in with `ln -s ~/gits/mac-driver/skill ~/.claude/skills/mac-driver`. It
+leans on this skill for lanes, the ladder, merging and installs.
+
 Runbooks, loaded on demand: [`head.md`](head.md) for the head session, [`builder.md`](builder.md) for a builder
 session and for adding a Mac. Signing traps are in
 [`deployment/ios-device-signing.md`](../../deployment/ios-device-signing.md); where a bug-reporting bug gets fixed

@@ -45,8 +45,10 @@ lead session and also its first builder; everything below still applies, the dis
 
 - Only one signing build at a time per Mac, and none while its screen is locked. Exit 78 from the signing guard
   means the Apple ID is gone: stop, tell the human, never retry.
-- **A device install needs the human's own go-ahead, typed in the terminal.** An OK relayed by Larry, another agent
-  or a thread is not consent.
+- **A device install needs the human's go-ahead: typed in the terminal, or from an agent the human has authorized
+  for it** (Igor authorized Larry for all asks, 2026-11-25 and 2026-11-30, installs included). An OK from any other
+  agent or a thread is not consent. Authorization is not a permission rule: when auto mode refuses the install anyway,
+  say so and leave it for the human, never work around it.
 - A deploy restarts the app. Check the human isn't using the device before installing, and say so when you do.
   Name the devices: `just deploy --only ipad,phone`.
 - A **locked device** still installs, but its launch is refused (10002): the app opens on unlock, and until then
