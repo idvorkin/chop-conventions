@@ -4,11 +4,11 @@ Verify every change on the cheapest rung that can see it, and **name the rung** 
 comment and the handoff ("verified on the simulator, not on the phone"). An unnamed rung makes the next
 session re-verify.
 
-| Rung      | Cost    | What it sees                                         |
-| --------- | ------- | ---------------------------------------------------- |
-| Host      | ~1 s    | Pure logic in a Swift package, `swift test`          |
-| Simulator | minutes | App behavior in a simulated environment              |
-| Device    | a human | Camera, sensors, signing, real iCloud, feel          |
+| Rung      | Cost    | What it sees                                |
+| --------- | ------- | ------------------------------------------- |
+| Host      | ~1 s    | Pure logic in a Swift package, `swift test` |
+| Simulator | minutes | App behavior in a simulated environment     |
+| Device    | a human | Camera, sensors, signing, real iCloud, feel |
 
 For launch-hook smoke checks, assert on log events (`jq` over the session log, see `device-debug-loop.md`).
 For XCTest UI batches, follow the
