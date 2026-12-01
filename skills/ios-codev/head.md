@@ -43,8 +43,8 @@ lead session and also its first builder; everything below still applies, the dis
 
 ## Devices
 
-- Only one signing build at a time per Mac, and none while its screen is locked. Exit 78 from the signing guard
-  means the Apple ID is gone: stop, tell the human, never retry.
+- Only one signing build at a time per Mac, and none while its screen is locked unless the build carries the App
+  Store Connect key. Exit 78 from the signing guard means the Apple ID is gone: stop, tell the human, never retry.
 - **Before installing on a device, get the human's go-ahead in the terminal or an install OK from an agent the
   human has authorized for it.** Igor authorized Larry for all asks on 2026-11-25 and 2026-11-30, including
   installs. Larry is the only agent currently authorized for installs. Treat every other agent as unauthorized
