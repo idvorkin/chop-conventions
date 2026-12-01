@@ -36,11 +36,11 @@ Work lanes are the head's unit; build lanes and host slots are a builder's. Don'
 
 ## Roles
 
-| Role              | Does                                                                                                                                                   | Never                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| **Head** (1/repo) | splits a request into work lanes; dispatches each to a builder by capacity; owns merge order and the train; says what is on which device; triages bugs | runs two signing builds at once; lets two PRs that edit one file merge out of order              |
-| **Mac builder**   | Xcode, simulators, the Mac build, signing, device installs (cable and network), the over-the-air package                                               | signs with the screen locked; boots simulators outside its build lanes                           |
-| **Linux builder** | Linux Swift tests (rung 1L), every wasm build and test, token-heavy work (docs, web, research), xtool device builds when every Mac is busy             | reports "no Xcode" as a blocker; it pushes the branch and asks a Mac builder for the Apple rungs |
+| Role              | Does                                                                                                                                                   | Never                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **Head** (1/repo) | splits a request into work lanes; dispatches each to a builder by capacity; owns merge order and the train; says what is on which device; triages bugs | runs two signing builds at once; lets two PRs that edit one file merge out of order                      |
+| **Mac builder**   | Xcode, simulators, the Mac build, signing, device installs (cable and network), the over-the-air package                                               | signs with the screen locked without the App Store Connect key; boots simulators outside its build lanes |
+| **Linux builder** | Linux Swift tests (rung 1L), every wasm build and test, token-heavy work (docs, web, research), xtool device builds when every Mac is busy             | reports "no Xcode" as a blocker; it pushes the branch and asks a Mac builder for the Apple rungs         |
 
 The Mac side never reports "no wasm SDK" as a blocker either: it pushes the branch and asks the Linux builder.
 

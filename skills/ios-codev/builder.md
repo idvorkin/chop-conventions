@@ -19,8 +19,8 @@ the rungs its machine can climb, pushes the branch, and reports.
 - Build lanes and host slots are per machine (`BUILD_LANES`, `HOST_LANES` override the RAM and core defaults; `BUILD_LANES` has no cap, and the reference Mac
   runs six). One
   booted simulator per build lane, left booted between runs; boot only through the repo's boot wrapper.
-- Never run a signing build with the screen locked, and never wrap a recipe that takes the signing lock in a second
-  lock on it.
+- Never run a signing build with the screen locked unless it carries the App Store Connect key, and never wrap a
+  recipe that takes the signing lock in a second lock on it.
 - UI tests that open the mic need an unlocked screen; the repo's wrapper skips them on a locked one and names them
   to rerun.
 - Watch disk: each simulator boot leaves snapshots behind, and booted simulators past the RAM starve each other.
