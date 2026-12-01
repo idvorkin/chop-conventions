@@ -95,6 +95,28 @@ stream wakes the session when an answer lands.
    verified where. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
    fixed in bug-kit.
 
+## Signing without Xcode's Apple ID: an App Store Connect key
+
+Xcode keeps its Apple ID login in the data-protection keychain, which macOS won't read while the screen is locked. A
+`-allowProvisioningUpdates` build then fails and Xcode drops the account ("No Accounts"; bug-kit #53). An App Store
+Connect API key replaces that login for provisioning, and the screen lock doesn't affect it.
+
+- **A Team key, not an Individual one.** Apple's docs say individual keys can't use the provisioning endpoints. Create
+  it at App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys (it needs an Admin
+  account). Give it the least role that works: start with Developer, and raise it only if Apple refuses.
+- **One key per team, not per app.** It covers every app and the TestFlight upload.
+- **The `.p8` is the secret.** Apple lets you download it only once. Keep it outside any repository, mode 600 (the
+  machine's `~/secrets/`). If it's lost or leaked, revoke the key and make a new one. The Key ID and Issuer ID only
+  identify it. Keep all three out of public repos anyway: a repo reads them from a gitignored local file (Context
+  Grabber: `scripts/native/testflight.local` with `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`). The human's
+  assistant holds the ids and the file's location.
+- **Use:** `xcodebuild … -allowProvisioningUpdates -authenticationKeyPath <p8> -authenticationKeyID <id>
+  -authenticationKeyIssuerID <issuer>` on every call that touches provisioning (archive and export).
+- **What it doesn't cover:** codesign uses the development certificate in the login keychain. Installing on a device
+  needs no Apple credential, only a profile that lists the device. A brand-new device has to be registered once.
+- **Status (2026-12-01):** an unlocked export with only the key succeeded. The locked-screen proof comes next. Until
+  it passes, the "never sign while locked" guard stays as it is.
+
 ## Look things up, don't guess
 
 This is the one copy; each repo's AGENTS.md points here.
