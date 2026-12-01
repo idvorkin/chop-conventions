@@ -114,8 +114,10 @@ Connect API key replaces that login for provisioning, and the screen lock doesn'
   `xcodebuild … -allowProvisioningUpdates -authenticationKeyPath <p8> -authenticationKeyID <id> -authenticationKeyIssuerID <issuer>`
 - **What it doesn't cover:** codesign uses the development certificate in the login keychain. Installing on a device
   needs no Apple credential, only a profile that lists the device. A brand-new device has to be registered once.
-- **Status (2026-12-01):** an unlocked export with only the key succeeded. The locked-screen proof comes next. Until
-  it passes, the "never sign while locked" guard stays as it is.
+- **Status (2026-12-01, proven):** on a locked Mac, a keyed archive and export succeeded and published (Context
+  Grabber 4259 and 4273), and Xcode's Apple ID survived. BugKit's `signing-guard.sh` (v0.3.21) lets a build that carries
+  all three key flags through on a locked screen; "No Accounts" still stops any build. Builds without the key (cable
+  and network installs through Xcode's Apple ID) still wait for an unlock.
 
 ## Look things up, don't guess
 
