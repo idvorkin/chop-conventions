@@ -8,6 +8,9 @@ magic-monitor-native and voice-keyboard sessions, which hit (or dodged) this sev
 
 Projects come from XcodeGen (`project.yml` with `DEVELOPMENT_TEAM: 45P6D3439T`, `CODE_SIGN_STYLE: Automatic`).
 No API key, no fastlane, no manual profiles: the only credential is the Apple ID session the Xcode GUI holds.
+An App Store Connect Team key can replace that session for provisioning; see
+["Signing without Xcode's Apple ID"](../skills/ios-codev/SKILL.md#signing-without-xcodes-apple-id-an-app-store-connect-key)
+in the `ios-codev` skill.
 
 ```sh
 xcodegen generate   # after any project.yml change, or the build silently uses the old project
