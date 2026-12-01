@@ -110,8 +110,8 @@ Connect API key replaces that login for provisioning, and the screen lock doesn'
   identify it. Keep all three out of public repos anyway: a repo reads them from a gitignored local file (Context
   Grabber: `scripts/native/testflight.local` with `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`). The human's
   assistant holds the ids and the file's location.
-- **Use:** `xcodebuild … -allowProvisioningUpdates -authenticationKeyPath <p8> -authenticationKeyID <id>
-  -authenticationKeyIssuerID <issuer>` on every call that touches provisioning (archive and export).
+- **Use:** on every call that touches provisioning (archive and export):
+  `xcodebuild … -allowProvisioningUpdates -authenticationKeyPath <p8> -authenticationKeyID <id> -authenticationKeyIssuerID <issuer>`
 - **What it doesn't cover:** codesign uses the development certificate in the login keychain. Installing on a device
   needs no Apple credential, only a profile that lists the device. A brand-new device has to be registered once.
 - **Status (2026-12-01):** an unlocked export with only the key succeeded. The locked-screen proof comes next. Until
