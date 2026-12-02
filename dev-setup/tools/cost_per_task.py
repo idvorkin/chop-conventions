@@ -57,6 +57,7 @@ TOKEN_KEYS = (
     "cache_creation_input_tokens",
 )
 TASK_LINE_RE = re.compile(r"^\s*Task:\s*`?([\w-]+(?:\.\w+)*)", re.M)
+REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 CWD_RE = re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
 
 
@@ -219,6 +220,7 @@ class Scanner:
         self.turns: list[Turn] = []
         self.tool_owner: dict[str, Turn] = {}
         self.unpriced_tokens = 0
+        self.first_ts = ""
 
     def ids(self, text: str) -> list[str]:
         if self.rx is None:
@@ -239,7 +241,7 @@ class Scanner:
         return []
 
     def _new_turn(self, key: str, content, parent_tool_id=None) -> Turn:
-        text = text_of(content)
+        text = REMINDER_RE.sub("", text_of(content))
         t = Turn(key=key, parent_tool_id=parent_tool_id)
         t.task_ids, t.prompt_ids = self.task_ids(text), self.ids(text)
         self.turns.append(t)
@@ -305,6 +307,7 @@ class Scanner:
         self.unpriced_tokens += unpriced
         self.seen_msgs[mid] = (turn, dollars, unpriced)
         turn.last_ts = max(turn.last_ts, ts)
+        self.first_ts = min(self.first_ts or ts, ts)
 
     def pick(self, cands: list[str] | Counter) -> str | None:
         """The task a candidate list (in text order) or evidence counter points at."""
@@ -373,47 +376,59 @@ def stats(xs: list[float]) -> dict:
     }
 
 
-def summarize(
-    sc: Scanner, now: datetime, days: int, min_cost: float, cutoff: str
-) -> dict:
-    """Roll turns up into tasks and compute the metric. Pure: no I/O."""
-    total = sum(t.cost for t in sc.turns)
+def summarize(sc: Scanner, now: datetime, days: int, min_cost: float) -> dict:
+    """Roll turns up into tasks and compute the metric. Pure: no I/O.
+
+    A task's cost is everything the scanner priced, including the lookback
+    before the window, so a task that closed early in the window is not
+    clipped. The window only chooses which tasks count.
+    """
+    ts = lambda d: d.strftime("%Y-%m-%dT%H:%M:%S")  # noqa: E731
+    cutoff, now_s = ts(now - timedelta(days=days)), ts(now)
     by_tier = {tier: 0.0 for tier in TIERS}
     tasks: dict[str, dict] = defaultdict(lambda: {"cost": 0.0, "last": "", "turns": 0})
     for t in sc.turns:
-        by_tier[t.tier] += t.cost
+        if t.last_ts >= cutoff:
+            by_tier[t.tier] += t.cost
         if t.bead and t.cost > 0:
             k = tasks[t.bead]
             k["cost"] += t.cost
             k["turns"] += 1
             k["last"] = max(k["last"], t.last_ts)
     tasks = {b: v for b, v in tasks.items() if v["cost"] >= min_cost}
-    closed = {
-        b: v
-        for b, v in tasks.items()
-        if sc.beads[b]["status"] == "closed" and sc.beads[b]["closed_at"] >= cutoff
-    }
-    still_open = {b: v for b, v in tasks.items() if sc.beads[b]["status"] != "closed"}
+    closed, still_open, closed_earlier = {}, {}, 0
+    for b, v in tasks.items():
+        bead = sc.beads[b]
+        if bead["status"] == "closed" and cutoff < bead["closed_at"] <= now_s + "Z":
+            closed[b] = v
+        elif bead["status"] != "closed" and v["last"] >= cutoff:
+            still_open[b] = v
+        elif v["last"] >= cutoff:
+            closed_earlier += 1
     sliding = []
     for i in range(max(days - 7, 0), -1, -1):
-        end = (now - timedelta(days=i)).strftime("%Y-%m-%d")
-        start = (now - timedelta(days=i + 7)).strftime("%Y-%m-%d")
+        end = now - timedelta(days=i)
+        lo, hi = ts(end - timedelta(days=7)), ts(end) + "Z"
         xs = [
-            v["cost"]
-            for b, v in closed.items()
-            if start < sc.beads[b]["closed_at"][:10] <= end
+            v["cost"] for b, v in closed.items() if lo < sc.beads[b]["closed_at"] <= hi
         ]
-        sliding.append({"date": end, **stats(xs)})
+        sliding.append({"date": end.strftime("%Y-%m-%d"), **stats(xs)})
+    total = sum(by_tier.values())
     return {
+        "since": cutoff + "Z",
+        "priced_since": sc.first_ts,
         "total": round(total, 2),
         "by_tier": {k: round(v, 2) for k, v in by_tier.items()},
         "unpriced_tokens": sc.unpriced_tokens,
         "priced_messages": len(sc.seen_msgs),
         "closed": stats([v["cost"] for v in closed.values()]),
         "open": stats([v["cost"] for v in still_open.values()]),
-        "closed_before_window": len(tasks) - len(closed) - len(still_open),
+        "closed_before_window": closed_earlier,
         "sliding": sliding,
-        "tasks": {b: {**v, "cost": round(v["cost"], 2)} for b, v in tasks.items()},
+        "tasks": {
+            b: {**v, "cost": round(v["cost"], 2)}
+            for b, v in (closed | still_open).items()
+        },
     }
 
 
@@ -437,12 +452,19 @@ def _fmt(s: dict) -> str:
 
 
 def run_report(
-    days: int, top: int, repos: list[str], hide: str, min_cost: float, as_json: bool
+    days: int,
+    lookback: int,
+    top: int,
+    repos: list[str],
+    hide: str,
+    min_cost: float,
+    as_json: bool,
 ):
     t0 = time.time()
     now = datetime.now(timezone.utc)
-    cutoff = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
-    mtime_floor = (now - timedelta(days=days + 1)).timestamp()
+    floor = now - timedelta(days=days + lookback)
+    scan_from = floor.strftime("%Y-%m-%dT%H:%M:%S")
+    mtime_floor = floor.timestamp()
     mains = [
         p for p in PROJECTS_DIR.glob("*/*.jsonl") if p.stat().st_mtime >= mtime_floor
     ]
@@ -456,7 +478,7 @@ def run_report(
     stores = sorted({s for r in roots if (s := find_store(str(r)))})
     beads = load_beads(stores)
     prices = load_prices()
-    sc = Scanner(beads, prices, cutoff)
+    sc = Scanner(beads, prices, scan_from)
     for p in mains:
         sc.scan_file(p)
     for p in subs:  # after the mains, so every spawning Agent call is known
@@ -464,7 +486,7 @@ def run_report(
         meta = json.loads(meta_p.read_text()) if meta_p.exists() else {}
         sc.scan_file(p, meta)
     sc.attribute()
-    rep = summarize(sc, now, days, min_cost, cutoff)
+    rep = summarize(sc, now, days, min_cost)
     hide_rx = re.compile(hide, re.I) if hide else None
 
     def title(b: str) -> str:
@@ -479,7 +501,6 @@ def run_report(
         ]
         rep.update(
             window_days=days,
-            since=cutoff + "Z",
             prices_as_of=prices["as_of"],
             stores=dict(Counter(b["store"] for b in beads.values())),
         )
@@ -488,8 +509,9 @@ def run_report(
 
     total = rep["total"]
     print(
-        f"Window: last {days} days (since {cutoff}Z, dates in UTC). {len(mains)} sessions, "
-        f"{len(subs)} subagents, {rep['priced_messages']} unique messages."
+        f"Window: last {days} days (since {rep['since']}, dates in UTC). "
+        f"Priced {len(mains)} sessions and {len(subs)} subagents since "
+        f"{rep['priced_since'] or 'never'} ({rep['priced_messages']} unique messages)."
     )
     per_store = Counter(b["store"] for b in beads.values())
     print(
@@ -497,7 +519,7 @@ def run_report(
         + (", ".join(f"{k} ({v})" for k, v in per_store.items()) or "none found")
     )
     print(
-        f"Total API-equivalent cost: ${total:,.2f}  "
+        f"Window API-equivalent cost: ${total:,.2f}  "
         f"(unpriced tokens: {rep['unpriced_tokens']:,})"
     )
     for tier in TIERS:
@@ -523,7 +545,14 @@ def _build_app():
 
     @app.command()
     def main(
-        days: int = typer.Option(14, help="Window in days, by record timestamp."),
+        days: int = typer.Option(
+            14, help="Window in days: tasks that closed in it count."
+        ),
+        lookback: int = typer.Option(
+            30,
+            help="Also price this many days before the window, so a task that "
+            "closed early in the window keeps its earlier cost.",
+        ),
         top: int = typer.Option(10, help="How many of the costliest tasks to list."),
         repo: list[str] = typer.Option(
             [],
@@ -541,7 +570,7 @@ def _build_app():
     ):
         env = os.environ.get("COST_PER_TASK_REPOS", "")
         repos = repo + [r for r in env.split(os.pathsep) if r]
-        run_report(days, top, repos, hide, min_cost, json_out)
+        run_report(days, lookback, top, repos, hide, min_cost, json_out)
 
     return app
 

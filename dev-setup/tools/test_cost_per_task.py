@@ -278,19 +278,41 @@ def test_summarize_counts_closed_tasks_in_window(tmp_path):
     sc = scan(
         tmp_path,
         [
-            prompt("Task: app-1.2"),
-            assistant("m1", u),
+            # app-1.2 cost is from before the 7-day window; it still counts in full.
+            prompt("Task: app-1.2", ts="2026-11-10T00:00:00Z"),
+            assistant("m1", u, ts="2026-11-10T00:00:01Z"),
             prompt("Task: app-9"),
             assistant("m2", u),
             assistant("m3", u),
         ],
     )
     now = datetime(2026, 11, 21, tzinfo=timezone.utc)
-    rep = summarize(sc, now, days=7, min_cost=0.5, cutoff="2026-11-14T00:00:00")
+    rep = summarize(sc, now, days=7, min_cost=0.5)
     assert rep["closed"]["n"] == 1 and rep["closed"]["median"] == 4
     assert rep["open"]["n"] == 1 and rep["open"]["median"] == 8
     assert rep["sliding"] == [{"date": "2026-11-21", **rep["closed"]}]
-    assert rep["by_tier"]["task"] == pytest.approx(12)
+    assert rep["by_tier"]["task"] == pytest.approx(8)  # window activity only
+
+
+def test_sliding_row_does_not_depend_on_window_size(tmp_path):
+    u = usage(**OPUS_IN_1M)
+    sc = scan(
+        tmp_path,
+        [
+            prompt("Task: app-1.2", ts="2026-11-01T00:00:00Z"),
+            assistant("m1", u, ts="2026-11-01T00:00:01Z"),
+        ],
+    )
+    now = datetime(2026, 11, 21, tzinfo=timezone.utc)
+    short = summarize(sc, now, days=7, min_cost=0.5)["sliding"]
+    long = summarize(sc, now, days=30, min_cost=0.5)["sliding"]
+    assert short[-1] == long[-1] and short[-1]["n"] == 1
+
+
+def test_system_reminder_ids_are_ignored(tmp_path):
+    text = "<system-reminder>see app-9</system-reminder>\nlook around"
+    sc = scan(tmp_path, [prompt(text), assistant("m1", usage(**OPUS_IN_1M))])
+    assert sc.turns[0].tier == "none"
 
 
 # --- bd stores ---------------------------------------------------------------

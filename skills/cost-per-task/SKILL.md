@@ -27,19 +27,20 @@ nice -n 19 "$CHOP/dev-setup/tools/cost_per_task.py" --days 14
 
 From the chop-conventions checkout, `just cost-per-task --days 14` does the same.
 
-| Flag                 | Default | Use                                                                                       |
-| -------------------- | ------- | ----------------------------------------------------------------------------------------- |
-| `--days N`           | 14      | Window, by transcript timestamp. Claude Code prunes transcripts after 30 days by default. |
-| `--min-cost $`       | 0.50    | Drop tasks under this cost (stray mentions). Pick one floor and keep it.                  |
-| `--repo PATH`        | none    | Add a bd store. Stores under every transcript `cwd` are found anyway.                     |
-| `--hide REGEX`       | none    | Mask matching task titles as `[hidden]`. Also `$COST_PER_TASK_HIDE`.                      |
-| `--top N` / `--json` | 10      | How many costliest tasks to list; machine-readable output.                                |
+| Flag                 | Default | Use                                                                            |
+| -------------------- | ------- | ------------------------------------------------------------------------------ |
+| `--days N`           | 14      | Window: tasks that closed in it count.                                         |
+| `--lookback N`       | 30      | Also price N days before the window, so early closers keep their earlier cost. |
+| `--min-cost $`       | 0.50    | Drop tasks under this cost (stray mentions). Pick one floor and keep it.       |
+| `--repo PATH`        | none    | Add a bd store. Stores under every transcript `cwd` are found anyway.          |
+| `--hide REGEX`       | none    | Mask matching task titles as `[hidden]`. Also `$COST_PER_TASK_HIDE`.           |
+| `--top N` / `--json` | 10      | How many costliest tasks to list; machine-readable output.                     |
 
-A 14-day run over a few hundred subagents takes about half a minute.
+It reads every transcript in the window plus the lookback, so a run takes a minute or two. Wrap it in `nice`.
 
 ## Reading the output
 
-- **Total and tiers.** Every dollar lands in one tier, from most to least trusted:
+- **Window cost and tiers.** Every dollar lands in one tier, from most to least trusted:
   - `task`: a `Task: <id>` line in the prompt or brief;
   - `brief`: any other bead id in the prompt or brief;
   - `branch`: the bead id in the git branch;
@@ -69,7 +70,7 @@ The tool prints bead ids and titles, never transcript text. Titles can still nam
 
 ## Caveats
 
-- **Tasks are clipped to the window.** A task that started before the window counts only its in-window cost.
+- **Transcripts are pruned.** Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default), so a task older than that loses its early cost, and so does one that began before `--lookback`. The `Priced ... since` line shows how far back the data goes.
 - **Parent and child beads are separate tasks.** Briefs that name an epic and a child attribute to the deepest child named.
 - **Tracking beads soak up cost.** A long-lived "session" or tracking bead named in every brief becomes the costliest "task". Name the real task in the `Task:` line.
 - **Codex and other harnesses are not covered.** Only `~/.claude/projects` is read.
