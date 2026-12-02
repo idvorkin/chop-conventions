@@ -68,6 +68,8 @@ Scripts that signal processes by pattern (cpulimit, pkill, kill by comm match) M
 ## Parsing Claude Session Data
 
 - **Subagents live at `~/.claude/projects/<proj>/<session-uuid>/subagents/agent-*.jsonl`**, NOT inside the main session JSONL. Scripts scanning session data must glob `**/subagents/*.jsonl` or undercount tokens by ~18% (measured against ~40k assistant messages).
+- **One assistant message spans several lines; dedupe on `message.id`.** Claude Code writes one line per content block and repeats `message.usage` on each, so summing usage per line overcounts (about 1.4 lines per message in a measured main session). Keep one usage per `message.id`. Reference: `dev-setup/tools/cost_per_task.py`.
+- **Advisor tokens are missing from the top-level usage.** With the advisor tool, `message.usage.iterations[]` holds one entry per model call, and the `advisor_message` entries carry their own `model`. Their tokens are not in the top-level `input_tokens`/`output_tokens`, so price each iteration at its own model whenever `iterations` is present.
 - **Bash `tool_use.input.command` is frequently compound** (`cd ~/gits/foo && gh pr create …`, `git push && …`). Use `re.search(r"\bcmd\b", command)`, not `re.match(r"^\s*cmd", command.lstrip())` — anchored match drops ~25% of real invocations. Word boundary handles both standalone and chained forms.
 
 ## Diagnostics: Code Over Prose

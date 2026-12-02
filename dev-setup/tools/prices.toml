@@ -1,0 +1,45 @@
+# API list prices used by cost_per_task.py, in $ per million tokens.
+# A price change is a one-line diff here; the report prints `as_of`.
+source = "Anthropic list prices, via the claude-api skill's shared/models.md"
+as_of = "2026-12-01"
+
+# Haiku 5.5's cache prices are not documented: assumed 0.1x input for reads,
+# 1.25x / 2x input for 5-minute / 1-hour writes, like the other models.
+
+[models.claude-opus-5-5]
+input = 4.0
+output = 20.0
+cache_read = 0.20
+cache_write_5m = 5.0
+cache_write_1h = 8.0
+
+[models.claude-sonnet-5-5]
+input = 2.0
+output = 10.0
+cache_read = 0.10
+cache_write_5m = 2.5
+cache_write_1h = 4.0
+
+[models.claude-fable-5-2]
+input = 8.0
+output = 40.0
+cache_read = 0.20
+cache_write_5m = 10.0
+cache_write_1h = 16.0
+
+# Prompts up to long_prompt_tokens (input + cache read + cache write).
+[models.claude-haiku-5-5]
+input = 0.10
+output = 0.50
+cache_read = 0.01
+cache_write_5m = 0.125
+cache_write_1h = 0.20
+long_prompt_tokens = 100_000
+
+# Haiku 5.5 prompts above long_prompt_tokens.
+[models.claude-haiku-5-5.long]
+input = 0.50
+output = 2.50
+cache_read = 0.05
+cache_write_5m = 0.625
+cache_write_1h = 1.0

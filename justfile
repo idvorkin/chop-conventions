@@ -13,6 +13,10 @@ test: fast-test
 skill-usage *args:
     ./dev-setup/tools/skill_usage.py {{args}}
 
+# Median API-equivalent $ cost per task (beads), from ~/.claude/projects transcripts. See skills/cost-per-task.
+cost-per-task *args:
+    ./dev-setup/tools/cost_per_task.py {{args}}
+
 # Install the bulk-parallel CLIs (`bulk-gh-pr-details`, `bulk-bd-show`, etc.)
 # via `uv tool install`. Pre-PR-169: standalone entry point. Once #169 lands
 # `install-tools.py` will cover this too.
