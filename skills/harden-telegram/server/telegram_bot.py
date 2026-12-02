@@ -52,7 +52,7 @@ if TYPE_CHECKING:
 try:
     from telegram import ReactionTypeEmoji
 except Exception:  # pragma: no cover — only triggers if telegram isn't installed
-    ReactionTypeEmoji = None  # type: ignore[assignment,misc]
+    ReactionTypeEmoji = None
 
 
 SCHEMA = """

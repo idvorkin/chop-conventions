@@ -936,8 +936,8 @@ class TestRunDiagnoseWorktreeAbsorption(TestRunDiagnoseForceAlignOnMain):
     tests are disabled below so they don't run twice.
     """
 
-    test_unique_local_commit_on_main_blocks_force_align = None  # type: ignore[assignment]
-    test_patch_equivalent_commit_on_main_allows_force_align = None  # type: ignore[assignment]
+    test_unique_local_commit_on_main_blocks_force_align = None
+    test_patch_equivalent_commit_on_main_allows_force_align = None
 
     def _worktree(self, data: dict, branch: str) -> dict:
         matches = [w for w in data["worktrees"] if w["branch"] == branch]

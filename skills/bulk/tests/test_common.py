@@ -49,20 +49,20 @@ class TestReadInputs(unittest.TestCase):
 
     def test_tty_stdin_raises(self) -> None:
         fake_stdin = io.StringIO("")
-        fake_stdin.isatty = lambda: True  # type: ignore[assignment]
+        fake_stdin.isatty = lambda: True
         with patch("sys.stdin", new=fake_stdin):
             with self.assertRaises(ValueError):
                 read_inputs(None, None)
 
     def test_stdin_array(self) -> None:
         fake_stdin = io.StringIO('["p","q"]')
-        fake_stdin.isatty = lambda: False  # type: ignore[assignment]
+        fake_stdin.isatty = lambda: False
         with patch("sys.stdin", new=fake_stdin):
             self.assertEqual(read_inputs(None, None), ["p", "q"])
 
     def test_stdin_non_array_raises(self) -> None:
         fake_stdin = io.StringIO("42")
-        fake_stdin.isatty = lambda: False  # type: ignore[assignment]
+        fake_stdin.isatty = lambda: False
         with patch("sys.stdin", new=fake_stdin):
             with self.assertRaises(ValueError):
                 read_inputs(None, None)
