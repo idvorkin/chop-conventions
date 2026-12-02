@@ -39,23 +39,23 @@ def typed_line(name, uuid="t1", session="s1", ts="2026-11-20T02:00:00Z"):
     )
 
 
-def test_tool_result_counts():
+def test_tool_result_counts() -> None:
     uses = uses_in_record(json.loads(tool_line("ammon")), set(KNOWN))
     assert [(u.skill, u.source) for u in uses] == [("ammon", "tool")]
 
 
-def test_typed_slash_command_counts():
+def test_typed_slash_command_counts() -> None:
     uses = uses_in_record(json.loads(typed_line("up-to-date")), set(KNOWN))
     assert [(u.skill, u.source) for u in uses] == [("up-to-date", "typed")]
 
 
-def test_prefixed_and_unknown_names_skipped():
+def test_prefixed_and_unknown_names_skipped() -> None:
     rec = json.loads(tool_line("anthropic-skills:docs"))
     assert uses_in_record(rec, set(KNOWN)) == []
     assert uses_in_record(json.loads(typed_line("clear")), set(KNOWN)) == []
 
 
-def test_assistant_text_mentioning_command_not_counted():
+def test_assistant_text_mentioning_command_not_counted() -> None:
     rec = {
         "type": "assistant",
         "uuid": "a",
@@ -66,7 +66,7 @@ def test_assistant_text_mentioning_command_not_counted():
     assert uses_in_record(rec, set(KNOWN)) == []
 
 
-def test_duplicate_uuid_across_files_counted_once():
+def test_duplicate_uuid_across_files_counted_once() -> None:
     report = scan(
         [[tool_line("ammon", uuid="x")], [tool_line("ammon", uuid="x")]], KNOWN
     )
@@ -74,7 +74,7 @@ def test_duplicate_uuid_across_files_counted_once():
     assert report.files == 2
 
 
-def test_window_spans_all_lines_not_just_hits():
+def test_window_spans_all_lines_not_just_hits() -> None:
     plain = json.dumps(
         {"type": "assistant", "uuid": "p", "timestamp": "2026-10-01T00:00:00Z"}
     )
@@ -83,12 +83,12 @@ def test_window_spans_all_lines_not_just_hits():
     assert report.last_ts == "2026-11-20T01:00:00Z"
 
 
-def test_bad_lines_ignored():
+def test_bad_lines_ignored() -> None:
     report = scan([["not json", "[1,2]", tool_line("docs")]], KNOWN)
     assert [u.skill for u in report.uses] == ["docs"]
 
 
-def test_summarize_orders_and_counts_sessions():
+def test_summarize_orders_and_counts_sessions() -> None:
     lines = [
         tool_line("ammon", uuid="1", session="a"),
         tool_line("ammon", uuid="2", session="b", ts="2026-11-21T00:00:00Z"),
@@ -107,7 +107,7 @@ def test_summarize_orders_and_counts_sessions():
     assert rows[2]["uses"] == 0 and rows[2]["last_used"] is None
 
 
-def test_known_skills_requires_skill_md(tmp_path):
+def test_known_skills_requires_skill_md(tmp_path) -> None:
     (tmp_path / "real").mkdir()
     (tmp_path / "real" / "SKILL.md").write_text("x")
     (tmp_path / "junk").mkdir()

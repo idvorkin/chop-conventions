@@ -35,7 +35,7 @@ def _msgs(findings):
 
 
 class TestServerKind(unittest.TestCase):
-    def test_kinds(self):
+    def test_kinds(self) -> None:
         cases = [
             ("bundle", "/h/.bundle/bin/jekyll server --port 4053", "jekyll"),
             ("ruby", "jekyll serve --livereload", "jekyll"),
@@ -52,7 +52,7 @@ class TestServerKind(unittest.TestCase):
         for comm, cl, want in cases:
             self.assertEqual(server_kind(comm, cl), want, cl)
 
-    def test_not_servers(self):
+    def test_not_servers(self) -> None:
         cases = [
             ("bash", "bash -c 'jekyll serve --port 4000'"),
             ("just", "just jekyll-serve 4053 35853"),
@@ -66,13 +66,13 @@ class TestServerKind(unittest.TestCase):
 
 
 class TestServerTarget(unittest.TestCase):
-    def test_serve_py_uses_script_dir(self):
+    def test_serve_py_uses_script_dir(self) -> None:
         self.assertEqual(
             server_target("serve.py", "python /w/wt/feature/serve.py 1", "/elsewhere"),
             "/w/wt/feature",
         )
 
-    def test_lavish_poll_relative_and_absolute(self):
+    def test_lavish_poll_relative_and_absolute(self) -> None:
         self.assertEqual(
             server_target(
                 "lavish-poll", "node lavish-axi poll .lavish/a.html", "/w/repo"
@@ -84,12 +84,12 @@ class TestServerTarget(unittest.TestCase):
             "/x/y",
         )
 
-    def test_jekyll_uses_cwd(self):
+    def test_jekyll_uses_cwd(self) -> None:
         self.assertEqual(server_target("jekyll", "jekyll serve", "/w/blog"), "/w/blog")
 
 
 class TestFoldWrappers(unittest.TestCase):
-    def test_uv_parent_folds_into_python_child(self):
+    def test_uv_parent_folds_into_python_child(self) -> None:
         parent = _srv(10, "serve.py", etime=500, rss=50 * 1024)
         child = _srv(
             11, "serve.py", etime=499, rss=20 * 1024, swap=30 * 1024, ports=(8931,)
@@ -102,18 +102,18 @@ class TestFoldWrappers(unittest.TestCase):
         self.assertEqual(got[0].ports, (8931,))
         self.assertEqual(got[0].etime_s, 500)
 
-    def test_different_kinds_do_not_fold(self):
+    def test_different_kinds_do_not_fold(self) -> None:
         a, b = _srv(10, "http.server"), _srv(11, "serve.py")
         self.assertEqual(len(fold_wrappers([a, b], {11: 10})), 2)
 
 
 class TestParsers(unittest.TestCase):
-    def test_status_mem_reads_swap(self):
+    def test_status_mem_reads_swap(self) -> None:
         text = "Name:\truby\nVmRSS:\t    1024 kB\nVmSwap:\t  227328 kB\n"
         self.assertEqual(parse_status_mem(text), (1024, 227328))
         self.assertEqual(parse_status_mem("Name:\tkthreadd\n"), (0, 0))
 
-    def test_ss_listeners(self):
+    def test_ss_listeners(self) -> None:
         text = (
             'LISTEN 0 4096 0.0.0.0:4053 0.0.0.0:* users:(("bundle",pid=929702,fd=9))\n'
             'LISTEN 0 100  0.0.0.0:35853 0.0.0.0:* users:(("bundle",pid=929702,fd=13))\n'
@@ -124,23 +124,23 @@ class TestParsers(unittest.TestCase):
             parse_ss_listeners(text), {929702: [4053, 35853], 7: [8080], 8: [8080]}
         )
 
-    def test_lsof_listeners(self):
+    def test_lsof_listeners(self) -> None:
         text = "p501\nf9\nn*:4000\nf10\nn127.0.0.1:35729\np77\nn[::1]:8080\n"
         self.assertEqual(parse_lsof_listeners(text), {501: [4000, 35729], 77: [8080]})
 
-    def test_fmt_age(self):
+    def test_fmt_age(self) -> None:
         self.assertEqual(fmt_age(14 * 86400 + 4 * 3600), "14d4h")
         self.assertEqual(fmt_age(3 * 3600 + 5 * 60), "3h05m")
         self.assertEqual(fmt_age(59), "0m")
 
 
 class TestFindings(unittest.TestCase):
-    def test_quiet_box_has_no_findings(self):
+    def test_quiet_box_has_no_findings(self) -> None:
         self.assertEqual(
             dev_server_findings([_srv(1), _srv(2, "serve.py")], 16 * GB), []
         )
 
-    def test_count_ignores_pollers(self):
+    def test_count_ignores_pollers(self) -> None:
         polls = [_srv(i, "lavish-poll", rss=1024) for i in range(20)]
         self.assertEqual(dev_server_findings(polls, 64 * GB), [])
         many = [_srv(i, rss=1024) for i in range(DEV_SERVERS_WARN)]
@@ -149,13 +149,13 @@ class TestFindings(unittest.TestCase):
             _msgs(dev_server_findings(many, 64 * GB)),
         )
 
-    def test_memory_counts_swap(self):
+    def test_memory_counts_swap(self) -> None:
         # RSS alone (47 x 1MB) looks harmless; swap is where previews hide.
         swapped = [_srv(i, rss=1024, swap=160 * 1024) for i in range(3)]
         got = _msgs(dev_server_findings(swapped, 3 * GB))
         self.assertIn("in swap", got)
 
-    def test_old_servers_name_branch_and_sigint(self):
+    def test_old_servers_name_branch_and_sigint(self) -> None:
         old = _srv(
             929702,
             etime=STALE_DEV_SERVER_S + 3600,
@@ -174,7 +174,7 @@ class TestFindings(unittest.TestCase):
 class TestReadDevServersLinux(unittest.TestCase):
     """Every read mocked: never touches the real process table."""
 
-    def test_census(self):
+    def test_census(self) -> None:
         procs = [
             ProcSample(pid=10, ppid=1, comm="uv", cpu_pct=None, rss_kb=50, etime_s=900),
             ProcSample(

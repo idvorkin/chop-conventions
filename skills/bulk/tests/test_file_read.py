@@ -27,12 +27,12 @@ from chop_bulk.file_read import _read_one, run_cli  # noqa: E402
 
 
 class TestReadOne(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self._td = tempfile.TemporaryDirectory()
         self.dir = Path(self._td.name)
         self.addCleanup(self._td.cleanup)
 
-    def test_reads_small_utf8_file(self):
+    def test_reads_small_utf8_file(self) -> None:
         p = self.dir / "a.txt"
         p.write_text("héllo", encoding="utf-8")
         out = _read_one(str(p), 100)
@@ -40,19 +40,19 @@ class TestReadOne(unittest.TestCase):
         self.assertIsNone(out["error_or_null"])
         self.assertEqual(out["size_bytes"], 6)
 
-    def test_file_exactly_at_limit_is_read(self):
+    def test_file_exactly_at_limit_is_read(self) -> None:
         p = self.dir / "a.txt"
         p.write_bytes(b"x" * 10)
         self.assertEqual(_read_one(str(p), 10)["content_utf8_or_null"], "x" * 10)
 
-    def test_oversize_file_skipped_by_stat(self):
+    def test_oversize_file_skipped_by_stat(self) -> None:
         p = self.dir / "big.txt"
         p.write_bytes(b"x" * 11)
         out = _read_one(str(p), 10)
         self.assertIsNone(out["content_utf8_or_null"])
         self.assertIn("exceeds max-bytes", out["error_or_null"])
 
-    def test_read_is_bounded_when_stat_underreports(self):
+    def test_read_is_bounded_when_stat_underreports(self) -> None:
         """st_size lies (procfs, a file growing after stat): never read past the cap."""
         p = self.dir / "grows.txt"
         p.write_bytes(b"x" * 500)
@@ -87,14 +87,14 @@ class TestReadOne(unittest.TestCase):
         self.assertIsNone(out["content_utf8_or_null"])
         self.assertIn("exceeds max-bytes", out["error_or_null"])
 
-    def test_dev_zero_is_skipped_not_read(self):
+    def test_dev_zero_is_skipped_not_read(self) -> None:
         if not os.path.exists("/dev/zero"):
             self.skipTest("no /dev/zero")
         out = _read_one("/dev/zero", 10)
         self.assertEqual(out["error_or_null"], "skipped: not a regular file")
         self.assertIsNone(out["content_utf8_or_null"])
 
-    def test_fifo_is_skipped_without_blocking(self):
+    def test_fifo_is_skipped_without_blocking(self) -> None:
         if not hasattr(os, "mkfifo"):
             self.skipTest("no mkfifo")
         fifo = self.dir / "pipe"
@@ -112,20 +112,20 @@ class TestReadOne(unittest.TestCase):
             self.fail("_read_one blocked on a FIFO")
         self.assertEqual(box["out"]["error_or_null"], "skipped: not a regular file")
 
-    def test_directory_is_skipped(self):
+    def test_directory_is_skipped(self) -> None:
         out = _read_one(str(self.dir), 10)
         self.assertEqual(out["error_or_null"], "skipped: not a regular file")
 
-    def test_missing_file(self):
+    def test_missing_file(self) -> None:
         out = _read_one(str(self.dir / "nope"), 10)
         self.assertIn("stat failed", out["error_or_null"])
 
-    def test_non_utf8(self):
+    def test_non_utf8(self) -> None:
         p = self.dir / "bin"
         p.write_bytes(b"\xff\xfe\x00")
         self.assertIn("not UTF-8", _read_one(str(p), 10)["error_or_null"])
 
-    def test_non_string_inputs_return_error(self):
+    def test_non_string_inputs_return_error(self) -> None:
         bad_inputs: tuple[Any, ...] = (123, None, ["a"], {"path": "x"}, 1.5, True)
         for bad in bad_inputs:
             out = _read_one(bad, 10)
@@ -133,7 +133,7 @@ class TestReadOne(unittest.TestCase):
 
 
 class TestRunCli(unittest.TestCase):
-    def test_non_string_elements_are_per_item_errors_not_a_crash(self):
+    def test_non_string_elements_are_per_item_errors_not_a_crash(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             good = Path(td) / "a.txt"
             good.write_text("ok")
@@ -148,7 +148,7 @@ class TestRunCli(unittest.TestCase):
         for entry in out["_error"]:
             self.assertIn("invalid path", entry["error_or_null"])
 
-    def test_empty_input_returns_2(self):
+    def test_empty_input_returns_2(self) -> None:
         with patch("sys.stderr", io.StringIO()):
             self.assertEqual(run_cli([]), 2)
 

@@ -15,7 +15,7 @@ DB_DIR = Path(
 DB_PATH = DB_DIR / "telegram_log.db"
 
 
-def init_db(conn: sqlite3.Connection):
+def init_db(conn: sqlite3.Connection) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,7 +75,7 @@ def extract_channel_messages(text: str) -> list[dict]:
     return messages
 
 
-def main():
+def main() -> None:
     data = json.load(sys.stdin)
     prompt = data.get("prompt", "")
     session_id = data.get("session_id", "")

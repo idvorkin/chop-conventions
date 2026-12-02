@@ -124,7 +124,7 @@ def resolve_chop_root():
     return Path(result.stdout.strip())
 
 
-def load_env(env_file="~/.env"):
+def load_env(env_file="~/.env") -> None:
     """Load KEY=VALUE pairs from env file into os.environ."""
     path = Path(env_file).expanduser()
     if not path.exists():
@@ -424,7 +424,7 @@ def eval_alpha(
     }
 
 
-def format_eval_line(image_path, metrics, warnings):
+def format_eval_line(image_path, metrics, warnings) -> str:
     """Render the eval_alpha line printed to stderr."""
     status = f"[WARN: {'; '.join(warnings)}]" if warnings else "[OK]"
     largest = metrics.get("interior_hole_largest_px", 0)

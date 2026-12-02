@@ -45,7 +45,7 @@ def _mk_result(stdout: str = "", stderr: str = "", returncode: int = 0) -> Magic
 
 
 class TestNormalizeBead(unittest.TestCase):
-    def test_plain_fields(self):
+    def test_plain_fields(self) -> None:
         raw = {
             "id": "proj-abc",
             "title": "Do thing",
@@ -64,7 +64,7 @@ class TestNormalizeBead(unittest.TestCase):
         self.assertEqual(out["blocks"], [])
         self.assertEqual(out["blocked_by"], [])
 
-    def test_blocks_dep_routes_to_blocked_by(self):
+    def test_blocks_dep_routes_to_blocked_by(self) -> None:
         # Mirrors `bd show sandbox-5k6 --json` (bd 1.0.5): a
         # dependency_type "blocks" entry under `dependencies` is a bead
         # THIS bead depends on, i.e. one blocking it.
@@ -92,7 +92,7 @@ class TestNormalizeBead(unittest.TestCase):
         self.assertEqual(out["blocks"], [])
         self.assertIsNone(out["parent"])
 
-    def test_parent_child_dep_sets_parent(self):
+    def test_parent_child_dep_sets_parent(self) -> None:
         # Mirrors `bd show sandbox-cal --json` (bd 1.0.5): the child's
         # `dependencies` holds the parent with dependency_type
         # "parent-child", AND bd emits a top-level `parent` field.
@@ -121,7 +121,7 @@ class TestNormalizeBead(unittest.TestCase):
         self.assertEqual(out["blocks"], [])
         self.assertEqual(out["blocked_by"], [])
 
-    def test_parent_derived_from_dep_when_top_level_absent(self):
+    def test_parent_derived_from_dep_when_top_level_absent(self) -> None:
         # Defensive: derive parent from the parent-child dep entry even
         # if bd omits the top-level `parent` field.
         raw = {
@@ -138,7 +138,7 @@ class TestNormalizeBead(unittest.TestCase):
         out = normalize_bead(raw, "sandbox-cal")
         self.assertEqual(out["parent"], "sandbox-f4p")
 
-    def test_dependents_route_to_blocks(self):
+    def test_dependents_route_to_blocks(self) -> None:
         # Mirrors `bd show sandbox-eh3 --json --include-dependents`
         # (bd 1.0.5): `dependents` lists beads that depend on this one;
         # its "blocks" entries are beads this bead blocks.
@@ -166,7 +166,7 @@ class TestNormalizeBead(unittest.TestCase):
         self.assertEqual(out["blocked_by"], [])
         self.assertIsNone(out["parent"])
 
-    def test_unknown_dependency_type_ignored(self):
+    def test_unknown_dependency_type_ignored(self) -> None:
         raw = {
             "id": "b1",
             "title": "T",
@@ -184,7 +184,7 @@ class TestNormalizeBead(unittest.TestCase):
         self.assertEqual(out["blocks"], [])
         self.assertEqual(out["blocked_by"], [])
 
-    def test_dependencies_key_absent(self):
+    def test_dependencies_key_absent(self) -> None:
         # Real bd omits `dependencies`/`dependents` entirely when a bead
         # has none (captured: `bd show chop-conventions-jge --json`).
         raw = {
@@ -201,18 +201,18 @@ class TestNormalizeBead(unittest.TestCase):
         self.assertEqual(out["blocks"], [])
         self.assertEqual(out["blocked_by"], [])
 
-    def test_fallback_type_key(self):
+    def test_fallback_type_key(self) -> None:
         # Older bd schemas used `type` instead of `issue_type`.
         raw = {"id": "x", "title": "T", "type": "bug", "dependencies": []}
         out = normalize_bead(raw, "x")
         self.assertEqual(out["type"], "bug")
 
-    def test_non_dict_input_returns_error(self):
+    def test_non_dict_input_returns_error(self) -> None:
         out = normalize_bead("not a dict", "requested-id")
         self.assertIn("error", out)
         self.assertEqual(out["id"], "requested-id")
 
-    def test_malformed_dependencies_ignored(self):
+    def test_malformed_dependencies_ignored(self) -> None:
         raw = {
             "id": "b1",
             "title": "T",
@@ -226,7 +226,7 @@ class TestNormalizeBead(unittest.TestCase):
 
 
 class TestFetchBead(unittest.TestCase):
-    def test_success_with_array_response(self):
+    def test_success_with_array_response(self) -> None:
         stdout = json.dumps(
             [
                 {
@@ -254,7 +254,7 @@ class TestFetchBead(unittest.TestCase):
         # Without --include-dependents, `blocks` could never populate.
         self.assertIn("--include-dependents", cmd)
 
-    def test_success_with_object_response(self):
+    def test_success_with_object_response(self) -> None:
         # Future-proofing: if bd ever returns a bare object, we cope.
         stdout = json.dumps(
             {"id": "abc-1", "title": "One", "status": "closed", "dependencies": []}
@@ -264,37 +264,37 @@ class TestFetchBead(unittest.TestCase):
         self.assertEqual(out["id"], "abc-1")
         self.assertEqual(out["status"], "closed")
 
-    def test_empty_array_is_error(self):
+    def test_empty_array_is_error(self) -> None:
         mock_run = MagicMock(return_value=_mk_result(stdout="[]"))
         out = fetch_bead("abc-1", run=mock_run)
         self.assertIn("error", out)
 
-    def test_empty_id(self):
+    def test_empty_id(self) -> None:
         mock_run = MagicMock()
         out = fetch_bead("   ", run=mock_run)
         self.assertIn("error", out)
         mock_run.assert_not_called()
 
-    def test_bd_nonzero_exit(self):
+    def test_bd_nonzero_exit(self) -> None:
         mock_run = MagicMock(
             return_value=_mk_result(stdout="", stderr="not found", returncode=1)
         )
         out = fetch_bead("xyz-0", run=mock_run)
         self.assertEqual(out["error"], "not found")
 
-    def test_bd_invalid_json(self):
+    def test_bd_invalid_json(self) -> None:
         mock_run = MagicMock(return_value=_mk_result(stdout="garbage", returncode=0))
         out = fetch_bead("xyz-0", run=mock_run)
         self.assertIn("invalid bd JSON", out["error"])
 
-    def test_subprocess_raises(self):
+    def test_subprocess_raises(self) -> None:
         mock_run = MagicMock(side_effect=OSError("ENOENT bd"))
         out = fetch_bead("xyz-0", run=mock_run)
         self.assertIn("OSError", out["error"])
 
 
 class TestRunCli(unittest.TestCase):
-    def test_empty_exits_2(self):
+    def test_empty_exits_2(self) -> None:
         with (
             patch("sys.stdout", new=io.StringIO()),
             patch("sys.stderr", new=io.StringIO()),
@@ -302,7 +302,7 @@ class TestRunCli(unittest.TestCase):
             rc = run_cli([])
         self.assertEqual(rc, 2)
 
-    def test_fan_out_preserves_order(self):
+    def test_fan_out_preserves_order(self) -> None:
         responses = {
             "a-1": [{"id": "a-1", "title": "A", "dependencies": []}],
             "b-2": [{"id": "b-2", "title": "B", "dependencies": []}],
@@ -326,7 +326,7 @@ class TestRunCli(unittest.TestCase):
         self.assertEqual([e["id"] for e in parsed], ["a-1", "b-2", "c-3"])
         self.assertEqual([e["title"] for e in parsed], ["A", "B", "C"])
 
-    def test_partial_failure_inlined(self):
+    def test_partial_failure_inlined(self) -> None:
         def fake_run(cmd, **kwargs):
             bid = cmd[-1]
             if bid == "b-2":

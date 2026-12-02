@@ -2,27 +2,28 @@ import subprocess
 
 import network_doctor
 from network_doctor import classify, diagnose, ipv4_answers, probe, valid_hostname
+from typing import NoReturn
 
 
 def result(code=0, output=""):
     return {"code": code, "output": output, "error": ""}
 
 
-def test_dns_mismatch():
+def test_dns_mismatch() -> None:
     dns = result(output="api.example.com. 60 IN A 192.0.2.1")
     assert classify(result(6), dns)[0] == "resolver-mismatch"
     assert classify(result(6), result())[0] == "unresolved"
     assert classify(result(28), dns)[0] == "unresolved"
 
 
-def test_http_errors_still_prove_connectivity():
+def test_http_errors_still_prove_connectivity() -> None:
     for status in ["200", "401", "403", "404", "503"]:
         assert classify(result(output=status), result())[0] == "reachable"
     assert classify(result(output="000"), result())[0] == "unresolved"
     assert classify(result(60, "200"), result())[0] == "unresolved"
 
 
-def test_only_actual_a_records_are_used():
+def test_only_actual_a_records_are_used() -> None:
     assert ipv4_answers(
         "api.example.com. 60 IN CNAME edge.example.com.\n"
         "edge.example.com. 60 IN A 192.0.2.2\n"
@@ -30,8 +31,8 @@ def test_only_actual_a_records_are_used():
     ) == ["192.0.2.2"]
 
 
-def test_timeout_is_reported(monkeypatch):
-    def timeout(*args, **kwargs):
+def test_timeout_is_reported(monkeypatch) -> None:
+    def timeout(*args, **kwargs) -> NoReturn:
         raise subprocess.TimeoutExpired(args[0], 15)
 
     monkeypatch.setattr(subprocess, "run", timeout)
@@ -53,7 +54,7 @@ def fake_probes(monkeypatch, https, dig="", bypass="200"):
     return calls
 
 
-def test_diagnose_reachable_skips_bypass(monkeypatch):
+def test_diagnose_reachable_skips_bypass(monkeypatch) -> None:
     calls = fake_probes(monkeypatch, result(output="401"))
     report = diagnose("api.example.com", "192.0.2.53")
     assert report["status"] == "reachable"
@@ -71,7 +72,7 @@ def test_diagnose_reachable_skips_bypass(monkeypatch):
     assert len(calls) == 6
 
 
-def test_diagnose_mismatch_bypasses_with_fresh_address(monkeypatch):
+def test_diagnose_mismatch_bypasses_with_fresh_address(monkeypatch) -> None:
     calls = fake_probes(
         monkeypatch, result(6), dig="api.example.com. 60 IN A 192.0.2.7"
     )
@@ -84,7 +85,7 @@ def test_diagnose_mismatch_bypasses_with_fresh_address(monkeypatch):
     assert bypass[-1] == "https://api.example.com/"
 
 
-def test_hostname_labels_are_validated():
+def test_hostname_labels_are_validated() -> None:
     assert valid_hostname("api.anthropic.com")
     assert valid_hostname("localhost")
     for bad in [

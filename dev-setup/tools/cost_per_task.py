@@ -211,7 +211,7 @@ class Turn:
 class Scanner:
     """Splits transcripts into turns, prices them once per message, attributes them."""
 
-    def __init__(self, beads: dict[str, dict], prices: dict, cutoff: str = ""):
+    def __init__(self, beads: dict[str, dict], prices: dict, cutoff: str = "") -> None:
         self.beads = beads
         self.prices = prices
         self.cutoff = cutoff
@@ -247,7 +247,7 @@ class Scanner:
         self.turns.append(t)
         return t
 
-    def scan_file(self, path: Path, subagent_meta: dict | None = None):
+    def scan_file(self, path: Path, subagent_meta: dict | None = None) -> None:
         """Scan one transcript. Pass subagent_meta (its .meta.json, maybe {}) for a subagent."""
         turn: Turn | None = None
         n = 0
@@ -290,7 +290,7 @@ class Scanner:
                                 self.tool_owner[x.get("id")] = turn
                     self._add_cost(turn, msg, ts)
 
-    def _add_cost(self, turn: Turn, msg: dict, ts: str):
+    def _add_cost(self, turn: Turn, msg: dict, ts: str) -> None:
         mid = msg.get("id")
         if (
             not mid
@@ -329,7 +329,7 @@ class Scanner:
             ),
         )
 
-    def attribute(self):
+    def attribute(self) -> None:
         for t in self.turns:
             for tier, cands in (
                 ("task", t.task_ids),
@@ -459,7 +459,7 @@ def run_report(
     hide: str,
     min_cost: float,
     as_json: bool,
-):
+) -> None:
     t0 = time.time()
     now = datetime.now(timezone.utc)
     floor = now - timedelta(days=days + lookback)
@@ -567,7 +567,7 @@ def _build_app():
             0.50, help="Drop tasks under this $ (stray mentions). Keep it fixed."
         ),
         json_out: bool = typer.Option(False, "--json", help="Print JSON."),
-    ):
+    ) -> None:
         env = os.environ.get("COST_PER_TASK_REPOS", "")
         repos = repo + [r for r in env.split(os.pathsep) if r]
         run_report(days, lookback, top, repos, hide, min_cost, json_out)

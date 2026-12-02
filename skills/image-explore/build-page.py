@@ -181,7 +181,7 @@ def group_directions(directions: list[Direction]) -> OrderedDict[str, list[Direc
     return groups
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="Build a showboat comparison page from generated images",
     )
@@ -327,12 +327,16 @@ def _debug_details_html(d: Direction) -> str:
     if d.verification:
         icon = "PASS" if d.verification == "pass" else "FAIL"
         summary_bits.append(f"[{icon}]")
-    parts.append(f'  <summary style="cursor:pointer; color:#666;">{" ".join(summary_bits)}</summary>')
-    parts.append('  <div style="padding:0.5em; background:#f8f8f8; border-radius:4px; margin-top:0.3em;">')
+    parts.append(
+        f'  <summary style="cursor:pointer; color:#666;">{" ".join(summary_bits)}</summary>'
+    )
+    parts.append(
+        '  <div style="padding:0.5em; background:#f8f8f8; border-radius:4px; margin-top:0.3em;">'
+    )
     if d.verification:
         color = "#2d7d2d" if d.verification == "pass" else "#c0392b"
         parts.append(
-            f'  <p><strong>Verification:</strong> '
+            f"  <p><strong>Verification:</strong> "
             f'<span style="color:{color}; font-weight:bold;">{d.verification.upper()}</span></p>'
         )
         if d.verification_reason:
@@ -342,9 +346,9 @@ def _debug_details_html(d: Direction) -> str:
     if d.prompt:
         escaped = _html_escape(d.prompt)
         parts.append(
-            f'  <p><strong>Full prompt:</strong></p>'
+            f"  <p><strong>Full prompt:</strong></p>"
             f'  <pre style="white-space:pre-wrap; word-break:break-word; '
-            f'font-size:0.8em; max-height:300px; overflow-y:auto; '
+            f"font-size:0.8em; max-height:300px; overflow-y:auto; "
             f'background:#f0f0f0; padding:0.5em; border-radius:3px;">{escaped}</pre>'
         )
     parts.append("  </div>")
@@ -352,7 +356,9 @@ def _debug_details_html(d: Direction) -> str:
     return "\n".join(parts)
 
 
-def _convert_image(d: Direction, out_dir: Path, has_magick: bool, images_dir: str | None) -> str | None:
+def _convert_image(
+    d: Direction, out_dir: Path, has_magick: bool, images_dir: str | None
+) -> str | None:
     """Resolve and convert a single image to PNG. Returns PNG filename or None."""
     image_path = resolve_image(d.image_field, images_dir)
 
@@ -372,7 +378,13 @@ def _convert_image(d: Direction, out_dir: Path, has_magick: bool, images_dir: st
     return png_path.name
 
 
-def _convert_and_add_image(d: Direction, demo_file: str, out_dir: Path, has_magick: bool, images_dir: str | None):
+def _convert_and_add_image(
+    d: Direction,
+    demo_file: str,
+    out_dir: Path,
+    has_magick: bool,
+    images_dir: str | None,
+) -> None:
     """Resolve, convert, and add a single image to the showboat doc (flat mode)."""
     png_name = _convert_image(d, out_dir, has_magick, images_dir)
     if png_name is None:
@@ -393,7 +405,13 @@ def _convert_and_add_image(d: Direction, demo_file: str, out_dir: Path, has_magi
     )
 
 
-def _build_flat_page(directions: list[Direction], demo_file: str, out_dir: Path, has_magick: bool, images_dir: str | None):
+def _build_flat_page(
+    directions: list[Direction],
+    demo_file: str,
+    out_dir: Path,
+    has_magick: bool,
+    images_dir: str | None,
+) -> None:
     """Build page with one section per direction (no grouping)."""
     # Add summary table
     table_lines = [
@@ -428,7 +446,13 @@ def _build_flat_page(directions: list[Direction], demo_file: str, out_dir: Path,
             run(["showboat", "note", demo_file, debug_html])
 
 
-def _build_grouped_page(directions: list[Direction], demo_file: str, out_dir: Path, has_magick: bool, images_dir: str | None):
+def _build_grouped_page(
+    directions: list[Direction],
+    demo_file: str,
+    out_dir: Path,
+    has_magick: bool,
+    images_dir: str | None,
+) -> None:
     """Build page with grouped variants displayed horizontally in tables."""
     groups = group_directions(directions)
 

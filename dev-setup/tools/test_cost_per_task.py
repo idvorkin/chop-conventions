@@ -95,7 +95,7 @@ def scan(tmp_path, main, subs=()):
 # --- pricing -----------------------------------------------------------------
 
 
-def test_price_each_token_kind():
+def test_price_each_token_kind() -> None:
     u = {
         "input_tokens": 1_000_000,
         "output_tokens": 1_000_000,
@@ -109,7 +109,7 @@ def test_price_each_token_kind():
     assert price("claude-opus-5-5", u, PRICES) == pytest.approx(4 + 20 + 0.2 + 5 + 8)
 
 
-def test_cache_split_short_of_total_counts_rest_as_5m():
+def test_cache_split_short_of_total_counts_rest_as_5m() -> None:
     u = {
         "cache_creation_input_tokens": 3_000_000,
         "cache_creation": {
@@ -121,19 +121,19 @@ def test_cache_split_short_of_total_counts_rest_as_5m():
     assert price("claude-opus-5-5", u, PRICES) == pytest.approx(8 + 10)
 
 
-def test_haiku_long_prompt_tier():
+def test_haiku_long_prompt_tier() -> None:
     short = usage(input_tokens=100_000)
     long = usage(input_tokens=60_000, cache_read_input_tokens=60_000)
     assert price("claude-haiku-5-5", short, PRICES) == pytest.approx(0.01)
     assert price("claude-haiku-5-5", long, PRICES) == pytest.approx(0.03 + 0.003)
 
 
-def test_model_suffixes_price_as_base():
+def test_model_suffixes_price_as_base() -> None:
     assert price("claude-opus-5-5[1m]", OPUS_IN_1M, PRICES) == pytest.approx(4)
     assert price("claude-opus-5-5-20261101", OPUS_IN_1M, PRICES) == pytest.approx(4)
 
 
-def test_unknown_model_is_unpriced_not_free():
+def test_unknown_model_is_unpriced_not_free() -> None:
     assert price("gpt-unknown", OPUS_IN_1M, PRICES) is None
     dollars, unpriced = message_cost(
         {"model": "gpt-unknown", "usage": usage(input_tokens=5, output_tokens=7)},
@@ -142,7 +142,7 @@ def test_unknown_model_is_unpriced_not_free():
     assert (dollars, unpriced) == (0.0, 12)
 
 
-def test_advisor_iteration_priced_at_its_own_model():
+def test_advisor_iteration_priced_at_its_own_model() -> None:
     # The top-level usage holds only the executor's tokens; the advisor's
     # tokens appear only in iterations[].
     msg = {
@@ -161,7 +161,7 @@ def test_advisor_iteration_priced_at_its_own_model():
 # --- dedupe and attribution --------------------------------------------------
 
 
-def test_message_split_across_lines_counts_once(tmp_path):
+def test_message_split_across_lines_counts_once(tmp_path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -176,7 +176,7 @@ def test_message_split_across_lines_counts_once(tmp_path):
     assert sum(t.cost for t in sc.turns) == pytest.approx(4)
 
 
-def test_task_line_beats_other_ids_and_ignores_trailing_dot(tmp_path):
+def test_task_line_beats_other_ids_and_ignores_trailing_dot(tmp_path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -187,7 +187,7 @@ def test_task_line_beats_other_ids_and_ignores_trailing_dot(tmp_path):
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("app-1.2", "task")
 
 
-def test_brief_skips_epic_and_narrows_to_deepest_child(tmp_path):
+def test_brief_skips_epic_and_narrows_to_deepest_child(tmp_path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -198,7 +198,7 @@ def test_brief_skips_epic_and_narrows_to_deepest_child(tmp_path):
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("app-1.2.1", "brief")
 
 
-def test_unknown_ids_are_rejected(tmp_path):
+def test_unknown_ids_are_rejected(tmp_path) -> None:
     # Looks like an id under a known prefix, but no store has it.
     sc = scan(
         tmp_path,
@@ -210,7 +210,7 @@ def test_unknown_ids_are_rejected(tmp_path):
     assert sc.turns[0].tier == "none"
 
 
-def test_branch_tier(tmp_path):
+def test_branch_tier(tmp_path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -221,7 +221,7 @@ def test_branch_tier(tmp_path):
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("my-tool-3", "branch")
 
 
-def test_turn_evidence_from_tool_calls(tmp_path):
+def test_turn_evidence_from_tool_calls(tmp_path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -236,7 +236,7 @@ def test_turn_evidence_from_tool_calls(tmp_path):
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("app-9", "turn")
 
 
-def test_nested_subagent_inherits_from_spawning_turn(tmp_path):
+def test_nested_subagent_inherits_from_spawning_turn(tmp_path) -> None:
     u = usage(**OPUS_IN_1M)
     main = [
         prompt("Task: app-9"),
@@ -259,7 +259,7 @@ def test_nested_subagent_inherits_from_spawning_turn(tmp_path):
     ]
 
 
-def test_new_prompt_starts_a_new_turn(tmp_path):
+def test_new_prompt_starts_a_new_turn(tmp_path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -273,7 +273,7 @@ def test_new_prompt_starts_a_new_turn(tmp_path):
     assert [t.bead for t in sc.turns] == ["app-9", "my-tool-3"]
 
 
-def test_summarize_counts_closed_tasks_in_window(tmp_path):
+def test_summarize_counts_closed_tasks_in_window(tmp_path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -294,7 +294,7 @@ def test_summarize_counts_closed_tasks_in_window(tmp_path):
     assert rep["by_tier"]["task"] == pytest.approx(8)  # window activity only
 
 
-def test_sliding_row_does_not_depend_on_window_size(tmp_path):
+def test_sliding_row_does_not_depend_on_window_size(tmp_path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -309,7 +309,7 @@ def test_sliding_row_does_not_depend_on_window_size(tmp_path):
     assert short[-1] == long[-1] and short[-1]["n"] == 1
 
 
-def test_system_reminder_ids_are_ignored(tmp_path):
+def test_system_reminder_ids_are_ignored(tmp_path) -> None:
     text = "<system-reminder>see app-9</system-reminder>\nlook around"
     sc = scan(tmp_path, [prompt(text), assistant("m1", usage(**OPUS_IN_1M))])
     assert sc.turns[0].tier == "none"
@@ -318,14 +318,14 @@ def test_system_reminder_ids_are_ignored(tmp_path):
 # --- bd stores ---------------------------------------------------------------
 
 
-def test_find_store_walks_up(tmp_path):
+def test_find_store_walks_up(tmp_path) -> None:
     (tmp_path / "repo" / ".beads").mkdir(parents=True)
     (tmp_path / "repo" / "a" / "b").mkdir(parents=True)
     assert find_store(str(tmp_path / "repo" / "a" / "b")) == tmp_path / "repo"
     assert find_store(str(tmp_path)) is None
 
 
-def test_load_beads_skips_error_objects_and_keeps_first_store(tmp_path):
+def test_load_beads_skips_error_objects_and_keeps_first_store(tmp_path) -> None:
     outputs = iter(
         [
             json.dumps(

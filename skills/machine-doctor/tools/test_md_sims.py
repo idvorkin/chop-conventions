@@ -18,6 +18,7 @@ from unittest import mock
 
 import md_sims
 from profiles import SIM_POSTERS_WARN_KB, HostFacts, sim_findings
+from typing import NoReturn
 
 IPAD = "9B70F326-056A-444F-8C4A-246ACBCC2D32"
 PHONE = "698B8BD5-DEFA-43AD-B8AF-8844F8E9D446"
@@ -63,14 +64,14 @@ def make_device(
 
 
 class TestSims(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_reads_devices_biggest_store_first(self):
+    def test_reads_devices_biggest_store_first(self) -> None:
         make_device(self.root, PHONE, "iPhone 17", 1, 200_000)
         ipad = make_device(self.root, IPAD, "iPad Pro 11-inch (M5)", 3, 900_000)
         (self.root / "not-a-device").mkdir()
@@ -88,7 +89,7 @@ class TestSims(unittest.TestCase):
         )
         self.assertEqual(devs[0].poster_kb, int(du.stdout.split()[0]))
 
-    def test_size_counts_directory_blocks_like_du(self):
+    def test_size_counts_directory_blocks_like_du(self) -> None:
         # btrfs/tmpfs report 0 blocks for a directory, ext4 does not: fake
         # ext4's 4 KB per directory so the count is exercised on any test box.
         store = make_device(self.root, PHONE, "iPhone 17", 1, 0) / "store"
@@ -111,7 +112,7 @@ class TestSims(unittest.TestCase):
         link_kb = real_lstat(store / "link-to-a").st_blocks // 2
         self.assertEqual(got, 3 * 4 + link_kb)
 
-    def test_prunes_only_a_shut_down_idle_device(self):
+    def test_prunes_only_a_shut_down_idle_device(self) -> None:
         off = make_device(self.root, PHONE, "iPhone 17", 1, 300_000)
         on = make_device(self.root, IPAD, "iPad", 3, 300_000)
         dev, kb, why = md_sims.prune_device(off, IDLE)
@@ -124,7 +125,7 @@ class TestSims(unittest.TestCase):
         self.assertEqual((kb, why), (0, "state is Booted, not Shutdown"))
         self.assertTrue((on / md_sims.POSTER_STORE).is_dir())
 
-    def test_rechecks_state_just_before_deleting(self):
+    def test_rechecks_state_just_before_deleting(self) -> None:
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 100_000)
 
         def boots_meanwhile():  # someone boots it after the size walk
@@ -135,7 +136,7 @@ class TestSims(unittest.TestCase):
         self.assertEqual((kb, why), (0, "state is Booting, not Shutdown"))
         self.assertTrue((dev / md_sims.POSTER_STORE).is_dir())
 
-    def test_refuses_when_ps_fails(self):
+    def test_refuses_when_ps_fails(self) -> None:
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 100_000)
         _, kb, why = md_sims.prune_device(dev, lambda: None)
         self.assertEqual(kb, 0)
@@ -143,7 +144,7 @@ class TestSims(unittest.TestCase):
         self.assertIn("could not re-check", why)
         self.assertTrue((dev / md_sims.POSTER_STORE).is_dir())
 
-    def test_keeps_a_device_whose_launchd_sim_still_runs(self):
+    def test_keeps_a_device_whose_launchd_sim_still_runs(self) -> None:
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 100_000)
         ps = (
             "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/bin/"
@@ -157,7 +158,7 @@ class TestSims(unittest.TestCase):
         self.assertEqual((kb, why), (0, "launchd_sim is running for it"))
         self.assertTrue((dev / md_sims.POSTER_STORE).is_dir())
 
-    def test_never_follows_a_symlinked_store(self):
+    def test_never_follows_a_symlinked_store(self) -> None:
         elsewhere = self._precious()
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 0)
         store = dev / md_sims.POSTER_STORE
@@ -170,7 +171,7 @@ class TestSims(unittest.TestCase):
         self.assertEqual((kb, why), (0, "the store's path goes through a symlink"))
         self.assertTrue((elsewhere / "file").exists())
 
-    def test_never_follows_a_symlinked_parent(self):
+    def test_never_follows_a_symlinked_parent(self) -> None:
         # <device>/data -> another device's data: its store must survive.
         other = make_device(self.root, IPAD, "iPad", 1, 100_000)
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 0)
@@ -180,7 +181,7 @@ class TestSims(unittest.TestCase):
         self.assertEqual((kb, why), (0, "the store's path goes through a symlink"))
         self.assertTrue((other / md_sims.POSTER_STORE).is_dir())
 
-    def test_refuses_a_folder_whose_plist_names_another_udid(self):
+    def test_refuses_a_folder_whose_plist_names_another_udid(self) -> None:
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 100_000)
         set_state(dev, 1, udid=IPAD)
         _, kb, why = md_sims.prune_device(dev, IDLE)
@@ -188,7 +189,7 @@ class TestSims(unittest.TestCase):
         assert why is not None
         self.assertIn("folder is", why)
 
-    def test_device_without_a_store(self):
+    def test_device_without_a_store(self) -> None:
         dev = make_device(self.root, WATCH, "Apple Watch", 1, 0)
         self.assertEqual(md_sims.prune_device(dev, IDLE)[2], "no poster store")
 
@@ -200,7 +201,7 @@ class TestSims(unittest.TestCase):
 
 
 class TestSimPosterFinding(unittest.TestCase):
-    def test_warns_past_threshold_naming_the_biggest(self):
+    def test_warns_past_threshold_naming_the_biggest(self) -> None:
         small = {"iPhone 17e": 20 * 1024}
         self.assertEqual(sim_findings(HostFacts(sim_posters_kb=small)), [])
         big = {"iPad Pro 11-inch (M5)": SIM_POSTERS_WARN_KB, "iPhone 17": 1024 * 1024}
@@ -213,14 +214,14 @@ class TestSimPosterFinding(unittest.TestCase):
 class TestPruneAll(unittest.TestCase):
     """The watch --prune-sims pass: shut-down stores go, booted ones stay."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_clears_shut_down_keeps_booted_and_running(self):
+    def test_clears_shut_down_keeps_booted_and_running(self) -> None:
         off = make_device(self.root, PHONE, "iPhone 17", 1, 300_000)
         booted = make_device(self.root, IPAD, "iPad", 3, 300_000)
         live = make_device(self.root, WATCH, "Watch", 1, 300_000)
@@ -238,7 +239,7 @@ class TestPruneAll(unittest.TestCase):
         self.assertTrue((booted / md_sims.POSTER_STORE).is_dir())
         self.assertTrue((live / md_sims.POSTER_STORE).is_dir())
 
-    def test_watch_pass_reports_freed_and_survives_errors(self):
+    def test_watch_pass_reports_freed_and_survives_errors(self) -> None:
         import machine_doctor as md
 
         import contextlib
@@ -269,7 +270,7 @@ class TestPruneAll(unittest.TestCase):
         self.assertTrue((ipad / md_sims.POSTER_STORE).is_dir())
         self.assertIn("kept iPad: could not re-check", out.getvalue())
 
-        def boom():
+        def boom() -> NoReturn:
             raise RuntimeError("ps exploded")
 
         with contextlib.redirect_stdout(io.StringIO()):

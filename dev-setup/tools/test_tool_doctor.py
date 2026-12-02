@@ -23,6 +23,7 @@ from tool_doctor import (  # noqa: E402
     run_check,
     summary,
 )
+from typing import NoReturn
 
 ADOPTED = {
     "name": "treehouse",
@@ -42,7 +43,7 @@ PROPOSED = {
 
 
 class ParseVersionTests(unittest.TestCase):
-    def test_extracts_from_real_world_output(self):
+    def test_extracts_from_real_world_output(self) -> None:
         cases = {
             "v2.3.0": "2.3.0",
             "0.1.44": "0.1.44",
@@ -54,63 +55,63 @@ class ParseVersionTests(unittest.TestCase):
             with self.subTest(output=output):
                 self.assertEqual(parse_version(output), expected)
 
-    def test_no_version_present(self):
+    def test_no_version_present(self) -> None:
         self.assertIsNone(parse_version(""))
         self.assertIsNone(parse_version("installed"))
 
 
 class IsBelowTests(unittest.TestCase):
-    def test_older_is_below(self):
+    def test_older_is_below(self) -> None:
         self.assertTrue(is_below("1.0.9", "1.1.2"))
         self.assertTrue(is_below("2.3", "2.3.1"))
 
-    def test_equal_or_newer_is_not(self):
+    def test_equal_or_newer_is_not(self) -> None:
         self.assertFalse(is_below("1.1.2", "1.1.2"))
         self.assertFalse(is_below("2.4.0", "2.3.0"))
         self.assertFalse(is_below("2.3.0.1", "2.3.0"))
 
-    def test_unknown_version_never_warns(self):
+    def test_unknown_version_never_warns(self) -> None:
         self.assertFalse(is_below(None, "1.0.0"))
         self.assertFalse(is_below("1.0.0", None))
 
 
 class ClassifyTests(unittest.TestCase):
-    def test_installed_reports_version(self):
+    def test_installed_reports_version(self) -> None:
         verdict = classify(ADOPTED, CheckResult(True, "v2.3.0"))
         self.assertEqual(verdict.state, OK)
         self.assertEqual(verdict.version, "2.3.0")
         self.assertEqual(verdict.detail, "")
 
-    def test_installed_without_parsable_version(self):
+    def test_installed_without_parsable_version(self) -> None:
         verdict = classify(PROPOSED, CheckResult(True, ""))
         self.assertEqual(verdict.state, OK)
         self.assertIsNone(verdict.version)
 
-    def test_below_minimum_warns(self):
+    def test_below_minimum_warns(self) -> None:
         verdict = classify(ADOPTED, CheckResult(True, "v2.1.0"))
         self.assertEqual(verdict.state, WARN)
         self.assertIn("2.3.0", verdict.detail)
 
-    def test_missing_carries_install_command(self):
+    def test_missing_carries_install_command(self) -> None:
         verdict = classify(ADOPTED, CheckResult(False, "command not found"))
         self.assertEqual(verdict.state, MISSING)
         self.assertIn(ADOPTED["install"], verdict.detail)
 
 
 class ExitCodeTests(unittest.TestCase):
-    def test_missing_adopted_fails(self):
+    def test_missing_adopted_fails(self) -> None:
         verdicts = [(ADOPTED, classify(ADOPTED, CheckResult(False)))]
         self.assertEqual(exit_code(verdicts), 1)
 
-    def test_missing_proposed_is_fine(self):
+    def test_missing_proposed_is_fine(self) -> None:
         verdicts = [(PROPOSED, classify(PROPOSED, CheckResult(False)))]
         self.assertEqual(exit_code(verdicts), 0)
 
-    def test_outdated_adopted_is_not_fatal(self):
+    def test_outdated_adopted_is_not_fatal(self) -> None:
         verdicts = [(ADOPTED, classify(ADOPTED, CheckResult(True, "2.1.0")))]
         self.assertEqual(exit_code(verdicts), 0)
 
-    def test_all_good(self):
+    def test_all_good(self) -> None:
         verdicts = [
             (ADOPTED, classify(ADOPTED, CheckResult(True, "2.3.0"))),
             (PROPOSED, classify(PROPOSED, CheckResult(True))),
@@ -119,18 +120,18 @@ class ExitCodeTests(unittest.TestCase):
 
 
 class FormattingTests(unittest.TestCase):
-    def test_missing_line_shows_install(self):
+    def test_missing_line_shows_install(self) -> None:
         line = format_line(ADOPTED, classify(ADOPTED, CheckResult(False)))
         self.assertTrue(line.startswith("❌"))
         self.assertIn("treehouse", line)
         self.assertIn("curl -fsSL", line)
 
-    def test_ok_line_has_no_trailing_detail(self):
+    def test_ok_line_has_no_trailing_detail(self) -> None:
         line = format_line(ADOPTED, classify(ADOPTED, CheckResult(True, "2.3.0")))
         self.assertTrue(line.startswith("✅"))
         self.assertEqual(line, line.rstrip())
 
-    def test_summary_counts_states(self):
+    def test_summary_counts_states(self) -> None:
         verdicts = [
             (ADOPTED, classify(ADOPTED, CheckResult(True, "2.3.0"))),
             (ADOPTED, classify(ADOPTED, CheckResult(True, "2.1.0"))),
@@ -142,7 +143,7 @@ class FormattingTests(unittest.TestCase):
 class RunCheckTests(unittest.TestCase):
     """`run=` injection, so no real command is ever executed here."""
 
-    def test_zero_exit_passes(self):
+    def test_zero_exit_passes(self) -> None:
         def fake_run(*_args, **_kwargs):
             class P:
                 returncode = 0
@@ -155,7 +156,7 @@ class RunCheckTests(unittest.TestCase):
         self.assertTrue(result.passed)
         self.assertIn("2.3.0", result.output)
 
-    def test_nonzero_exit_fails(self):
+    def test_nonzero_exit_fails(self) -> None:
         def fake_run(*_args, **_kwargs):
             class P:
                 returncode = 127
@@ -166,8 +167,8 @@ class RunCheckTests(unittest.TestCase):
 
         self.assertFalse(run_check("nope --version", run=fake_run).passed)
 
-    def test_oserror_is_missing_not_crash(self):
-        def fake_run(*_args, **_kwargs):
+    def test_oserror_is_missing_not_crash(self) -> None:
+        def fake_run(*_args, **_kwargs) -> NoReturn:
             raise OSError("boom")
 
         result = run_check("nope", run=fake_run)

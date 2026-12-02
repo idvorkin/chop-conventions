@@ -44,7 +44,7 @@ CANONICAL_ORGS = ["idvorkin", "idvorkin-ai-tools"]
 
 
 class TestParseRemotes(unittest.TestCase):
-    def test_single_remote_dedups_fetch_and_push(self):
+    def test_single_remote_dedups_fetch_and_push(self) -> None:
         raw = (
             "origin\tgit@github.com:idvorkin/chop.git (fetch)\n"
             "origin\tgit@github.com:idvorkin/chop.git (push)\n"
@@ -54,7 +54,7 @@ class TestParseRemotes(unittest.TestCase):
             [Remote("origin", "git@github.com:idvorkin/chop.git")],
         )
 
-    def test_two_remotes(self):
+    def test_two_remotes(self) -> None:
         raw = (
             "origin\tgit@github.com:idvorkin-ai-tools/chop.git (fetch)\n"
             "origin\tgit@github.com:idvorkin-ai-tools/chop.git (push)\n"
@@ -68,25 +68,25 @@ class TestParseRemotes(unittest.TestCase):
         )
         self.assertIn(Remote("upstream", "git@github.com:idvorkin/chop.git"), result)
 
-    def test_empty_output(self):
+    def test_empty_output(self) -> None:
         self.assertEqual(parse_remotes(""), [])
 
 
 class TestIsForkUrl(unittest.TestCase):
-    def test_ssh_url_matches(self):
+    def test_ssh_url_matches(self) -> None:
         self.assertTrue(
             is_fork_url("git@github.com:idvorkin-ai-tools/foo.git", FORK_ORGS)
         )
 
-    def test_https_url_matches(self):
+    def test_https_url_matches(self) -> None:
         self.assertTrue(
             is_fork_url("https://github.com/idvorkin-ai-tools/foo", FORK_ORGS)
         )
 
-    def test_non_fork_does_not_match(self):
+    def test_non_fork_does_not_match(self) -> None:
         self.assertFalse(is_fork_url("git@github.com:idvorkin/foo.git", FORK_ORGS))
 
-    def test_substring_does_not_false_match(self):
+    def test_substring_does_not_false_match(self) -> None:
         # A user org named "idvorkin" should NOT match fork org "idvorkin-ai-tools"
         self.assertFalse(
             is_fork_url(
@@ -96,14 +96,14 @@ class TestIsForkUrl(unittest.TestCase):
 
 
 class TestClassifyRemotes(unittest.TestCase):
-    def test_single_canonical_origin_is_clean(self):
+    def test_single_canonical_origin_is_clean(self) -> None:
         remotes = [Remote("origin", "git@github.com:idvorkin/foo.git")]
         result = classify_remotes(remotes, FORK_ORGS, CANONICAL_ORGS)
         self.assertEqual(result.source, "origin")
         self.assertFalse(result.is_fork_workflow)
         self.assertEqual(result.issues, [])
 
-    def test_canonical_ai_tools_origin_without_upstream_is_clean(self):
+    def test_canonical_ai_tools_origin_without_upstream_is_clean(self) -> None:
         # `idvorkin-ai-tools` hosts canonical repos (e.g. stack-picker-2).
         # A lone origin there must NOT be flagged fork_without_canonical.
         remotes = [
@@ -115,7 +115,7 @@ class TestClassifyRemotes(unittest.TestCase):
         self.assertEqual(result.issues, [])
         self.assertFalse(result.is_fork_workflow)
 
-    def test_proper_fork_workflow_is_clean(self):
+    def test_proper_fork_workflow_is_clean(self) -> None:
         remotes = [
             Remote("origin", "git@github.com:idvorkin-ai-tools/foo.git"),
             Remote("upstream", "git@github.com:idvorkin/foo.git"),
@@ -125,7 +125,7 @@ class TestClassifyRemotes(unittest.TestCase):
         self.assertTrue(result.is_fork_workflow)
         self.assertEqual(result.issues, [])
 
-    def test_non_standard_remote_name_flagged(self):
+    def test_non_standard_remote_name_flagged(self) -> None:
         remotes = [
             Remote("origin", "git@github.com:idvorkin/foo.git"),
             Remote("fork", "git@github.com:idvorkin-ai-tools/foo.git"),
@@ -134,7 +134,7 @@ class TestClassifyRemotes(unittest.TestCase):
         kinds = [i.kind for i in result.issues]
         self.assertIn("non_standard_name", kinds)
 
-    def test_swapped_remotes_flagged(self):
+    def test_swapped_remotes_flagged(self) -> None:
         # origin points at canonical; upstream points at fork — backwards
         remotes = [
             Remote("origin", "git@github.com:idvorkin/foo.git"),
@@ -144,7 +144,7 @@ class TestClassifyRemotes(unittest.TestCase):
         kinds = [i.kind for i in result.issues]
         self.assertIn("swapped_remotes", kinds)
 
-    def test_lone_fork_in_non_canonical_org_still_flagged(self):
+    def test_lone_fork_in_non_canonical_org_still_flagged(self) -> None:
         # Genuine lone fork: the org hosts forks only (not canonical repos),
         # and no canonical remote exists to PR against.
         remotes = [Remote("origin", "git@github.com:someuser-forks/foo.git")]
@@ -152,7 +152,7 @@ class TestClassifyRemotes(unittest.TestCase):
         kinds = [i.kind for i in result.issues]
         self.assertIn("fork_without_canonical", kinds)
 
-    def test_issue_includes_fix_command(self):
+    def test_issue_includes_fix_command(self) -> None:
         remotes = [
             Remote("origin", "git@github.com:idvorkin/foo.git"),
             Remote("upstream", "git@github.com:idvorkin-ai-tools/foo.git"),
@@ -163,7 +163,7 @@ class TestClassifyRemotes(unittest.TestCase):
 
 
 class TestParseCherryStatus(unittest.TestCase):
-    def test_splits_unique_and_equivalent_commits(self):
+    def test_splits_unique_and_equivalent_commits(self) -> None:
         raw = (
             "- 1234567 already upstream under different sha\n"
             "+ 89abcde follow-up work still missing upstream\n"
@@ -176,7 +176,7 @@ class TestParseCherryStatus(unittest.TestCase):
             ),
         )
 
-    def test_empty_output(self):
+    def test_empty_output(self) -> None:
         self.assertEqual(
             parse_cherry_status(""),
             CherryAnalysis(unique_commits=[], equivalent_commits=[]),
@@ -184,25 +184,25 @@ class TestParseCherryStatus(unittest.TestCase):
 
 
 class TestParseLeftRightCount(unittest.TestCase):
-    def test_parses_tab_separated_counts(self):
+    def test_parses_tab_separated_counts(self) -> None:
         self.assertEqual(parse_left_right_count("3\t7"), (3, 7))
 
-    def test_invalid_output_returns_none(self):
+    def test_invalid_output_returns_none(self) -> None:
         self.assertIsNone(parse_left_right_count("nonsense"))
 
 
 class TestParseWorktreeList(unittest.TestCase):
-    def test_empty_input(self):
+    def test_empty_input(self) -> None:
         self.assertEqual(parse_worktree_list(""), [])
 
-    def test_primary_only(self):
+    def test_primary_only(self) -> None:
         raw = "worktree /home/user/repo\nHEAD abc123def456\nbranch refs/heads/main\n"
         self.assertEqual(
             parse_worktree_list(raw),
             [WorktreeRef(path="/home/user/repo", branch="main")],
         )
 
-    def test_primary_plus_linked(self):
+    def test_primary_plus_linked(self) -> None:
         raw = (
             "worktree /home/user/repo\n"
             "HEAD abc123\n"
@@ -231,7 +231,7 @@ class TestParseWorktreeList(unittest.TestCase):
             ],
         )
 
-    def test_skips_detached_worktree(self):
+    def test_skips_detached_worktree(self) -> None:
         # Detached worktrees have no `branch` line — they should not appear
         # in the output since there's nothing to prune.
         raw = (
@@ -248,7 +248,7 @@ class TestParseWorktreeList(unittest.TestCase):
             [WorktreeRef(path="/home/user/repo", branch="main")],
         )
 
-    def test_skips_bare_worktree(self):
+    def test_skips_bare_worktree(self) -> None:
         # Bare worktrees have a `bare` marker instead of `HEAD`/`branch`.
         raw = (
             "worktree /home/user/repo.git\n"
@@ -263,7 +263,7 @@ class TestParseWorktreeList(unittest.TestCase):
             [WorktreeRef(path="/home/user/repo", branch="main")],
         )
 
-    def test_preserves_order(self):
+    def test_preserves_order(self) -> None:
         # Primary-first ordering matters — caller relies on index 0 being primary.
         raw = (
             "worktree /primary\n"
@@ -278,7 +278,7 @@ class TestParseWorktreeList(unittest.TestCase):
         self.assertEqual(result[0].path, "/primary")
         self.assertEqual(result[1].path, "/linked")
 
-    def test_path_with_spaces_preserved(self):
+    def test_path_with_spaces_preserved(self) -> None:
         # `git worktree list --porcelain` doesn't quote paths — spaces are
         # preserved literally. Parser must take everything after "worktree ".
         raw = "worktree /home/user/my project\nHEAD abc123\nbranch refs/heads/main\n"
@@ -287,7 +287,7 @@ class TestParseWorktreeList(unittest.TestCase):
             [WorktreeRef(path="/home/user/my project", branch="main")],
         )
 
-    def test_branch_refs_heads_prefix_stripped(self):
+    def test_branch_refs_heads_prefix_stripped(self) -> None:
         raw = "worktree /repo\nHEAD abc\nbranch refs/heads/nested/feature-name\n"
         self.assertEqual(
             parse_worktree_list(raw)[0].branch,
@@ -296,40 +296,40 @@ class TestParseWorktreeList(unittest.TestCase):
 
 
 class TestParseSymbolicRefOutput(unittest.TestCase):
-    def test_origin_main(self):
+    def test_origin_main(self) -> None:
         self.assertEqual(
             parse_symbolic_ref_output("refs/remotes/origin/main", "origin"),
             "main",
         )
 
-    def test_upstream_master(self):
+    def test_upstream_master(self) -> None:
         self.assertEqual(
             parse_symbolic_ref_output("refs/remotes/upstream/master", "upstream"),
             "master",
         )
 
-    def test_trailing_newline_stripped(self):
+    def test_trailing_newline_stripped(self) -> None:
         self.assertEqual(
             parse_symbolic_ref_output("refs/remotes/origin/develop\n", "origin"),
             "develop",
         )
 
-    def test_wrong_src_returns_none(self):
+    def test_wrong_src_returns_none(self) -> None:
         # If the ref belongs to a different remote, parser must not match.
         self.assertIsNone(
             parse_symbolic_ref_output("refs/remotes/upstream/main", "origin")
         )
 
-    def test_missing_prefix_returns_none(self):
+    def test_missing_prefix_returns_none(self) -> None:
         self.assertIsNone(parse_symbolic_ref_output("refs/heads/main", "origin"))
 
-    def test_empty_branch_returns_none(self):
+    def test_empty_branch_returns_none(self) -> None:
         # Defensive: if stripping the prefix leaves an empty string, return None.
         self.assertIsNone(parse_symbolic_ref_output("refs/remotes/origin/", "origin"))
 
 
 class TestClassifyMachine(unittest.TestCase):
-    def test_darwin_with_mac_ver(self):
+    def test_darwin_with_mac_ver(self) -> None:
         machine, reasons = classify_machine(
             system="Darwin",
             mac_ver_nonempty=True,
@@ -338,7 +338,7 @@ class TestClassifyMachine(unittest.TestCase):
         self.assertEqual(machine, "mac")
         self.assertTrue(any("Darwin" in r for r in reasons))
 
-    def test_darwin_without_mac_ver_is_unknown(self):
+    def test_darwin_without_mac_ver_is_unknown(self) -> None:
         # Defensive: platform.mac_ver()[0] being empty on Darwin is an
         # edge case we'd rather flag than silently misclassify.
         machine, _ = classify_machine(
@@ -348,7 +348,7 @@ class TestClassifyMachine(unittest.TestCase):
         )
         self.assertEqual(machine, "unknown")
 
-    def test_linux_with_home_developer_is_orbstack_dev(self):
+    def test_linux_with_home_developer_is_orbstack_dev(self) -> None:
         machine, reasons = classify_machine(
             system="Linux",
             mac_ver_nonempty=False,
@@ -357,7 +357,7 @@ class TestClassifyMachine(unittest.TestCase):
         self.assertEqual(machine, "orbstack-dev")
         self.assertTrue(any("/home/developer" in r for r in reasons))
 
-    def test_linux_without_home_developer_is_unknown(self):
+    def test_linux_without_home_developer_is_unknown(self) -> None:
         machine, _ = classify_machine(
             system="Linux",
             mac_ver_nonempty=False,
@@ -365,7 +365,7 @@ class TestClassifyMachine(unittest.TestCase):
         )
         self.assertEqual(machine, "unknown")
 
-    def test_unknown_system(self):
+    def test_unknown_system(self) -> None:
         machine, reasons = classify_machine(
             system="FreeBSD",
             mac_ver_nonempty=False,
@@ -376,25 +376,25 @@ class TestClassifyMachine(unittest.TestCase):
 
 
 class TestClassifyDevMachine(unittest.TestCase):
-    def test_both_conditions_true(self):
+    def test_both_conditions_true(self) -> None:
         dev, reasons = classify_dev_machine(tailscale_present=True, hostname="c-5004")
         self.assertTrue(dev)
         self.assertTrue(any("hostname=c-5004" in r for r in reasons))
 
-    def test_tailscale_missing(self):
+    def test_tailscale_missing(self) -> None:
         dev, _ = classify_dev_machine(tailscale_present=False, hostname="c-5004")
         self.assertFalse(dev)
 
-    def test_hostname_does_not_match(self):
+    def test_hostname_does_not_match(self) -> None:
         # Mac with Tailscale installed but human hostname: not a dev machine.
         dev, _ = classify_dev_machine(tailscale_present=True, hostname="igor-mbp")
         self.assertFalse(dev)
 
-    def test_neither_condition(self):
+    def test_neither_condition(self) -> None:
         dev, _ = classify_dev_machine(tailscale_present=False, hostname="other-host")
         self.assertFalse(dev)
 
-    def test_hostname_case_insensitive(self):
+    def test_hostname_case_insensitive(self) -> None:
         dev, _ = classify_dev_machine(tailscale_present=True, hostname="C-5004")
         self.assertTrue(dev)
 
@@ -406,7 +406,7 @@ class TestResolveChopRoot(unittest.TestCase):
         (root / "claude-md" / "global.md").write_text("# global", encoding="utf-8")
         return root
 
-    def test_env_var_set_and_valid(self):
+    def test_env_var_set_and_valid(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop = self._make_chop_checkout(Path(td))
             home = Path(td) / "fake-home"
@@ -414,7 +414,7 @@ class TestResolveChopRoot(unittest.TestCase):
             result = resolve_chop_root({"CHOP_CONVENTIONS_ROOT": str(chop)}, home)
             self.assertEqual(result, chop)
 
-    def test_env_var_set_but_path_missing(self):
+    def test_env_var_set_but_path_missing(self) -> None:
         # Env var set to nonsense → fall through to home fallback.
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
@@ -426,7 +426,7 @@ class TestResolveChopRoot(unittest.TestCase):
             )
             self.assertEqual(result, fallback)
 
-    def test_env_var_unset_fallback_valid(self):
+    def test_env_var_unset_fallback_valid(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
             home.mkdir()
@@ -434,14 +434,14 @@ class TestResolveChopRoot(unittest.TestCase):
             result = resolve_chop_root({}, home)
             self.assertEqual(result, fallback)
 
-    def test_env_var_unset_fallback_missing(self):
+    def test_env_var_unset_fallback_missing(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
             home.mkdir()
             result = resolve_chop_root({}, home)
             self.assertIsNone(result)
 
-    def test_env_var_points_at_dir_without_global_md(self):
+    def test_env_var_points_at_dir_without_global_md(self) -> None:
         # Directory exists but lacks `claude-md/global.md` → rejected.
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "empty-repo"
@@ -476,14 +476,14 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
         info = MachineInfo(machine=machine, dev_machine=dev_machine, reasons=[])
         return chop, home, info
 
-    def test_enabled_false_zero_actions(self):
+    def test_enabled_false_zero_actions(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop, home, info = self._setup(td, enabled=False)
             block, errors = check_shared_claude_md(chop, home, False, info)
             self.assertEqual(block["actions"], [])
             self.assertEqual(errors, [])
 
-    def test_enabled_true_no_symlinks_three_create_actions(self):
+    def test_enabled_true_no_symlinks_three_create_actions(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop, home, info = self._setup(td, enabled=True)
             block, errors = check_shared_claude_md(chop, home, True, info)
@@ -493,7 +493,7 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
             self.assertEqual(set(slots), {"global", "machine", "dev_machine"})
             self.assertEqual(errors, [])
 
-    def test_correct_symlinks_empty_actions(self):
+    def test_correct_symlinks_empty_actions(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop, home, info = self._setup(td, enabled=True)
             cm_home = home / ".claude" / "claude-md"
@@ -509,7 +509,7 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
             for slot in ("global", "machine", "dev_machine"):
                 self.assertFalse(block["actual"][slot]["drift"])
 
-    def test_stale_machine_symlink_replace_action(self):
+    def test_stale_machine_symlink_replace_action(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop, home, info = self._setup(td, enabled=True, machine="orbstack-dev")
             # Point machine at the wrong file (e.g. mac).
@@ -524,7 +524,7 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
             kinds_by_slot = {a["slot"]: a["kind"] for a in block["actions"]}
             self.assertEqual(kinds_by_slot["machine"], "replace_stale_symlink")
 
-    def test_real_file_at_slot_reports_user_file(self):
+    def test_real_file_at_slot_reports_user_file(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop, home, info = self._setup(td, enabled=True)
             cm_home = home / ".claude" / "claude-md"
@@ -533,7 +533,7 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
             kinds_by_slot = {a["slot"]: a["kind"] for a in block["actions"]}
             self.assertEqual(kinds_by_slot["global"], "report_user_file")
 
-    def test_dev_machine_slot_obsolete_when_not_dev(self):
+    def test_dev_machine_slot_obsolete_when_not_dev(self) -> None:
         # Machine went dev → non-dev: dev_machine symlink should be
         # surfaced as removable but not auto-removed.
         with tempfile.TemporaryDirectory() as td:
@@ -546,7 +546,7 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
             kinds_by_slot = {a["slot"]: a["kind"] for a in block["actions"]}
             self.assertEqual(kinds_by_slot["dev_machine"], "remove_obsolete_symlink")
 
-    def test_partial_installation(self):
+    def test_partial_installation(self) -> None:
         # Only global symlinked; machine + dev_machine missing.
         with tempfile.TemporaryDirectory() as td:
             chop, home, info = self._setup(td, enabled=True)
@@ -558,7 +558,7 @@ class TestCheckSharedClaudeMd(unittest.TestCase):
             self.assertEqual(kinds_by_slot["machine"], "create_symlink")
             self.assertEqual(kinds_by_slot["dev_machine"], "create_symlink")
 
-    def test_claude_md_dir_is_symlink_errors_and_no_actions(self):
+    def test_claude_md_dir_is_symlink_errors_and_no_actions(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             chop = Path(td) / "chop-conventions"
             (chop / "claude-md" / "machines").mkdir(parents=True)
@@ -588,7 +588,7 @@ class TestComputeSlotAction(unittest.TestCase):
             "should_install": should_install,
         }
 
-    def test_correct_symlink_emits_no_action(self):
+    def test_correct_symlink_emits_no_action(self) -> None:
         expected = self._expected()
         actual = {
             "exists": True,
@@ -597,26 +597,26 @@ class TestComputeSlotAction(unittest.TestCase):
         }
         self.assertIsNone(compute_slot_action("global", expected, actual))
 
-    def test_missing_with_should_install_emits_create(self):
+    def test_missing_with_should_install_emits_create(self) -> None:
         expected = self._expected()
         actual = {"exists": False, "is_symlink": False, "resolves_to": None}
         action = compute_slot_action("global", expected, actual)
         assert action is not None
         self.assertEqual(action["kind"], "create_symlink")
 
-    def test_missing_without_should_install_emits_nothing(self):
+    def test_missing_without_should_install_emits_nothing(self) -> None:
         expected = self._expected(should_install=False)
         actual = {"exists": False, "is_symlink": False, "resolves_to": None}
         self.assertIsNone(compute_slot_action("global", expected, actual))
 
 
 class TestCheckPostUpToDate(unittest.TestCase):
-    def test_no_repo_toplevel(self):
+    def test_no_repo_toplevel(self) -> None:
         path, errors = check_post_up_to_date(None)
         self.assertIsNone(path)
         self.assertEqual(errors, [])
 
-    def test_hook_present(self):
+    def test_hook_present(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             (repo / ".claude").mkdir()
@@ -626,14 +626,14 @@ class TestCheckPostUpToDate(unittest.TestCase):
             self.assertEqual(path, str(hook))
             self.assertEqual(errors, [])
 
-    def test_hook_absent(self):
+    def test_hook_absent(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             path, errors = check_post_up_to_date(repo)
             self.assertIsNone(path)
             self.assertEqual(errors, [])
 
-    def test_symlinked_hook_is_rejected(self):
+    def test_symlinked_hook_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             (repo / ".claude").mkdir()
@@ -645,7 +645,7 @@ class TestCheckPostUpToDate(unittest.TestCase):
             self.assertIsNone(path)
             self.assertTrue(any(e.get("code") == "hook_is_symlink" for e in errors))
 
-    def test_subdirectory_does_not_affect_resolution(self):
+    def test_subdirectory_does_not_affect_resolution(self) -> None:
         # The function takes an already-resolved toplevel, so running it
         # with a toplevel that differs from cwd is the whole point.
         with tempfile.TemporaryDirectory() as td:
@@ -676,7 +676,7 @@ class TestRunDiagnoseChopRootUnresolved(unittest.TestCase):
 
     DIAGNOSE_PATH = Path(__file__).parent / "diagnose.py"
 
-    def test_chop_root_unresolved_omits_key_and_emits_error(self):
+    def test_chop_root_unresolved_omits_key_and_emits_error(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             repo.mkdir()
@@ -836,7 +836,7 @@ class TestRunDiagnoseForceAlignOnMain(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads(proc.stdout)
 
-    def test_unique_local_commit_on_main_blocks_force_align(self):
+    def test_unique_local_commit_on_main_blocks_force_align(self) -> None:
         """Main ahead with genuinely unique work → force-align forbidden."""
         with tempfile.TemporaryDirectory() as td:
             git_env = self._scrubbed_env()
@@ -856,7 +856,7 @@ class TestRunDiagnoseForceAlignOnMain(unittest.TestCase):
             self.assertEqual(len(branch["ahead_patch_unique_commits"]), 1)
             self.assertEqual(branch["ahead_patch_equivalent_commits"], [])
 
-    def test_patch_equivalent_commit_on_main_allows_force_align(self):
+    def test_patch_equivalent_commit_on_main_allows_force_align(self) -> None:
         """Main ahead only by a commit already upstream under a different
         SHA (same patch-id) → force-align loses no work and is allowed."""
         with tempfile.TemporaryDirectory() as td:
@@ -880,23 +880,23 @@ class TestRunDiagnoseForceAlignOnMain(unittest.TestCase):
 
 
 class TestIsPatchAbsorbed(unittest.TestCase):
-    def test_none_is_not_absorbed(self):
+    def test_none_is_not_absorbed(self) -> None:
         self.assertFalse(is_patch_absorbed(None))
 
-    def test_no_commits_beyond_base_is_not_absorbed(self):
+    def test_no_commits_beyond_base_is_not_absorbed(self) -> None:
         """Empty `git cherry` output = nothing to prove absorption with."""
         self.assertFalse(
             is_patch_absorbed(CherryAnalysis(unique_commits=[], equivalent_commits=[]))
         )
 
-    def test_only_equivalent_commits_is_absorbed(self):
+    def test_only_equivalent_commits_is_absorbed(self) -> None:
         self.assertTrue(
             is_patch_absorbed(
                 CherryAnalysis(unique_commits=[], equivalent_commits=["abc s"])
             )
         )
 
-    def test_any_unique_commit_is_not_absorbed(self):
+    def test_any_unique_commit_is_not_absorbed(self) -> None:
         self.assertFalse(
             is_patch_absorbed(
                 CherryAnalysis(unique_commits=["def s"], equivalent_commits=["abc s"])
@@ -905,7 +905,7 @@ class TestIsPatchAbsorbed(unittest.TestCase):
 
 
 class TestPathIsWithin(unittest.TestCase):
-    def test_same_and_nested_and_sibling(self):
+    def test_same_and_nested_and_sibling(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             parent = Path(td) / "wt"
             child = parent / "sub" / "dir"
@@ -917,7 +917,7 @@ class TestPathIsWithin(unittest.TestCase):
             self.assertFalse(path_is_within(sibling, parent))
             self.assertFalse(path_is_within(parent, child))
 
-    def test_symlinked_cwd_resolves(self):
+    def test_symlinked_cwd_resolves(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             parent = Path(td) / "wt"
             parent.mkdir()
@@ -942,7 +942,7 @@ class TestRunDiagnoseWorktreeAbsorption(TestRunDiagnoseForceAlignOnMain):
         self.assertEqual(len(matches), 1, data["worktrees"])
         return matches[0]
 
-    def test_fresh_worktree_with_no_commits_is_not_absorbed(self):
+    def test_fresh_worktree_with_no_commits_is_not_absorbed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             git_env = self._scrubbed_env()
             _, local = self._setup_origin_and_clone(td, git_env)
@@ -972,7 +972,7 @@ class TestRunDiagnoseWorktreeAbsorption(TestRunDiagnoseForceAlignOnMain):
             self.assertNotIn("fresh", data["absorbable_branches"])
             self.assertNotIn("idle", data["absorbable_branches"])
 
-    def test_patch_equivalent_worktree_is_absorbed_unless_caller_is_in_it(self):
+    def test_patch_equivalent_worktree_is_absorbed_unless_caller_is_in_it(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             git_env = self._scrubbed_env()
             origin, local = self._setup_origin_and_clone(td, git_env)
@@ -1029,7 +1029,7 @@ class TestGhPrListMergedHeads(unittest.TestCase):
 
         return fake_run
 
-    def test_returns_name_to_oid_mapping_on_success(self):
+    def test_returns_name_to_oid_mapping_on_success(self) -> None:
         payload = json.dumps(
             [
                 {"headRefName": "feat/a", "headRefOid": "aaa111"},
@@ -1048,7 +1048,7 @@ class TestGhPrListMergedHeads(unittest.TestCase):
             {"feat/a": "aaa111", "fix/b": "bbb222", "delegated/c": "ccc333"},
         )
 
-    def test_duplicate_headRefName_keeps_first_occurrence(self):
+    def test_duplicate_headRefName_keeps_first_occurrence(self) -> None:
         """Newest-first ordering: the most recently-merged PR wins."""
         payload = json.dumps(
             [
@@ -1064,7 +1064,7 @@ class TestGhPrListMergedHeads(unittest.TestCase):
             diagnose._run = original
         self.assertEqual(result, {"dup": "newer"})
 
-    def test_nonzero_returncode_returns_empty(self):
+    def test_nonzero_returncode_returns_empty(self) -> None:
         original = diagnose._run
         diagnose._run = self._stub_run(stdout="", returncode=1)
         try:
@@ -1073,7 +1073,7 @@ class TestGhPrListMergedHeads(unittest.TestCase):
             diagnose._run = original
         self.assertEqual(result, {})
 
-    def test_malformed_json_returns_empty(self):
+    def test_malformed_json_returns_empty(self) -> None:
         original = diagnose._run
         diagnose._run = self._stub_run(stdout="not-json")
         try:
@@ -1082,7 +1082,7 @@ class TestGhPrListMergedHeads(unittest.TestCase):
             diagnose._run = original
         self.assertEqual(result, {})
 
-    def test_non_list_json_returns_empty(self):
+    def test_non_list_json_returns_empty(self) -> None:
         """Defensive: if gh's JSON shape changes (e.g. error object), fail closed."""
         original = diagnose._run
         diagnose._run = self._stub_run(stdout=json.dumps({"message": "oops"}))
@@ -1092,7 +1092,7 @@ class TestGhPrListMergedHeads(unittest.TestCase):
             diagnose._run = original
         self.assertEqual(result, {})
 
-    def test_entries_missing_name_or_oid_are_skipped(self):
+    def test_entries_missing_name_or_oid_are_skipped(self) -> None:
         payload = json.dumps(
             [
                 {"headRefName": "kept", "headRefOid": "sha1"},
@@ -1124,7 +1124,7 @@ class TestPlanClaudePlugins(unittest.TestCase):
         "plugins": ["user-story@pm-skills", "pyright-lsp@official"],
     }
 
-    def test_everything_installed_is_up_to_date(self):
+    def test_everything_installed_is_up_to_date(self) -> None:
         block = diagnose.plan_claude_plugins(
             self.MANIFEST,
             {"pm-skills": {}, "official": {}},
@@ -1134,7 +1134,7 @@ class TestPlanClaudePlugins(unittest.TestCase):
         self.assertEqual(block["missing_marketplaces"], [])
         self.assertEqual(block["missing_plugins"], [])
 
-    def test_missing_marketplace_and_plugin_get_commands(self):
+    def test_missing_marketplace_and_plugin_get_commands(self) -> None:
         block = diagnose.plan_claude_plugins(
             self.MANIFEST, {"official": {}}, {"plugins": {"pyright-lsp@official": []}}
         )
@@ -1159,14 +1159,14 @@ class TestPlanClaudePlugins(unittest.TestCase):
             ],
         )
 
-    def test_plugin_whose_marketplace_is_not_in_manifest_is_flagged(self):
+    def test_plugin_whose_marketplace_is_not_in_manifest_is_flagged(self) -> None:
         manifest = {"marketplaces": {}, "plugins": ["thing@nowhere"]}
         block = diagnose.plan_claude_plugins(manifest, {}, {})
         self.assertEqual(
             block["plugins_without_manifest_marketplace"], ["thing@nowhere"]
         )
 
-    def test_empty_registries_mean_everything_missing(self):
+    def test_empty_registries_mean_everything_missing(self) -> None:
         block = diagnose.plan_claude_plugins(self.MANIFEST, {}, {})
         self.assertEqual(len(block["missing_marketplaces"]), 2)
         self.assertEqual(len(block["missing_plugins"]), 2)

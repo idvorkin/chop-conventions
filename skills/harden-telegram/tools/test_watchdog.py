@@ -40,39 +40,39 @@ def make_stat_reader(table: dict[int, tuple[str, int]]):
 
 
 class TestParseProcStat(unittest.TestCase):
-    def test_simple_comm(self):
+    def test_simple_comm(self) -> None:
         self.assertEqual(
             parse_proc_stat("123 (bash) S 99 123 99 ...\n"),
             ("bash", 99),
         )
 
-    def test_comm_with_space(self):
+    def test_comm_with_space(self) -> None:
         self.assertEqual(
             parse_proc_stat("123 (my proc) S 99 123 99 ...\n"),
             ("my proc", 99),
         )
 
-    def test_comm_with_inner_parens(self):
+    def test_comm_with_inner_parens(self) -> None:
         # Anchor on rfind(')') so names like "(weird)" don't truncate.
         self.assertEqual(
             parse_proc_stat("123 (weird )name) S 99 123 99 ...\n"),
             ("weird )name", 99),
         )
 
-    def test_missing_parens_returns_none(self):
+    def test_missing_parens_returns_none(self) -> None:
         self.assertIsNone(parse_proc_stat("123 bad line\n"))
 
-    def test_truncated_after_comm_returns_none(self):
+    def test_truncated_after_comm_returns_none(self) -> None:
         self.assertIsNone(parse_proc_stat("123 (bash)"))
 
-    def test_non_numeric_ppid_returns_none(self):
+    def test_non_numeric_ppid_returns_none(self) -> None:
         self.assertIsNone(parse_proc_stat("123 (bash) S ??? 123 99 ...\n"))
 
 
 class TestFindAncestorPane(unittest.TestCase):
     """The core fix. Each test mirrors a real scenario from the 2026-04-14 bug."""
 
-    def test_larry_scenario_finds_correct_pane(self):
+    def test_larry_scenario_finds_correct_pane(self) -> None:
         # Real scenario: watchdog spawned inside Larry's Claude session at
         # pane %35 (shell pid 2594534, pts/7). Another Claude at pane %65
         # (shell pid 331460, pts/4) is also running on the same box. The
@@ -98,7 +98,7 @@ class TestFindAncestorPane(unittest.TestCase):
             "%35",
         )
 
-    def test_caller_is_the_shell_itself(self):
+    def test_caller_is_the_shell_itself(self) -> None:
         # Edge case: the caller's own pid IS a pane shell (e.g., running
         # from the interactive shell directly). Include-self is the
         # documented behavior.
@@ -108,7 +108,7 @@ class TestFindAncestorPane(unittest.TestCase):
             "%7",
         )
 
-    def test_no_ancestor_in_tmux(self):
+    def test_no_ancestor_in_tmux(self) -> None:
         # Process chain walks up to init but never passes through a tmux
         # pane shell. Returns None so the caller falls back gracefully.
         table = {
@@ -120,14 +120,14 @@ class TestFindAncestorPane(unittest.TestCase):
             find_ancestor_pane(100, pane_pids, stat_reader=make_stat_reader(table))
         )
 
-    def test_empty_pane_map_returns_none(self):
+    def test_empty_pane_map_returns_none(self) -> None:
         # tmux not running, or list-panes failed.
         table = {100: ("bash", 1)}
         self.assertIsNone(
             find_ancestor_pane(100, {}, stat_reader=make_stat_reader(table))
         )
 
-    def test_nearest_pane_wins_on_nested_tmux(self):
+    def test_nearest_pane_wins_on_nested_tmux(self) -> None:
         # Nested tmux: outer pane shell at pid 10, inner tmux server spawns
         # inner pane shell at pid 20 which is a child (eventually) of 10.
         # The caller at pid 100 is inside the inner pane — should resolve
@@ -144,7 +144,7 @@ class TestFindAncestorPane(unittest.TestCase):
             "%inner",
         )
 
-    def test_process_vanished_mid_walk(self):
+    def test_process_vanished_mid_walk(self) -> None:
         # A parent exited between `list_tmux_pane_pids()` and our stat read.
         # Return None rather than crash.
         table = {
@@ -155,7 +155,7 @@ class TestFindAncestorPane(unittest.TestCase):
             find_ancestor_pane(200, {99: "%1"}, stat_reader=make_stat_reader(table))
         )
 
-    def test_loop_guard(self):
+    def test_loop_guard(self) -> None:
         # Impossible in practice but guard against pid-reuse cycles.
         table = {
             10: ("a", 20),
@@ -165,7 +165,7 @@ class TestFindAncestorPane(unittest.TestCase):
             find_ancestor_pane(10, {999: "%1"}, stat_reader=make_stat_reader(table))
         )
 
-    def test_stops_at_init(self):
+    def test_stops_at_init(self) -> None:
         # Walking up hits init (pid 1) without finding a pane — None.
         table = {
             100: ("bash", 1),
@@ -174,7 +174,7 @@ class TestFindAncestorPane(unittest.TestCase):
             find_ancestor_pane(100, {999: "%1"}, stat_reader=make_stat_reader(table))
         )
 
-    def test_max_depth_terminates(self):
+    def test_max_depth_terminates(self) -> None:
         # Pathologically deep chain (should still terminate and return None).
         table = {i: ("proc", i - 1) for i in range(2, 200)}
         # No entry matches any pane pid.
@@ -204,14 +204,14 @@ class TestResolvePaneViaRmuxHelper(unittest.TestCase):
     depend on rmux_helper being installed in the test environment.
     """
 
-    def test_happy_path_returns_pane_id(self):
+    def test_happy_path_returns_pane_id(self) -> None:
         with mock.patch(
             "watchdog.subprocess.run",
             return_value=_completed_process(0, stdout="%35\n"),
         ):
             self.assertEqual(_resolve_pane_via_rmux_helper(999), "%35")
 
-    def test_exit_1_returns_none_not_sentinel(self):
+    def test_exit_1_returns_none_not_sentinel(self) -> None:
         # Exit 1 is a definitive "no pane in ancestor chain" — caller
         # must NOT fall back, the answer is None.
         with mock.patch(
@@ -222,7 +222,7 @@ class TestResolvePaneViaRmuxHelper(unittest.TestCase):
         ):
             self.assertIsNone(_resolve_pane_via_rmux_helper(999))
 
-    def test_file_not_found_returns_fallback(self):
+    def test_file_not_found_returns_fallback(self) -> None:
         # rmux_helper not on PATH → fall back to Python walker.
         with mock.patch(
             "watchdog.subprocess.run",
@@ -230,7 +230,7 @@ class TestResolvePaneViaRmuxHelper(unittest.TestCase):
         ):
             self.assertIs(_resolve_pane_via_rmux_helper(999), _FALLBACK)
 
-    def test_timeout_returns_fallback(self):
+    def test_timeout_returns_fallback(self) -> None:
         # rmux_helper hangs → fall back to Python walker.
         with mock.patch(
             "watchdog.subprocess.run",
@@ -238,7 +238,7 @@ class TestResolvePaneViaRmuxHelper(unittest.TestCase):
         ):
             self.assertIs(_resolve_pane_via_rmux_helper(999), _FALLBACK)
 
-    def test_exit_2_returns_fallback(self):
+    def test_exit_2_returns_fallback(self) -> None:
         # Exit 2 = tmux not running. Fall back — rmux_helper's tmux
         # detection may be wrong on this box.
         with mock.patch(
@@ -247,7 +247,7 @@ class TestResolvePaneViaRmuxHelper(unittest.TestCase):
         ):
             self.assertIs(_resolve_pane_via_rmux_helper(999), _FALLBACK)
 
-    def test_exit_3_returns_fallback(self):
+    def test_exit_3_returns_fallback(self) -> None:
         # Exit 3 = /proc unreadable. Fall back.
         with mock.patch(
             "watchdog.subprocess.run",
@@ -255,7 +255,7 @@ class TestResolvePaneViaRmuxHelper(unittest.TestCase):
         ):
             self.assertIs(_resolve_pane_via_rmux_helper(999), _FALLBACK)
 
-    def test_empty_stdout_on_exit_0_returns_fallback(self):
+    def test_empty_stdout_on_exit_0_returns_fallback(self) -> None:
         # Exit 0 with empty stdout is malformed — fall back defensively.
         with mock.patch(
             "watchdog.subprocess.run",
@@ -272,7 +272,7 @@ class TestResolvePaneForPid(unittest.TestCase):
     the dispatch logic between the two paths.
     """
 
-    def test_falls_back_to_python_walker_when_rmux_helper_missing(self):
+    def test_falls_back_to_python_walker_when_rmux_helper_missing(self) -> None:
         with (
             mock.patch(
                 "watchdog.subprocess.run",
@@ -286,7 +286,7 @@ class TestResolvePaneForPid(unittest.TestCase):
             self.assertEqual(resolve_pane_for_pid(999), "%99")
             mock_walker.assert_called_once_with(999)
 
-    def test_primary_path_wins_python_walker_not_called(self):
+    def test_primary_path_wins_python_walker_not_called(self) -> None:
         # When rmux_helper succeeds, the Python walker must never run.
         # Mock it to raise so the test fails loudly if the fallback is
         # invoked by mistake.
@@ -305,7 +305,7 @@ class TestResolvePaneForPid(unittest.TestCase):
             self.assertEqual(resolve_pane_for_pid(999), "%35")
             mock_walker.assert_not_called()
 
-    def test_exit_1_does_not_fall_back(self):
+    def test_exit_1_does_not_fall_back(self) -> None:
         # Exit 1 from rmux_helper is a definitive "no match". The Python
         # walker must NOT be called — if it were, the two implementations
         # could disagree on the same process tree.

@@ -39,27 +39,25 @@ from hook_trust import (
 
 
 class TestClassifyTrust(unittest.TestCase):
-    def test_first_sight_when_no_stored(self):
+    def test_first_sight_when_no_stored(self) -> None:
         self.assertEqual(classify_trust("abc", None), "first_sight")
 
-    def test_trusted_when_hashes_match(self):
+    def test_trusted_when_hashes_match(self) -> None:
         self.assertEqual(classify_trust("abc", "abc"), "trusted")
 
-    def test_changed_when_hashes_differ(self):
+    def test_changed_when_hashes_differ(self) -> None:
         self.assertEqual(classify_trust("abc", "def"), "changed")
 
 
 class TestLoadTrustStore(unittest.TestCase):
-    def test_missing_file_returns_empty_store(self):
+    def test_missing_file_returns_empty_store(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "hooks-trusted.json"
             store, err = load_trust_store(path)
             self.assertIsNone(err)
-            self.assertEqual(
-                store, {"version": TRUST_STORE_VERSION, "entries": {}}
-            )
+            self.assertEqual(store, {"version": TRUST_STORE_VERSION, "entries": {}})
 
-    def test_valid_file_loads(self):
+    def test_valid_file_loads(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "hooks-trusted.json"
             payload = {
@@ -77,7 +75,7 @@ class TestLoadTrustStore(unittest.TestCase):
             self.assertIsNone(err)
             self.assertEqual(store, payload)
 
-    def test_malformed_json_returns_corrupt_error(self):
+    def test_malformed_json_returns_corrupt_error(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "hooks-trusted.json"
             path.write_text("{not json", encoding="utf-8")
@@ -86,7 +84,7 @@ class TestLoadTrustStore(unittest.TestCase):
             assert err is not None
             self.assertEqual(err["code"], "hooks_trusted_corrupt")
 
-    def test_wrong_version_returns_corrupt(self):
+    def test_wrong_version_returns_corrupt(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "hooks-trusted.json"
             path.write_text(
@@ -97,7 +95,7 @@ class TestLoadTrustStore(unittest.TestCase):
             assert err is not None
             self.assertEqual(err["code"], "hooks_trusted_corrupt")
 
-    def test_entries_wrong_type_returns_corrupt(self):
+    def test_entries_wrong_type_returns_corrupt(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "hooks-trusted.json"
             path.write_text(
@@ -111,8 +109,9 @@ class TestLoadTrustStore(unittest.TestCase):
 
 
 class TestEvaluateHook(unittest.TestCase):
-    def _setup(self, td: str, content: bytes = b"# hook\n",
-               stored_entry: dict | None = None):
+    def _setup(
+        self, td: str, content: bytes = b"# hook\n", stored_entry: dict | None = None
+    ):
         repo = Path(td) / "repo"
         (repo / ".claude").mkdir(parents=True)
         hook = hook_path_from_toplevel(repo)
@@ -127,7 +126,7 @@ class TestEvaluateHook(unittest.TestCase):
             trust_store_path(home).write_text(json.dumps(store), encoding="utf-8")
         return repo, home
 
-    def test_absent_hook(self):
+    def test_absent_hook(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             repo.mkdir()
@@ -136,16 +135,14 @@ class TestEvaluateHook(unittest.TestCase):
             outcome = evaluate_hook(repo, home)
             self.assertEqual(outcome.status, "absent")
 
-    def test_first_sight_when_no_store_entry(self):
+    def test_first_sight_when_no_store_entry(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo, home = self._setup(td)
             outcome = evaluate_hook(repo, home)
             self.assertEqual(outcome.status, "first_sight")
-            self.assertEqual(
-                outcome.current_hash, compute_sha256(b"# hook\n")
-            )
+            self.assertEqual(outcome.current_hash, compute_sha256(b"# hook\n"))
 
-    def test_trusted_when_hash_matches_stored(self):
+    def test_trusted_when_hash_matches_stored(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             content = b"# trusted content\n"
             stored = {
@@ -158,7 +155,7 @@ class TestEvaluateHook(unittest.TestCase):
             self.assertEqual(outcome.status, "trusted")
             self.assertEqual(outcome.content_bytes, content)
 
-    def test_changed_when_hash_differs(self):
+    def test_changed_when_hash_differs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             stored = {
                 "sha256": "deadbeef",
@@ -169,7 +166,7 @@ class TestEvaluateHook(unittest.TestCase):
             outcome = evaluate_hook(repo, home)
             self.assertEqual(outcome.status, "changed")
 
-    def test_corrupt_store_marks_outcome_corrupt(self):
+    def test_corrupt_store_marks_outcome_corrupt(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo, home = self._setup(td)
             trust_store_path(home).write_text("{not json", encoding="utf-8")
@@ -178,7 +175,7 @@ class TestEvaluateHook(unittest.TestCase):
             assert outcome.error is not None
             self.assertEqual(outcome.error["code"], "hooks_trusted_corrupt")
 
-    def test_symlinked_hook_rejected(self):
+    def test_symlinked_hook_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             (repo / ".claude").mkdir(parents=True)
@@ -203,7 +200,7 @@ class TestTocTouContract(unittest.TestCase):
     and LLM invocation does NOT reach the LLM.
     """
 
-    def test_hook_file_opened_exactly_once_per_run(self):
+    def test_hook_file_opened_exactly_once_per_run(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             (repo / ".claude").mkdir(parents=True)
@@ -224,7 +221,7 @@ class TestTocTouContract(unittest.TestCase):
             self.assertEqual(call_count["n"], 1)
             self.assertIsNotNone(outcome.content_bytes)
 
-    def test_in_memory_bytes_survive_post_read_mutation(self):
+    def test_in_memory_bytes_survive_post_read_mutation(self) -> None:
         """Mutate the file after evaluate_hook returns; outcome bytes
         must still reflect the pre-mutation content — the caller
         reads from memory, not from disk."""
@@ -249,7 +246,7 @@ class TestTocTouContract(unittest.TestCase):
 
 
 class TestRecordApproval(unittest.TestCase):
-    def test_atomic_write_creates_store(self):
+    def test_atomic_write_creates_store(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             repo.mkdir()
@@ -264,11 +261,9 @@ class TestRecordApproval(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIsNone(err)
             store = json.loads(trust_store_path(home).read_text())
-            self.assertEqual(
-                store["entries"][str(repo)]["sha256"], "abc123"
-            )
+            self.assertEqual(store["entries"][str(repo)]["sha256"], "abc123")
 
-    def test_atomic_write_uses_tmp_then_replace(self):
+    def test_atomic_write_uses_tmp_then_replace(self) -> None:
         """Verify that the implementation writes to `<name>.tmp` then
         os.replace, so a crash mid-write cannot leave a corrupt store.
         """
@@ -296,7 +291,7 @@ class TestRecordApproval(unittest.TestCase):
             self.assertTrue(src.endswith(".tmp"))
             self.assertEqual(dst, str(trust_store_path(home)))
 
-    def test_refuses_to_overwrite_corrupt_store(self):
+    def test_refuses_to_overwrite_corrupt_store(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             repo.mkdir()
@@ -313,9 +308,7 @@ class TestRecordApproval(unittest.TestCase):
             assert err is not None
             self.assertEqual(err["code"], "hooks_trusted_corrupt")
             # Corrupt file must NOT have been overwritten.
-            self.assertEqual(
-                trust_store_path(home).read_text(), "{not json"
-            )
+            self.assertEqual(trust_store_path(home).read_text(), "{not json")
 
 
 class TestCliApproveTocTouGuard(unittest.TestCase):
@@ -344,7 +337,7 @@ class TestCliApproveTocTouGuard(unittest.TestCase):
         payload = json.loads(buf.getvalue().strip().splitlines()[-1])
         return rc, payload
 
-    def test_happy_path_records_entry(self):
+    def test_happy_path_records_entry(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             content = b"# trusted hook\n"
             repo, home = self._prep(td, content)
@@ -364,11 +357,9 @@ class TestCliApproveTocTouGuard(unittest.TestCase):
             self.assertEqual(payload["sha256"], expected)
             # Trust store now carries the entry.
             store = json.loads(trust_store_path(home).read_text())
-            self.assertEqual(
-                store["entries"][str(repo.resolve())]["sha256"], expected
-            )
+            self.assertEqual(store["entries"][str(repo.resolve())]["sha256"], expected)
 
-    def test_missing_expected_sha256_refuses(self):
+    def test_missing_expected_sha256_refuses(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             content = b"# hook\n"
             repo, home = self._prep(td, content)
@@ -378,13 +369,11 @@ class TestCliApproveTocTouGuard(unittest.TestCase):
             )
             self.assertEqual(rc, 1)
             self.assertFalse(payload["ok"])
-            self.assertEqual(
-                payload["error"]["code"], "expected_sha256_required"
-            )
+            self.assertEqual(payload["error"]["code"], "expected_sha256_required")
             # Trust store must NOT have been created.
             self.assertFalse(trust_store_path(home).exists())
 
-    def test_mutation_between_evaluate_and_approve_is_rejected(self):
+    def test_mutation_between_evaluate_and_approve_is_rejected(self) -> None:
         """Simulate the race: user sees hash X (from evaluate); an
         attacker swaps the file to Y before --approve runs. The
         helper re-reads (single-read contract per invocation), sees
@@ -413,15 +402,9 @@ class TestCliApproveTocTouGuard(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertFalse(payload["ok"])
             self.assertEqual(payload["error"]["subsystem"], "hook_trust")
-            self.assertEqual(
-                payload["error"]["code"], "hook_mutated_during_approval"
-            )
-            self.assertEqual(
-                payload["error"]["expected_sha256"], approved_hash
-            )
-            self.assertEqual(
-                payload["error"]["actual_sha256"], compute_sha256(hostile)
-            )
+            self.assertEqual(payload["error"]["code"], "hook_mutated_during_approval")
+            self.assertEqual(payload["error"]["expected_sha256"], approved_hash)
+            self.assertEqual(payload["error"]["actual_sha256"], compute_sha256(hostile))
             # Trust store must be unchanged (never created).
             self.assertFalse(trust_store_path(home).exists())
 

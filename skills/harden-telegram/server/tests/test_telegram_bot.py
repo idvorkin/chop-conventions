@@ -14,7 +14,7 @@ BOT = Path(__file__).resolve().parent.parent / "telegram_bot.py"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
-def test_singleton_rejects_second_instance(tmp_path):
+def test_singleton_rejects_second_instance(tmp_path) -> None:
     """Second instance must exit non-zero when PID file is locked."""
     env = {"LARRY_TELEGRAM_DIR": str(tmp_path), "TELEGRAM_BOT_TOKEN": "dummy"}
     p1 = subprocess.Popen(
@@ -34,7 +34,7 @@ def test_singleton_rejects_second_instance(tmp_path):
     assert b"already running" in p2.stderr.lower()
 
 
-def test_init_db_creates_schema(tmp_path):
+def test_init_db_creates_schema(tmp_path) -> None:
     from telegram_bot import init_db_sync
 
     db_path = tmp_path / "inbound.db"
@@ -71,7 +71,7 @@ def test_init_db_creates_schema(tmp_path):
     conn.close()
 
 
-def test_init_db_migrates_delivered_to(tmp_path):
+def test_init_db_migrates_delivered_to(tmp_path) -> None:
     """A pre-migration DB (no delivered_to) gains the column on init.
 
     CREATE TABLE IF NOT EXISTS is a no-op on existing DBs, so new columns
@@ -108,7 +108,7 @@ def test_init_db_migrates_delivered_to(tmp_path):
     assert row == (1, None)  # old rows stay NULL — never an error
 
 
-def test_access_load_missing(tmp_path, monkeypatch):
+def test_access_load_missing(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
 
@@ -122,7 +122,7 @@ def test_access_load_missing(tmp_path, monkeypatch):
     assert a["pending"] == {}
 
 
-def test_access_save_atomic(tmp_path, monkeypatch):
+def test_access_save_atomic(tmp_path, monkeypatch) -> None:
     import json as _json
 
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
@@ -144,7 +144,7 @@ def test_access_save_atomic(tmp_path, monkeypatch):
     assert not (tmp_path / "access.json.tmp").exists()
 
 
-def test_gate_dm_allowlisted(tmp_path, monkeypatch):
+def test_gate_dm_allowlisted(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
 
@@ -169,7 +169,7 @@ def test_gate_dm_allowlisted(tmp_path, monkeypatch):
     assert res["action"] == "allow"
 
 
-def test_gate_dm_dropped_not_allowed(tmp_path, monkeypatch):
+def test_gate_dm_dropped_not_allowed(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
 
@@ -193,7 +193,7 @@ def test_gate_dm_dropped_not_allowed(tmp_path, monkeypatch):
     assert telegram_bot.gate_message(evt)["action"] == "drop"
 
 
-def test_gate_dm_pair_generates_code(tmp_path, monkeypatch):
+def test_gate_dm_pair_generates_code(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
 
@@ -221,7 +221,7 @@ def test_gate_dm_pair_generates_code(tmp_path, monkeypatch):
     assert res["code"] in telegram_bot.load_access()["pending"]
 
 
-def test_gate_dm_disabled(tmp_path, monkeypatch):
+def test_gate_dm_disabled(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
 
@@ -245,7 +245,7 @@ def test_gate_dm_disabled(tmp_path, monkeypatch):
     assert telegram_bot.gate_message(evt)["action"] == "drop"
 
 
-def test_gate_group_allowed(tmp_path, monkeypatch):
+def test_gate_group_allowed(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
 
@@ -271,7 +271,7 @@ def test_gate_group_allowed(tmp_path, monkeypatch):
     assert res["require_mention"] is False
 
 
-def test_gate_pair_resend_cap(tmp_path, monkeypatch):
+def test_gate_pair_resend_cap(tmp_path, monkeypatch) -> None:
     """After 2 replies for the same sender, further messages are dropped."""
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     import importlib
@@ -306,7 +306,7 @@ def test_gate_pair_resend_cap(tmp_path, monkeypatch):
     assert r3["action"] == "drop"
 
 
-def test_persist_inbound_sync_writes_row(tmp_path):
+def test_persist_inbound_sync_writes_row(tmp_path) -> None:
     import importlib
 
     import telegram_bot
@@ -337,7 +337,7 @@ def test_persist_inbound_sync_writes_row(tmp_path):
     assert row is not None
 
 
-def test_read_env_token_env_wins(tmp_path, monkeypatch):
+def test_read_env_token_env_wins(tmp_path, monkeypatch) -> None:
     """Real env vars win over .env file."""
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     (tmp_path / ".env").write_text("TELEGRAM_BOT_TOKEN=file-token\n")
@@ -350,7 +350,7 @@ def test_read_env_token_env_wins(tmp_path, monkeypatch):
     assert telegram_bot.read_env_token() == "env-token"
 
 
-def test_read_env_token_reads_file(tmp_path, monkeypatch):
+def test_read_env_token_reads_file(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     (tmp_path / ".env").write_text("TELEGRAM_BOT_TOKEN=file-token\n")
@@ -362,7 +362,7 @@ def test_read_env_token_reads_file(tmp_path, monkeypatch):
     assert telegram_bot.read_env_token() == "file-token"
 
 
-def test_socket_notify_writes_newline():
+def test_socket_notify_writes_newline() -> None:
     import socket
     import tempfile
     import time as _time
@@ -397,7 +397,7 @@ def test_socket_notify_writes_newline():
         shutil.rmtree(sock_path.parent, ignore_errors=True)
 
 
-def test_permission_reply_regex():
+def test_permission_reply_regex() -> None:
     import telegram_bot
 
     assert telegram_bot.PERMISSION_REPLY_RE.match("yes abcde")
@@ -420,13 +420,13 @@ def test_permission_reply_regex():
 
 
 class _FakePhoto:
-    def __init__(self, file_id, size):
+    def __init__(self, file_id, size) -> None:
         self.file_id = file_id
         self.file_size = size
 
 
 class _FakeDoc:
-    def __init__(self):
+    def __init__(self) -> None:
         self.file_id = "doc_file"
         self.file_size = 1234
         self.mime_type = "application/pdf"
@@ -434,7 +434,7 @@ class _FakeDoc:
 
 
 class _FakeMessage:
-    def __init__(self, photo=None, document=None):
+    def __init__(self, photo=None, document=None) -> None:
         self.photo = photo
         self.document = document
         self.voice = None
@@ -444,7 +444,7 @@ class _FakeMessage:
         self.sticker = None
 
 
-def test_extract_attachment_photo_picks_largest():
+def test_extract_attachment_photo_picks_largest() -> None:
     import telegram_bot
 
     photos = [
@@ -460,7 +460,7 @@ def test_extract_attachment_photo_picks_largest():
     assert att["size"] == 9999
 
 
-def test_extract_attachment_document_sanitizes_name():
+def test_extract_attachment_document_sanitizes_name() -> None:
     import telegram_bot
 
     msg = _FakeMessage(document=_FakeDoc())
@@ -474,14 +474,14 @@ def test_extract_attachment_document_sanitizes_name():
     assert ">" not in att["name"]
 
 
-def test_extract_attachment_none():
+def test_extract_attachment_none() -> None:
     import telegram_bot
 
     msg = _FakeMessage()
     assert telegram_bot._extract_attachment(msg) is None
 
 
-def test_safe_ext_strips_junk():
+def test_safe_ext_strips_junk() -> None:
     import telegram_bot
 
     assert telegram_bot._safe_ext("jpg") == "jpg"
@@ -491,7 +491,7 @@ def test_safe_ext_strips_junk():
     assert telegram_bot._safe_ext("...") == "bin"
 
 
-def test_log_rotation(tmp_path, monkeypatch):
+def test_log_rotation(tmp_path, monkeypatch) -> None:
     """When server.log exceeds 5MB, it's renamed to .1 and a new file starts."""
     import importlib
 
@@ -520,7 +520,7 @@ class _FakeTxnDb:
     long-lived autocommit connection in telegram_bot.py does after a
     failed, un-rolled-back transaction."""
 
-    def __init__(self, fail_commits=0, fail_rollback=False):
+    def __init__(self, fail_commits=0, fail_rollback=False) -> None:
         self.calls = []
         self.in_txn = False
         self.fail_commits = fail_commits
@@ -540,7 +540,7 @@ class _FakeTxnDb:
             self.in_txn = False
         return _FakeTxnCursor()
 
-    async def commit(self):
+    async def commit(self) -> None:
         self.calls.append("COMMIT")
         if self.fail_commits > 0:
             self.fail_commits -= 1
@@ -548,14 +548,14 @@ class _FakeTxnDb:
         self.in_txn = False
 
 
-def test_immediate_txn_rolls_back_on_commit_failure():
+def test_immediate_txn_rolls_back_on_commit_failure() -> None:
     """COMMIT blows up (disk full / I/O error) → ROLLBACK is issued, the
     error propagates, and the SAME connection can run the next transaction."""
     import telegram_bot
 
     db = _FakeTxnDb(fail_commits=1)
 
-    async def scenario():
+    async def scenario() -> None:
         try:
             async with telegram_bot._immediate_txn(db):
                 await db.execute("INSERT INTO inbound (text) VALUES ('a')")
@@ -577,7 +577,7 @@ def test_immediate_txn_rolls_back_on_commit_failure():
 
 def test_immediate_txn_rollback_failure_does_not_mask_original_error(
     tmp_path, monkeypatch
-):
+) -> None:
     """Dead connection: ROLLBACK itself fails too. The ORIGINAL commit error
     must surface, not the rollback error."""
     monkeypatch.setenv("LARRY_TELEGRAM_DIR", str(tmp_path))  # keep log() in tmp
@@ -585,7 +585,7 @@ def test_immediate_txn_rollback_failure_does_not_mask_original_error(
 
     db = _FakeTxnDb(fail_commits=1, fail_rollback=True)
 
-    async def scenario():
+    async def scenario() -> None:
         try:
             async with telegram_bot._immediate_txn(db):
                 await db.execute("INSERT INTO inbound (text) VALUES ('a')")
@@ -602,17 +602,17 @@ class _AsyncConnWrapper:
     """Wrap a real sqlite3 autocommit connection in the minimal async surface
     _immediate_txn needs — proves recovery against real sqlite semantics."""
 
-    def __init__(self, conn):
+    def __init__(self, conn) -> None:
         self._conn = conn
 
     async def execute(self, sql, params=()):
         return self._conn.execute(sql, params)
 
-    async def commit(self):
+    async def commit(self) -> None:
         self._conn.commit()
 
 
-def test_immediate_txn_recovers_real_sqlite_connection(tmp_path):
+def test_immediate_txn_recovers_real_sqlite_connection(tmp_path) -> None:
     """Statement fails mid-transaction on a REAL sqlite connection → the next
     BEGIN IMMEDIATE on the same connection succeeds and the insert lands."""
     import telegram_bot
@@ -622,7 +622,7 @@ def test_immediate_txn_recovers_real_sqlite_connection(tmp_path):
     raw = sqlite3.connect(db_path, isolation_level=None)  # autocommit, like aiosqlite
     db = _AsyncConnWrapper(raw)
 
-    async def scenario():
+    async def scenario() -> None:
         try:
             async with telegram_bot._immediate_txn(db):
                 # NOT NULL violation on gate_action → statement throws after
@@ -646,7 +646,7 @@ def test_immediate_txn_recovers_real_sqlite_connection(tmp_path):
     raw.close()
 
 
-def test_log_writes_line(tmp_path, monkeypatch):
+def test_log_writes_line(tmp_path, monkeypatch) -> None:
     import importlib
 
     monkeypatch.setenv("LARRY_TELEGRAM_DIR", str(tmp_path))

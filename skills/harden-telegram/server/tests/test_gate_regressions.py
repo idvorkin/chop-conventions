@@ -27,7 +27,9 @@ def policy(tmp_path, monkeypatch, **overrides):
     return access
 
 
-def test_static_snapshot_downgrades_pairing_and_never_writes(tmp_path, monkeypatch):
+def test_static_snapshot_downgrades_pairing_and_never_writes(
+    tmp_path, monkeypatch
+) -> None:
     policy(tmp_path, monkeypatch, dmPolicy="pairing")
     monkeypatch.setenv("TELEGRAM_ACCESS_MODE", "static")
     bot.initialize_access()
@@ -49,14 +51,14 @@ def test_static_snapshot_downgrades_pairing_and_never_writes(tmp_path, monkeypat
     )
 
 
-def test_base_dir_is_passed_to_runtime(tmp_path, monkeypatch):
+def test_base_dir_is_passed_to_runtime(tmp_path, monkeypatch) -> None:
     import os
 
     monkeypatch.setattr(sys, "argv", ["bot", "--base-dir", str(tmp_path)])
     monkeypatch.setattr(bot, "acquire_singleton", lambda path: None)
     seen = []
 
-    async def run(base):
+    async def run(base) -> None:
         seen.append(base)
         assert bot._log_path() == base / "server.log"
         assert os.environ["LARRY_TELEGRAM_DIR"] == str(base)
@@ -67,7 +69,9 @@ def test_base_dir_is_passed_to_runtime(tmp_path, monkeypatch):
     assert seen == [tmp_path]
 
 
-def test_handler_group_gate_and_permission_classification(tmp_path, monkeypatch):
+def test_handler_group_gate_and_permission_classification(
+    tmp_path, monkeypatch
+) -> None:
     policy(tmp_path, monkeypatch)
     monkeypatch.setattr(bot, "notify_clients", AsyncMock())
     monkeypatch.setattr(bot, "_extract_attachment", lambda _: None)
@@ -117,7 +121,7 @@ def test_handler_group_gate_and_permission_classification(tmp_path, monkeypatch)
     assert values[-1] == "allow"
 
 
-def test_mentions_accept_reply_and_utf16_caption():
+def test_mentions_accept_reply_and_utf16_caption() -> None:
     msg = NS(
         text=None,
         caption="😀 @testbot",

@@ -7,6 +7,7 @@ patched.
 import importlib.util
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 _SPEC = importlib.util.spec_from_file_location(
     "parakeet_stt", Path(__file__).resolve().parent / "parakeet-stt.py"
@@ -17,7 +18,7 @@ sys.modules["parakeet_stt"] = stt
 _SPEC.loader.exec_module(stt)
 
 
-def test_nice_prefix_omits_ionice_when_absent():
+def test_nice_prefix_omits_ionice_when_absent() -> None:
     prefix = stt.build_nice_prefix(which=lambda _name: None)
     assert "ionice" not in prefix
     assert prefix[:3] == ["nice", "-n", "19"]
@@ -25,12 +26,12 @@ def test_nice_prefix_omits_ionice_when_absent():
     assert "OMP_NUM_THREADS=2" in prefix
 
 
-def test_nice_prefix_keeps_ionice_when_present():
+def test_nice_prefix_keeps_ionice_when_present() -> None:
     prefix = stt.build_nice_prefix(which=lambda name: f"/usr/bin/{name}")
     assert prefix[:6] == ["nice", "-n", "19", "ionice", "-c", "3"]
 
 
-def test_default_output_path_replaces_suffix():
+def test_default_output_path_replaces_suffix() -> None:
     assert stt.default_output_path(Path("/d/clip.wav"), False, None) == Path(
         "/d/clip.txt"
     )
@@ -39,14 +40,14 @@ def test_default_output_path_replaces_suffix():
     )
 
 
-def test_assign_output_paths_same_stem_do_not_collide():
+def test_assign_output_paths_same_stem_do_not_collide() -> None:
     inputs = [Path("/d/a.wav"), Path("/d/a.mp3"), Path("/d/b.ogg")]
     outs = stt.assign_output_paths(inputs, False, None)
     assert outs == [Path("/d/a.wav.txt"), Path("/d/a.mp3.txt"), Path("/d/b.txt")]
     assert len(set(outs)) == len(inputs)
 
 
-def test_assign_output_paths_same_name_from_two_dirs():
+def test_assign_output_paths_same_name_from_two_dirs() -> None:
     inputs = [Path("/x/a.wav"), Path("/y/a.wav"), Path("/z/a.wav.flac")]
     outs = stt.assign_output_paths(inputs, True, Path("/o"))
     assert len(set(outs)) == 3
@@ -65,8 +66,10 @@ def _job(tmp_path, name="a.mp3"):
     )
 
 
-def test_transcribe_one_reports_oserror_instead_of_raising(tmp_path, monkeypatch):
-    def boom(_input, _wav):
+def test_transcribe_one_reports_oserror_instead_of_raising(
+    tmp_path, monkeypatch
+) -> None:
+    def boom(_input, _wav) -> NoReturn:
         raise FileNotFoundError(2, "No such file or directory", "nice")
 
     monkeypatch.setattr(stt, "_transcode_to_16k_mono", boom)
@@ -80,10 +83,10 @@ def test_transcribe_one_reports_oserror_instead_of_raising(tmp_path, monkeypatch
 
 def test_transcribe_one_same_stem_same_timestamp_jobs_both_succeed(
     tmp_path, monkeypatch
-):
+) -> None:
     seen = []
 
-    def fake_transcode(_input, wav_path):
+    def fake_transcode(_input, wav_path) -> None:
         seen.append(wav_path.parent)
         wav_path.write_bytes(b"")
 

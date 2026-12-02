@@ -104,7 +104,7 @@ def stories():
     return walk.parse_file(COHN, "01-cards.md")
 
 
-def test_cohn_dialect_parses_every_story_in_any_field_order():
+def test_cohn_dialect_parses_every_story_in_any_field_order() -> None:
     s = stories()
     assert [x.id for x in s] == ["001", "002", "003", "004", "005"]
     assert s[1].status.startswith("implemented in")  # Issues came before Status
@@ -118,7 +118,7 @@ def test_cohn_dialect_parses_every_story_in_any_field_order():
     )
 
 
-def test_hyphen_dialect_wraps_status_and_keeps_and_steps():
+def test_hyphen_dialect_wraps_status_and_keeps_and_steps() -> None:
     s = walk.parse_file(HYPHEN, "01-seeing.md")
     assert [x.id for x in s] == ["001", "002"]
     assert "switching by key" in s[0].status
@@ -128,7 +128,7 @@ def test_hyphen_dialect_wraps_status_and_keeps_and_steps():
     assert "human" in s[0].rungs
 
 
-def test_status_classes():
+def test_status_classes() -> None:
     assert [x.status_class for x in stories()] == [
         "implemented",
         "implemented",
@@ -140,7 +140,7 @@ def test_status_classes():
     assert walk.classify_status("the rule decided last week") == "unclassified"
 
 
-def test_refs_resolve_shorthand_and_landmarks():
+def test_refs_resolve_shorthand_and_landmarks() -> None:
     assert stories()[0].refs == [
         "pytest:test_cards.py::test_tap_opens",
         "pytest:test_cards.py::test_tap_twice",
@@ -165,7 +165,9 @@ def test_refs_resolve_shorthand_and_landmarks():
     ) == ["script:test-ladder-map.sh", "script:test-board-sessions.py"]
 
 
-def test_file_level_ref_is_the_worst_of_its_cases_and_parametrized_cases_match():
+def test_file_level_ref_is_the_worst_of_its_cases_and_parametrized_cases_match() -> (
+    None
+):
     checks = {
         "pytest:test_a.py::test_one": {"outcome": "pass"},
         "pytest:test_a.py::test_two[x]": {"outcome": "fail", "detail": "boom"},
@@ -190,7 +192,7 @@ def run_for(outcomes: dict, kinds=("pytest", "landmark")):
     }
 
 
-def test_verdicts_sum_to_the_story_count():
+def test_verdicts_sum_to_the_story_count() -> None:
     run = run_for(
         {
             "pytest:test_cards.py::test_tap_opens": "pass",
@@ -211,7 +213,7 @@ def test_verdicts_sum_to_the_story_count():
     assert w["summary"]["total"] == 5
 
 
-def test_a_missing_named_test_is_red_and_xfail_is_known_red():
+def test_a_missing_named_test_is_red_and_xfail_is_known_red() -> None:
     run = run_for(
         {
             "pytest:test_cards.py::test_tap_opens": "known-red",
@@ -228,7 +230,7 @@ def test_a_missing_named_test_is_red_and_xfail_is_known_red():
 
 def test_manifest_overrides_checks_marks_untestable_and_ignores_cross_repo_refs(
     tmp_path,
-):
+) -> None:
     m = tmp_path / "walk.toml"
     m.write_text(
         'ignore_refs = ["^xctest:"]\n'
@@ -251,7 +253,7 @@ def test_manifest_overrides_checks_marks_untestable_and_ignores_cross_repo_refs(
     ]  # xctest ref ignored
 
 
-def test_diff_finds_new_reds_fixes_and_known_reds_are_not_new():
+def test_diff_finds_new_reds_fixes_and_known_reds_are_not_new() -> None:
     prev = [
         {"id": "1", "verdict": "red"},
         {"id": "2", "verdict": "green"},
@@ -272,7 +274,7 @@ def test_diff_finds_new_reds_fixes_and_known_reds_are_not_new():
     assert walk.diff_walks(cur, None)["new_red"] == ["2"]
 
 
-def test_file_reds_dry_run_prints_and_apply_dedupes_on_external_ref():
+def test_file_reds_dry_run_prints_and_apply_dedupes_on_external_ref() -> None:
     run = run_for(
         {
             "pytest:test_cards.py::test_tap_opens": "fail",
@@ -308,7 +310,7 @@ def test_file_reds_dry_run_prints_and_apply_dedupes_on_external_ref():
     assert sum(1 for c in calls if c[1] == "create") == 1
 
 
-def test_report_renders_counts_and_sections():
+def test_report_renders_counts_and_sections() -> None:
     run = run_for(
         {
             "pytest:test_cards.py::test_tap_opens": "fail",
@@ -321,7 +323,7 @@ def test_report_renders_counts_and_sections():
     assert "## New reds" in md and "First walk" in md
 
 
-def test_a_check_that_passed_its_retry_is_flaky_and_counts_as_passing():
+def test_a_check_that_passed_its_retry_is_flaky_and_counts_as_passing() -> None:
     run = run_for(
         {
             "pytest:test_cards.py::test_tap_opens": "flaky",
@@ -362,7 +364,9 @@ def killed_run():
     }
 
 
-def test_a_killed_stage_keeps_finished_results_and_its_unrun_checks_are_killed_not_red():
+def test_a_killed_stage_keeps_finished_results_and_its_unrun_checks_are_killed_not_red() -> (
+    None
+):
     w = walk.judge(stories(), walk.Manifest(), killed_run(), [])
     v = w["stories"][0]
     outcomes = {c["ref"]: c["outcome"] for c in v["checks"]}
@@ -379,7 +383,9 @@ def test_a_killed_stage_keeps_finished_results_and_its_unrun_checks_are_killed_n
     assert walk.red_beads(w) == []  # the kill is the finding: no bead per unrun check
 
 
-def test_a_file_level_ref_with_only_some_cases_finished_is_killed_but_a_failure_still_reds():
+def test_a_file_level_ref_with_only_some_cases_finished_is_killed_but_a_failure_still_reds() -> (
+    None
+):
     run = killed_run()
     st = walk.Story(id="010", title="t", file="f.md", status_class="implemented")
     st.refs = ["pytest:test_cards.py"]
@@ -390,7 +396,7 @@ def test_a_file_level_ref_with_only_some_cases_finished_is_killed_but_a_failure_
     assert v["checks"][0]["outcome"] == "fail" and v["verdict"] == "red"
 
 
-def test_a_stage_that_was_not_killed_leaves_missing_as_red():
+def test_a_stage_that_was_not_killed_leaves_missing_as_red() -> None:
     run = killed_run()
     run["stages"][0]["killed"] = False
     run["kinds"].append("pytest")
@@ -398,7 +404,7 @@ def test_a_stage_that_was_not_killed_leaves_missing_as_red():
     assert v["verdict"] == "red"
 
 
-def test_report_names_the_killed_stage_its_cap_and_what_was_running():
+def test_report_names_the_killed_stage_its_cap_and_what_was_running() -> None:
     md = walk.render_report(walk.judge(stories(), walk.Manifest(), killed_run(), []))
     assert "## Killed stages (1)" in md
     assert (
@@ -424,14 +430,16 @@ def write_walk_inputs(tmp_path, run):
     ]
 
 
-def test_judge_writes_the_report_then_exits_2_on_a_killed_stage(tmp_path):
+def test_judge_writes_the_report_then_exits_2_on_a_killed_stage(tmp_path) -> None:
     argv = write_walk_inputs(tmp_path, killed_run())
     assert walk.main(argv) == 2
     saved = json.loads((tmp_path / "out" / "walk.json").read_text())
     assert saved["stages"][0]["killed"] and (tmp_path / "out" / "report.md").exists()
 
 
-def test_tokens_are_totalled_by_purpose_and_model_with_the_session_passed_in(tmp_path):
+def test_tokens_are_totalled_by_purpose_and_model_with_the_session_passed_in(
+    tmp_path,
+) -> None:
     run = run_for({"landmark:route_smoke.cjs#card-open": "pass"})
     run["usage"] = [
         {
@@ -479,12 +487,12 @@ def test_tokens_are_totalled_by_purpose_and_model_with_the_session_passed_in(tmp
     assert "$" not in md.split("## Tokens")[1]
 
 
-def test_a_walk_with_no_model_calls_says_so():
+def test_a_walk_with_no_model_calls_says_so() -> None:
     md = walk.render_report(walk.judge(stories(), walk.Manifest(), run_for({}), None))
     assert "## Tokens" in md and "No model calls recorded" in md
 
 
-def test_covers_scopes_a_kill_to_its_own_stage_when_two_stages_share_a_kind():
+def test_covers_scopes_a_kill_to_its_own_stage_when_two_stages_share_a_kind() -> None:
     run = killed_run()
     run["kinds"].append("pytest")  # the fast stage finished
     run["stages"][0]["covers"] = ["pytest:test_ink.py"]  # the browser stage was killed
@@ -508,7 +516,7 @@ def test_covers_scopes_a_kill_to_its_own_stage_when_two_stages_share_a_kind():
     )
 
 
-def test_exit_2_beats_a_new_red_and_long_inline_session_tokens_parse(tmp_path):
+def test_exit_2_beats_a_new_red_and_long_inline_session_tokens_parse(tmp_path) -> None:
     run = killed_run()
     run["checks"]["pytest:test_cards.py::test_tap_opens"] = {"outcome": "fail"}
     rows = [{"model": "claude-opus-5-5", "input": i} for i in range(40)]

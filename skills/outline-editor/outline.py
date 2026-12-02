@@ -258,7 +258,7 @@ def _build_app():
         keep_h1: bool = typer.Option(
             False, help="Keep a lone top-level # heading as a section"
         ),
-    ):
+    ) -> None:
         """Turn the headings of markdown files into an outline page."""
         data = build_data(
             [(str(f), f.read_text()) for f in files], title=title, skip_h1=not keep_h1
@@ -271,7 +271,7 @@ def _build_app():
             ..., exists=True, dir_okay=False, help="Outline JSON"
         ),
         html: Path = typer.Option(..., "--html", help="Page to write"),
-    ):
+    ) -> None:
         """Render an (edited) outline JSON into a page."""
         _write(json.loads(data_file.read_text()), html, None)
 

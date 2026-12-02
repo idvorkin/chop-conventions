@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import machine_doctor as md
+from typing import Optional, NoReturn
 
 
 class TestOrbStackGate(unittest.TestCase):
@@ -25,7 +26,7 @@ class TestOrbStackGate(unittest.TestCase):
                 return "web cpu=1.0% mem=1GiB / 12GiB\n"
             raise AssertionError(f"unexpected command {cmd}")
 
-        def fake_which(name):
+        def fake_which(name) -> Optional[str]:
             return f"/usr/local/bin/{name}" if name in installed else None
 
         for p in (
@@ -37,30 +38,30 @@ class TestOrbStackGate(unittest.TestCase):
             self.addCleanup(p.stop)
         return calls
 
-    def test_running_vm_reports_cap_and_containers(self):
+    def test_running_vm_reports_cap_and_containers(self) -> None:
         calls = self._patch(installed={"orb", "docker"})
         self.assertEqual(md._orbstack_mem_mib(), {"OrbStack VM": 12288})
         self.assertEqual(md.read_containers(), ["web cpu=1.0% mem=1GiB / 12GiB"])
         self.assertIn(["orb", "status"], calls)
 
-    def test_stopped_vm_runs_only_orb_status(self):
+    def test_stopped_vm_runs_only_orb_status(self) -> None:
         calls = self._patch(installed={"orb", "docker"}, status="Stopped\n")
         self.assertEqual(md._orbstack_mem_mib(), {})
         self.assertEqual(md.read_containers(), [])
         self.assertEqual({tuple(c) for c in calls}, {("orb", "status")})
 
-    def test_no_orb_keeps_docker_behavior(self):
+    def test_no_orb_keeps_docker_behavior(self) -> None:
         calls = self._patch(installed={"docker"})
         self.assertEqual(md._orbstack_mem_mib(), {})
         self.assertEqual(md.read_containers(), ["web cpu=1.0% mem=1GiB / 12GiB"])
         self.assertFalse(any(c[0] == "orb" for c in calls))
 
-    def test_linux_docker_not_gated_on_orb(self):
+    def test_linux_docker_not_gated_on_orb(self) -> None:
         calls = self._patch(installed={"orb", "docker"}, status="", darwin=False)
         self.assertEqual(md.read_containers(), ["web cpu=1.0% mem=1GiB / 12GiB"])
         self.assertFalse(any(c[0] == "orb" for c in calls))
 
-    def test_linux_guest_skips_vm_cap(self):
+    def test_linux_guest_skips_vm_cap(self) -> None:
         calls = self._patch(installed={"orb", "docker"}, darwin=False)
         self.assertEqual(md._orbstack_mem_mib(), {})
         self.assertEqual(calls, [])
@@ -75,20 +76,20 @@ class TestSendAlert(unittest.TestCase):
             p.communicate.return_value = ("", err)
         return p
 
-    def test_success_feeds_stdin(self):
+    def test_success_feeds_stdin(self) -> None:
         p = self._popen()
         with mock.patch.object(md.subprocess, "Popen", return_value=p) as popen:
             self.assertTrue(md.send_alert("notify", "hot"))
         p.communicate.assert_called_once_with("hot", timeout=15)
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
-    def test_nonzero_exit_is_failure(self):
+    def test_nonzero_exit_is_failure(self) -> None:
         with mock.patch.object(
             md.subprocess, "Popen", return_value=self._popen(rc=1, err="nope")
         ):
             self.assertFalse(md.send_alert("notify", "hot"))
 
-    def test_timeout_kills_the_process_group(self):
+    def test_timeout_kills_the_process_group(self) -> None:
         p = self._popen(timeout=True)
         with (
             mock.patch.object(md.subprocess, "Popen", return_value=p),
@@ -97,7 +98,7 @@ class TestSendAlert(unittest.TestCase):
             self.assertFalse(md.send_alert("notify", "hot"))
         killpg.assert_called_once_with(4242, md.signal.SIGKILL)
 
-    def test_timeout_survives_an_already_exited_group(self):
+    def test_timeout_survives_an_already_exited_group(self) -> None:
         p = self._popen(timeout=True)
         with (
             mock.patch.object(md.subprocess, "Popen", return_value=p),
@@ -105,13 +106,13 @@ class TestSendAlert(unittest.TestCase):
         ):
             self.assertFalse(md.send_alert("notify", "hot"))
 
-    def test_unstartable_command_is_failure(self):
+    def test_unstartable_command_is_failure(self) -> None:
         with mock.patch.object(md.subprocess, "Popen", side_effect=OSError("no shell")):
             self.assertFalse(md.send_alert("notify", "hot"))
 
 
 class TestLinuxAppLabels(unittest.TestCase):
-    def test_interpreters_named_by_script(self):
+    def test_interpreters_named_by_script(self) -> None:
         procs = [
             md.ProcSample(1, 0, "python3", 0.0, 100, 1),
             md.ProcSample(2, 0, "python3", 0.0, 100, 1),
@@ -126,7 +127,7 @@ class TestLinuxAppLabels(unittest.TestCase):
             [p.app for p in got], ["python3:serve.py", "python3:worker.py"]
         )
 
-    def test_xdist_workers_count_toward_pytest(self):
+    def test_xdist_workers_count_toward_pytest(self) -> None:
         procs = [
             md.ProcSample(10, 0, "python3", 0.0, 100, 1),
             md.ProcSample(11, 10, "python3", 0.0, 100, 1),
@@ -141,7 +142,7 @@ class TestLinuxAppLabels(unittest.TestCase):
 
 
 class TestReadLoad1(unittest.TestCase):
-    def test_darwin_parses_sysctl(self):
+    def test_darwin_parses_sysctl(self) -> None:
         with (
             mock.patch.object(md, "IS_DARWIN", True),
             mock.patch.object(
@@ -150,7 +151,7 @@ class TestReadLoad1(unittest.TestCase):
         ):
             self.assertEqual(md.read_load1(), 1.5)
 
-    def test_empty_sysctl_output_does_not_raise(self):
+    def test_empty_sysctl_output_does_not_raise(self) -> None:
         # _run returns "" when sysctl times out; that used to be an IndexError
         # that ended `watch`.
         with (
@@ -160,8 +161,8 @@ class TestReadLoad1(unittest.TestCase):
         ):
             self.assertEqual(md.read_load1(), 2.35)
 
-    def test_unreadable_everywhere_is_minus_one(self):
-        def no_load():
+    def test_unreadable_everywhere_is_minus_one(self) -> None:
+        def no_load() -> NoReturn:
             raise OSError("unobtainable")
 
         with (
@@ -173,7 +174,7 @@ class TestReadLoad1(unittest.TestCase):
 
 
 class TestWatchPruneSimsDefaults(unittest.TestCase):
-    def test_defaults_resolve_at_call_time(self):
+    def test_defaults_resolve_at_call_time(self) -> None:
         """prune_all is mocked: a no-argument call must never reach the real
         simulator caches from a test."""
         fake_root = object()
@@ -225,13 +226,13 @@ class TestMemCommand(unittest.TestCase):
         walk.assert_called()
         return result.output
 
-    def test_mem_linux(self):
+    def test_mem_linux(self) -> None:
         self.assertIn("TOTAL", self._invoke(["mem"], darwin=False))
 
-    def test_mem_darwin(self):
+    def test_mem_darwin(self) -> None:
         self.assertIn("TOTAL", self._invoke(["mem"], darwin=True))
 
-    def test_servers(self):
+    def test_servers(self) -> None:
         self.assertIn("dev servers: none", self._invoke(["servers"], darwin=False))
 
 

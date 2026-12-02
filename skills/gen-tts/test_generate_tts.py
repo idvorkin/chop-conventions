@@ -32,11 +32,11 @@ _SPEC.loader.exec_module(tts)
         ("exported=1", ("exported", "1")),
     ],
 )
-def test_parse_env_line(line, expected):
+def test_parse_env_line(line, expected) -> None:
     assert tts.parse_env_line(line) == expected
 
 
-def test_load_env_strips_export_and_quotes(tmp_path, monkeypatch):
+def test_load_env_strips_export_and_quotes(tmp_path, monkeypatch) -> None:
     env = tmp_path / ".env"
     env.write_text('# c\nexport TTS_TEST_KEY_A="quoted"\nTTS_TEST_KEY_B=plain\n')
     monkeypatch.delenv("TTS_TEST_KEY_A", raising=False)
@@ -59,23 +59,23 @@ def _product(chain: str) -> float:
 
 
 @pytest.mark.parametrize("speed", [0.1, 0.25, 0.3, 0.5, 1.0, 1.8, 2.0, 3.0, 8.0, 100.0])
-def test_atempo_chain_stays_in_band_and_multiplies_to_speed(speed):
+def test_atempo_chain_stays_in_band_and_multiplies_to_speed(speed) -> None:
     assert _product(tts.atempo_filter_chain(speed)) == pytest.approx(speed)
 
 
-def test_atempo_chain_below_half_is_chained():
+def test_atempo_chain_below_half_is_chained() -> None:
     assert tts.atempo_filter_chain(0.25) == "atempo=0.5,atempo=0.5"
 
 
 @pytest.mark.parametrize(
     "bad", [0, -1, 0.05, 101, float("nan"), float("inf"), "2", None, True]
 )
-def test_validate_speed_rejects(bad):
+def test_validate_speed_rejects(bad) -> None:
     with pytest.raises(ValueError):
         tts.validate_speed(bad)
 
 
-def test_generate_one_bad_speed_fails_before_api_call(tmp_path, monkeypatch):
+def test_generate_one_bad_speed_fails_before_api_call(tmp_path, monkeypatch) -> None:
     calls = []
     monkeypatch.setattr(tts, "call_gemini_tts", lambda *a, **k: calls.append(a))
     job = tts.TTSJob(
@@ -89,11 +89,11 @@ def test_generate_one_bad_speed_fails_before_api_call(tmp_path, monkeypatch):
 
 def test_generate_one_reports_duration_after_speed_change(
     tmp_path, monkeypatch, capsys
-):
+) -> None:
     rate = tts.DEFAULT_SAMPLE_RATE
     pcm = b"\x00\x00" * rate * 2  # 2.0s from the API
 
-    def fake_speed(wav_path, speed):
+    def fake_speed(wav_path, speed) -> None:
         # Stand-in for ffmpeg: rewrite the file at 1/speed of its length.
         with wave.open(wav_path, "rb") as w:
             frames = w.readframes(w.getnframes())

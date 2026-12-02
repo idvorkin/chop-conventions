@@ -11,6 +11,7 @@ import platform
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from typing import NoReturn
 
 
 def probe(argv):
@@ -125,7 +126,7 @@ def _build_app():
     app = typer.Typer()
 
     @app.command()
-    def main(host: str = "api.anthropic.com", dns_server: str = "1.1.1.1"):
+    def main(host: str = "api.anthropic.com", dns_server: str = "1.1.1.1") -> NoReturn:
         """Compare Mac application lookup with direct DNS, without changing settings."""
         if platform.system() != "Darwin":
             typer.echo("Run this diagnostic on the affected Mac host.", err=True)
