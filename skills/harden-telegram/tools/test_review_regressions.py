@@ -98,6 +98,7 @@ def test_credentials_and_missing_bridge(tmp_path, monkeypatch):
 def test_inbound_hook_source_attribute_order():
     path = Path(__file__).parent.parent / "server/hooks/log-telegram-inbound.py"
     spec = importlib.util.spec_from_file_location("inbound_hook", path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert (

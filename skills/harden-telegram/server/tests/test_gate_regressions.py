@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
+from typing import Any
 from unittest.mock import AsyncMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -84,15 +85,16 @@ def test_handler_group_gate_and_permission_classification(tmp_path, monkeypatch)
             caption_entities=(),
             reply_to_message=None,
         )
-        ctx = NS(
+        ctx: Any = NS(
             application=NS(
                 bot_data={"state": {"db": db, "bot_username": "testbot", "bot_id": 7}}
             ),
             bot=NS(),
         )
-        await bot.handle_any_message(
-            NS(effective_message=msg, effective_user=NS(id=42, username="test")), ctx
+        update: Any = NS(
+            effective_message=msg, effective_user=NS(id=42, username="test")
         )
+        await bot.handle_any_message(update, ctx)
         insert = next(
             call for call in db.execute.call_args_list if "INSERT" in call.args[0]
         )

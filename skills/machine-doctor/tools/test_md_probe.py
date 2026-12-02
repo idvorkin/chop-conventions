@@ -9,6 +9,7 @@ import subprocess
 import unittest
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from md_probe import (
     CpuTotals,
@@ -135,7 +136,9 @@ class TestRedact(unittest.TestCase):
         redact() function text is run (sed over fixture lines on stdin) — the
         script itself is never sourced or executed."""
         src = (Path(__file__).parent / "sleep-catcher.sh").read_text()
-        func = re.search(r"^redact\(\) \{\n.*?\n\}$", src, re.S | re.M).group(0)
+        match = re.search(r"^redact\(\) \{\n.*?\n\}$", src, re.S | re.M)
+        assert match is not None
+        func = match.group(0)
         lines = [cl for cl, _s, _k in self.FORMS] + self.BENIGN
         lines.append(
             "tmux -L c new -e ANTHROPIC_API_KEY=sk-ant-secret123 -e GC_CITY=/c"
@@ -272,7 +275,7 @@ class TestDetectSpike(unittest.TestCase):
     MEM_OK = parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 500 kB\n")
 
     def _detect(self, state, **kw):
-        args = dict(idle_pct=90, mem=self.MEM_OK, swap_out=0, procs=[])
+        args: dict[str, Any] = dict(idle_pct=90, mem=self.MEM_OK, swap_out=0, procs=[])
         args.update(kw)
         return detect_spike(state, SpikeConfig(), **args)
 

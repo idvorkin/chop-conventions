@@ -139,6 +139,7 @@ class TestSims(unittest.TestCase):
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 100_000)
         _, kb, why = md_sims.prune_device(dev, lambda: None)
         self.assertEqual(kb, 0)
+        assert why is not None
         self.assertIn("could not re-check", why)
         self.assertTrue((dev / md_sims.POSTER_STORE).is_dir())
 
@@ -162,7 +163,9 @@ class TestSims(unittest.TestCase):
         store = dev / md_sims.POSTER_STORE
         store.parent.mkdir(parents=True, exist_ok=True)
         store.symlink_to(elsewhere)
-        self.assertEqual(md_sims.read_device(dev).poster_kb, 0)
+        device = md_sims.read_device(dev)
+        assert device is not None
+        self.assertEqual(device.poster_kb, 0)
         _, kb, why = md_sims.prune_device(dev, IDLE)
         self.assertEqual((kb, why), (0, "the store's path goes through a symlink"))
         self.assertTrue((elsewhere / "file").exists())
@@ -182,6 +185,7 @@ class TestSims(unittest.TestCase):
         set_state(dev, 1, udid=IPAD)
         _, kb, why = md_sims.prune_device(dev, IDLE)
         self.assertEqual(kb, 0)
+        assert why is not None
         self.assertIn("folder is", why)
 
     def test_device_without_a_store(self):

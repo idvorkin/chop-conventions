@@ -14,6 +14,7 @@ import pytest
 _SPEC = importlib.util.spec_from_file_location(
     "generate_tts", Path(__file__).resolve().parent / "generate-tts.py"
 )
+assert _SPEC is not None and _SPEC.loader is not None
 tts = importlib.util.module_from_spec(_SPEC)
 sys.modules["generate_tts"] = tts
 _SPEC.loader.exec_module(tts)

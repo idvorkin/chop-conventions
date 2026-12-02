@@ -203,6 +203,7 @@ class TestMemCommand(unittest.TestCase):
     holds every call to the real signature."""
 
     def _invoke(self, cmd, *, darwin):
+        assert CliRunner is not None  # the class is skipped otherwise
         procs = [md.ProcSample(1, 0, "jekyll", None, 200 * 1024, 60, app="jekyll")]
         meminfo = (
             "MemTotal: 1000 kB\nMemAvailable: 500 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n"

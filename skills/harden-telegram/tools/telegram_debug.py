@@ -1759,6 +1759,7 @@ def run_paths() -> int:
     base = _base_dir()
     plugin_info = _find_plugin_server_ts()
     plugin_path = plugin_info[0] if plugin_info else None
+    source_dir = _source_dir()
 
     groups: list[tuple[str, list[tuple[str, Path]]]] = [
         (
@@ -1795,13 +1796,13 @@ def run_paths() -> int:
                 (
                     "Source tree (TELEGRAM_SOURCE_DIR)",
                     [
-                        ("telegram_bot.py", _source_dir() / "telegram_bot.py"),  # type: ignore[operator]
-                        ("server.ts", _source_dir() / "server.ts"),  # type: ignore[operator]
-                        ("hooks/", _source_dir() / "hooks"),  # type: ignore[operator]
+                        ("telegram_bot.py", source_dir / "telegram_bot.py"),
+                        ("server.ts", source_dir / "server.ts"),
+                        ("hooks/", source_dir / "hooks"),
                     ],
                 )
             ]
-            if _source_dir()
+            if source_dir
             else []
         ),
         (

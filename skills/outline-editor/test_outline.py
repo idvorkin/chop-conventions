@@ -54,17 +54,17 @@ def test_render_escapes_script_close_and_fills_slots():
     d["intro_html"] = "<p>intro</p>"
     html = outline.render(d)
     assert "__OUTLINE_DATA__" not in html and "__INTRO_HTML__" not in html
-    blob = re.search(
-        r'<script id="outline-data" type="application/json">(.*?)</script>', html, re.S
-    ).group(1)
+    blob = _blob(html)
     assert json.loads(blob)["items"][0]["title"] == "Ends </script> here"
     assert "<p>intro</p>" in html
 
 
-def _blob(html):
-    return re.search(
+def _blob(html: str) -> str:
+    match = re.search(
         r'<script id="outline-data" type="application/json">(.*?)</script>', html, re.S
-    ).group(1)
+    )
+    assert match is not None
+    return match.group(1)
 
 
 def test_render_html_comment_open_stays_valid_json():

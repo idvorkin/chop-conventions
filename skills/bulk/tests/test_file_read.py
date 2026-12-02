@@ -15,6 +15,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -125,8 +126,9 @@ class TestReadOne(unittest.TestCase):
         self.assertIn("not UTF-8", _read_one(str(p), 10)["error_or_null"])
 
     def test_non_string_inputs_return_error(self):
-        for bad in (123, None, ["a"], {"path": "x"}, 1.5, True):
-            out = _read_one(bad, 10)  # type: ignore[arg-type]
+        bad_inputs: tuple[Any, ...] = (123, None, ["a"], {"path": "x"}, 1.5, True)
+        for bad in bad_inputs:
+            out = _read_one(bad, 10)
             self.assertIn("invalid path", out["error_or_null"], bad)
 
 
@@ -137,7 +139,8 @@ class TestRunCli(unittest.TestCase):
             good.write_text("ok")
             buf = io.StringIO()
             with patch("sys.stdout", buf), patch("sys.stderr", io.StringIO()):
-                rc = run_cli([str(good), ["x"], {"k": 1}, 7, None])
+                items: list[Any] = [str(good), ["x"], {"k": 1}, 7, None]
+                rc = run_cli(items)
         self.assertEqual(rc, 0)
         out = json.loads(buf.getvalue())
         self.assertEqual(out[str(good)]["content_utf8_or_null"], "ok")

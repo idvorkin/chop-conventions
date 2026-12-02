@@ -4,9 +4,11 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 from md_probe import ProcSample
 from md_store import (
+    SampleRow,
     connect,
     dump_path_for,
     insert_sample,
@@ -28,11 +30,18 @@ def _proc(pid, cpu=0.0, rss=0, comm="x"):
 
 
 def _insert(conn, ts, procs=(), is_spike=False, **kw):
-    defaults = dict(
+    defaults: dict[str, Any] = dict(
         load1=1.0, idle_pct=90, mem_avail_kb=1000, swap_used_kb=0, swap_out=0, nproc=100
     )
     defaults.update(kw)
     insert_sample(conn, ts, is_spike=is_spike, procs=list(procs), **defaults)
+
+
+def _nearest(conn: sqlite3.Connection, ts: int, tolerance_s: int = 60) -> SampleRow:
+    """nearest_sample for tests that expect a hit."""
+    row = nearest_sample(conn, ts, tolerance_s=tolerance_s)
+    assert row is not None
+    return row
 
 
 class TestSchemaAndInsert(unittest.TestCase):
@@ -131,7 +140,7 @@ class TestNearestSample(unittest.TestCase):
     def test_within_tolerance(self):
         conn = connect(":memory:")
         _insert(conn, 1000, is_spike=True)
-        row = nearest_sample(conn, 1030, tolerance_s=60)
+        row = _nearest(conn, 1030, tolerance_s=60)
         self.assertEqual(row.ts, 1000)
         self.assertTrue(row.is_spike)
 
@@ -154,7 +163,7 @@ class TestThermalColumn(unittest.TestCase):
     def test_round_trip(self):
         conn = connect(":memory:")
         _insert(conn, 1000, thermal=3)
-        self.assertEqual(nearest_sample(conn, 1000).thermal, 3)
+        self.assertEqual(_nearest(conn, 1000).thermal, 3)
 
     def test_old_database_is_migrated(self):
         with tempfile.TemporaryDirectory() as d:
@@ -171,8 +180,8 @@ class TestThermalColumn(unittest.TestCase):
             conn = connect(db)
             _insert(conn, 1000, thermal=1)
 
-            self.assertIsNone(nearest_sample(conn, 5, tolerance_s=0).thermal)
-            self.assertEqual(nearest_sample(conn, 1000).thermal, 1)
+            self.assertIsNone(_nearest(conn, 5, tolerance_s=0).thermal)
+            self.assertEqual(_nearest(conn, 1000).thermal, 1)
 
 
 class TestAppSamples(unittest.TestCase):
@@ -185,7 +194,7 @@ class TestAppSamples(unittest.TestCase):
             pressure="warn",
         )
         _insert(conn, 1030, apps=[("sim", 3_000_000, 50)])
-        self.assertEqual(nearest_sample(conn, 1000).pressure, "warn")
+        self.assertEqual(_nearest(conn, 1000).pressure, "warn")
         self.assertEqual(apps_at(conn, 1000)[0], ("sim", 9_000_000, 200))
         top = app_report(conn, 0)
         self.assertEqual(
@@ -216,7 +225,7 @@ class TestAppSamples(unittest.TestCase):
             old.close()
             conn = connect(db)
             _insert(conn, 1000, pressure="critical")
-            self.assertEqual(nearest_sample(conn, 1000).pressure, "critical")
+            self.assertEqual(_nearest(conn, 1000).pressure, "critical")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,9 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from collections.abc import MutableMapping
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -447,7 +449,8 @@ class TestBuildDirectRequest(unittest.TestCase):
 
     def test_chat_id_int_coerced_to_str(self):
         # urlencode accepts ints, but pin the coercion contract.
-        _, body = build_direct_request("T", 456, "x")  # type: ignore[arg-type]
+        chat_id: Any = 456
+        _, body = build_direct_request("T", chat_id, "x")
         self.assertIn(b"chat_id=456", body)
 
     def test_unicode_text_roundtrips(self):
@@ -500,7 +503,8 @@ class TestBuildReplyRequest(unittest.TestCase):
         # Guards against accidentally allowing arbitrary strings through
         # as reply_to_message_id — int() will raise on bad input.
         with self.assertRaises((TypeError, ValueError)):
-            build_reply_request("T", "1", "hi", "not-an-int")  # type: ignore[arg-type]
+            reply_to: Any = "not-an-int"
+            build_reply_request("T", "1", "hi", reply_to)
 
     def test_unicode_roundtrips(self):
         import urllib.parse
@@ -577,7 +581,9 @@ class _FakeResponse:
         return False
 
 
-def _patch_token(monkey_env: dict, token: str = "T0KEN"):
+def _patch_token(
+    monkey_env: MutableMapping[str, str], token: str = "T0KEN"
+) -> tempfile.TemporaryDirectory[str]:
     """Write a .env file and point HOME at it for _read_bot_token to find."""
     tmp = tempfile.TemporaryDirectory()
     home = Path(tmp.name)
@@ -1466,6 +1472,7 @@ class TestNoProcfsFallback(unittest.TestCase):
             command="claude --channels plugin:telegram@claude-plugins-official",
         )
         argv = telegram_debug._read_proc_cmdline(300)
+        assert argv is not None
         self.assertTrue(session_subscribed_to_telegram(argv))
 
     def test_bridge_discovery_filters_by_lsof_cwd(self):

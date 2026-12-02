@@ -11,6 +11,7 @@ from pathlib import Path
 _SPEC = importlib.util.spec_from_file_location(
     "parakeet_stt", Path(__file__).resolve().parent / "parakeet-stt.py"
 )
+assert _SPEC is not None and _SPEC.loader is not None
 stt = importlib.util.module_from_spec(_SPEC)
 sys.modules["parakeet_stt"] = stt
 _SPEC.loader.exec_module(stt)

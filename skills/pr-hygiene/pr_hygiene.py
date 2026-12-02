@@ -62,6 +62,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from typing import Callable
@@ -440,7 +441,7 @@ def current_gh_login(*, run: Callable | None = None) -> str:
 def resolve_authors(
     cli_authors: list[str] | None,
     *,
-    env: dict | None = None,
+    env: Mapping[str, str] | None = None,
     run: Callable | None = None,
 ) -> list[str]:
     """Authors to search, by precedence: `--author` flags, then the

@@ -18,6 +18,7 @@ from pathlib import Path
 _SPEC = importlib.util.spec_from_file_location(
     "larry_voice", Path(__file__).resolve().parent / "larry-voice.py"
 )
+assert _SPEC is not None and _SPEC.loader is not None
 lv = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(lv)
 

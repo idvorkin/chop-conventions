@@ -676,11 +676,15 @@ async def run(base: Path) -> None:
         else:
             log(f"polling error (will retry internally): {err}")
 
+    updater = app.updater
+    if updater is None:  # ApplicationBuilder always attaches one; narrows the Optional
+        raise RuntimeError("Application was built without an Updater")
+
     attempt = 0
     try:
         while True:
             try:
-                await app.updater.start_polling(error_callback=_on_polling_error)
+                await updater.start_polling(error_callback=_on_polling_error)
             except Conflict as e:
                 _on_polling_error(e)
             except Exception as e:
@@ -697,7 +701,7 @@ async def run(base: Path) -> None:
             # Stop current updater (best-effort) and let the retry loop
             # back off — Telegram drops the stale poller on its own.
             try:
-                await app.updater.stop()
+                await updater.stop()
             except Exception as e:
                 log(f"updater.stop during conflict failed: {e}")
 
@@ -717,7 +721,7 @@ async def run(base: Path) -> None:
             await asyncio.sleep(delay)
     finally:
         try:
-            await app.updater.stop()
+            await updater.stop()
         except Exception:
             pass
         try:

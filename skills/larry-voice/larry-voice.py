@@ -22,8 +22,10 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 # ----- Defaults -----------------------------------------------------------
 
@@ -73,9 +75,9 @@ def parse_env_lines(lines) -> dict:
 
 
 def resolve_api_key(
-    environ: dict,
-    env_data: dict | None = None,
-    secretbox_data: dict | None = None,
+    environ: Mapping[str, str],
+    env_data: Mapping[str, str] | None = None,
+    secretbox_data: Mapping[str, str] | None = None,
     key_name: str = ELEVEN_KEY_NAME,
 ) -> str | None:
     """Resolve the ElevenLabs key from (1) process env, (2) ~/.env, (3) secretBox.
@@ -123,7 +125,7 @@ def load_key_from_disk(
 # ----- IPv4 forcing -------------------------------------------------------
 
 
-def filter_ipv4(addrinfo_results) -> list:
+def filter_ipv4[T: tuple](addrinfo_results: Iterable[T]) -> list[T]:
     """Keep only AF_INET entries from a getaddrinfo result list. Pure/testable.
 
     This VM is IPv4-only; api.elevenlabs.io often resolves AAAA first and the
@@ -135,15 +137,41 @@ def filter_ipv4(addrinfo_results) -> list:
 
 _ORIG_GETADDRINFO = socket.getaddrinfo
 
+# socket.getaddrinfo's return type, as typeshed spells it.
+type _AddrInfoList = list[
+    tuple[
+        Literal[socket.AddressFamily.AF_INET],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int],
+    ]
+    | tuple[
+        Literal[socket.AddressFamily.AF_INET6],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int, int, int] | tuple[int, bytes],
+    ]
+]
+
 
 def force_ipv4() -> None:
     """Install an IPv4-only getaddrinfo shim process-wide. Idempotent."""
 
-    def _ipv4_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    def _ipv4_getaddrinfo(
+        host: bytes | str | None,
+        port: bytes | str | int | None,
+        family: int = 0,
+        type: int = 0,
+        proto: int = 0,
+        flags: int = 0,
+    ) -> _AddrInfoList:
         results = _ORIG_GETADDRINFO(host, port, socket.AF_INET, type, proto, flags)
         return filter_ipv4(results)
 
-    socket.getaddrinfo = _ipv4_getaddrinfo
+    # setattr: type checkers reject rebinding a module's `def`, even to a matching signature.
+    setattr(socket, "getaddrinfo", _ipv4_getaddrinfo)
 
 
 # ----- ElevenLabs request (pure builders) --------------------------------

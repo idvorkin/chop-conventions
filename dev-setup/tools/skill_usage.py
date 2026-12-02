@@ -32,6 +32,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 SKILLS_DIR = Path(__file__).resolve().parent.parent.parent / "skills"
 PROJECTS_DIR = Path.home() / ".claude" / "projects"
@@ -113,9 +114,9 @@ def scan(lines_by_file, known: list[str]) -> Report:
     return report
 
 
-def summarize(report: Report) -> list[dict]:
+def summarize(report: Report) -> list[dict[str, Any]]:
     """One row per known skill: uses, distinct sessions, last use. Most-used first, unused last."""
-    rows = []
+    rows: list[dict[str, Any]] = []
     for name in report.known:
         mine = [u for u in report.uses if u.skill == name]
         rows.append(
