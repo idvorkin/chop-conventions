@@ -6,7 +6,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
+
+if TYPE_CHECKING:
+    from typer.testing import Result
 
 # Import the watchdog module from the skill's tools/ directory.
 # Layout: skills/harden-telegram/{tools/watchdog.py, server/tests/test_watchdog.py}
@@ -25,25 +29,25 @@ class TestIsProcessAlive(unittest.TestCase):
     """
 
     @patch("watchdog.os.kill")
-    def test_own_process_is_alive(self, mock_kill) -> None:
+    def test_own_process_is_alive(self, mock_kill: MagicMock) -> None:
         """A PID that os.kill(pid, 0) accepts should be reported alive."""
         mock_kill.return_value = None
         self.assertTrue(watchdog.is_pid_alive(12345))
 
     @patch("watchdog.os.kill", side_effect=ProcessLookupError)
-    def test_nonexistent_pid_is_dead(self, mock_kill) -> None:
+    def test_nonexistent_pid_is_dead(self, mock_kill: MagicMock) -> None:
         """ProcessLookupError from os.kill means the PID is dead."""
         self.assertFalse(watchdog.is_pid_alive(4_000_000))
 
     @patch("watchdog.os.kill")
-    def test_pid_zero_handling(self, mock_kill) -> None:
+    def test_pid_zero_handling(self, mock_kill: MagicMock) -> None:
         """PID 0 should not raise; function must return a bool."""
         mock_kill.return_value = None
         result = watchdog.is_pid_alive(0)
         self.assertIsInstance(result, bool)
 
     @patch("watchdog.os.kill")
-    def test_init_process(self, mock_kill) -> None:
+    def test_init_process(self, mock_kill: MagicMock) -> None:
         """PID 1 (init) — simulated alive via a non-raising os.kill."""
         mock_kill.return_value = None
         self.assertTrue(watchdog.is_pid_alive(1))
@@ -134,7 +138,7 @@ class TestTmuxSendKeys(unittest.TestCase):
     """Tests for tmux_send_keys with mocked subprocess."""
 
     @patch("watchdog.subprocess.run")
-    def test_successful_send(self, mock_run) -> None:
+    def test_successful_send(self, mock_run: MagicMock) -> None:
         """Should return True on successful tmux command."""
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         result = watchdog.tmux_send_keys("%3", "Escape")
@@ -147,14 +151,14 @@ class TestTmuxSendKeys(unittest.TestCase):
         )
 
     @patch("watchdog.subprocess.run")
-    def test_failed_send(self, mock_run) -> None:
+    def test_failed_send(self, mock_run: MagicMock) -> None:
         """Should return False when tmux command fails."""
         mock_run.return_value = MagicMock(returncode=1, stderr="no such pane")
         result = watchdog.tmux_send_keys("%3", "Escape")
         self.assertFalse(result)
 
     @patch("watchdog.subprocess.run", side_effect=FileNotFoundError("tmux not found"))
-    def test_tmux_not_installed(self, mock_run) -> None:
+    def test_tmux_not_installed(self, mock_run: MagicMock) -> None:
         """Should return False when tmux is not installed."""
         result = watchdog.tmux_send_keys("%3", "Escape")
         self.assertFalse(result)
@@ -163,7 +167,7 @@ class TestTmuxSendKeys(unittest.TestCase):
         "watchdog.subprocess.run",
         side_effect=subprocess.TimeoutExpired(cmd="tmux", timeout=5),
     )
-    def test_tmux_timeout(self, mock_run) -> None:
+    def test_tmux_timeout(self, mock_run: MagicMock) -> None:
         """Should return False when tmux command times out."""
         result = watchdog.tmux_send_keys("%3", "Escape")
         self.assertFalse(result)
@@ -209,7 +213,7 @@ class TestDaemonEntryValidation(unittest.TestCase):
     `uv run --with typer` (the repo's `just fast-test` does).
     """
 
-    def run_daemon(self, env):
+    def run_daemon(self, env: dict[str, str]) -> "Result":
         from typer.testing import CliRunner
 
         return CliRunner().invoke(watchdog._build_app(), ["daemon"], env=env)

@@ -15,8 +15,9 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from unittest.mock import patch
+from types import TracebackType
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent
 if str(_SKILL_DIR) not in sys.path:
@@ -61,22 +62,25 @@ class TestReadOne(unittest.TestCase):
         requested: list[int] = []
         real_open = open
 
-        def spy_open(*a, **k):
-            f = real_open(*a, **k)
-            real_read = f.read
+        class Spy:
+            def __init__(self_inner, f: BinaryIO) -> None:
+                self_inner.f = f
 
-            class Spy:
-                def __enter__(self_inner):
-                    return self_inner
+            def __enter__(self_inner) -> "Spy":
+                return self_inner
 
-                def __exit__(self_inner, *exc):
-                    f.close()
+            def __exit__(
+                self_inner,
+                *exc: type[BaseException] | BaseException | TracebackType | None,
+            ) -> None:
+                self_inner.f.close()
 
-                def read(self_inner, n=-1):
-                    requested.append(n)
-                    return real_read(n)
+            def read(self_inner, n: int = -1) -> bytes:
+                requested.append(n)
+                return self_inner.f.read(n)
 
-            return Spy()
+        def spy_open(*a: Any, **k: Any) -> Spy:
+            return Spy(real_open(*a, **k))
 
         with (
             patch.object(file_read.os, "stat", return_value=fake),

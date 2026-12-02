@@ -37,6 +37,10 @@ import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 API_BASE = "https://external.api.recraft.ai/v1"
 REMOVE_BG_PATH = "/images/removeBackground"
@@ -314,7 +318,7 @@ def get_balance(token: str | None = None) -> tuple[dict | None, str | None]:
         return None, f"network error: {e.reason}"
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire the Typer app. Called only from __main__ so tests skip the typer import."""
     import typer
 

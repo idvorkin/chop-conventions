@@ -3,7 +3,9 @@
 import json
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -100,7 +102,7 @@ switching by key: run, Sam).
 """
 
 
-def stories():
+def stories() -> list[walk.Story]:
     return walk.parse_file(COHN, "01-cards.md")
 
 
@@ -184,7 +186,9 @@ def test_file_level_ref_is_the_worst_of_its_cases_and_parametrized_cases_match()
     assert walk.match_outcome("pytest:test_a.py", checks)[0] == "flaky"
 
 
-def run_for(outcomes: dict, kinds=("pytest", "landmark")):
+def run_for(
+    outcomes: dict, kinds: Iterable[str] = ("pytest", "landmark")
+) -> dict[str, Any]:
     return {
         "repo": "demo",
         "kinds": list(kinds),
@@ -229,7 +233,7 @@ def test_a_missing_named_test_is_red_and_xfail_is_known_red() -> None:
 
 
 def test_manifest_overrides_checks_marks_untestable_and_ignores_cross_repo_refs(
-    tmp_path,
+    tmp_path: Path,
 ) -> None:
     m = tmp_path / "walk.toml"
     m.write_text(
@@ -293,7 +297,7 @@ def test_file_reds_dry_run_prints_and_apply_dedupes_on_external_ref() -> None:
     assert len(dry) == 2 and all(line.startswith("bd create") for line in dry)
     calls = []
 
-    def fake(argv, **_):
+    def fake(argv: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
         calls.append(argv)
         if argv[1] == "list":
             ref = argv[argv.index("--external-ref") + 1]
@@ -338,7 +342,7 @@ def test_a_check_that_passed_its_retry_is_flaky_and_counts_as_passing() -> None:
     assert "## Flaky" in walk.render_report(w)
 
 
-def killed_run():
+def killed_run() -> dict[str, Any]:
     """The pytest stage hit its cap after test_tap_opens finished; test_tap_twice and test_swipe_away never ran."""
     return {
         "repo": "demo",
@@ -414,7 +418,7 @@ def test_report_names_the_killed_stage_its_cap_and_what_was_running() -> None:
     assert "· 1 killed**" in md and "## Killed (1)" in md
 
 
-def write_walk_inputs(tmp_path, run):
+def write_walk_inputs(tmp_path: Path, run: dict[str, Any]) -> list[str]:
     d = tmp_path / "stories"
     d.mkdir()
     (d / "01-cards.md").write_text(COHN)
@@ -430,7 +434,7 @@ def write_walk_inputs(tmp_path, run):
     ]
 
 
-def test_judge_writes_the_report_then_exits_2_on_a_killed_stage(tmp_path) -> None:
+def test_judge_writes_the_report_then_exits_2_on_a_killed_stage(tmp_path: Path) -> None:
     argv = write_walk_inputs(tmp_path, killed_run())
     assert walk.main(argv) == 2
     saved = json.loads((tmp_path / "out" / "walk.json").read_text())
@@ -438,7 +442,7 @@ def test_judge_writes_the_report_then_exits_2_on_a_killed_stage(tmp_path) -> Non
 
 
 def test_tokens_are_totalled_by_purpose_and_model_with_the_session_passed_in(
-    tmp_path,
+    tmp_path: Path,
 ) -> None:
     run = run_for({"landmark:route_smoke.cjs#card-open": "pass"})
     run["usage"] = [
@@ -516,7 +520,9 @@ def test_covers_scopes_a_kill_to_its_own_stage_when_two_stages_share_a_kind() ->
     )
 
 
-def test_exit_2_beats_a_new_red_and_long_inline_session_tokens_parse(tmp_path) -> None:
+def test_exit_2_beats_a_new_red_and_long_inline_session_tokens_parse(
+    tmp_path: Path,
+) -> None:
     run = killed_run()
     run["checks"]["pytest:test_cards.py::test_tap_opens"] = {"outcome": "fail"}
     rows = [{"model": "claude-opus-5-5", "input": i} for i in range(40)]

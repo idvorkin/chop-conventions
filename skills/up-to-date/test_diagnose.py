@@ -10,7 +10,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from unittest import mock
 
 # sys.path setup for sibling module imports lives in conftest.py —
 # `unittest discover` adds the start dir automatically; pytest and
@@ -1020,8 +1022,13 @@ class TestGhPrListMergedHeads(unittest.TestCase):
     merge work). We stub `diagnose._run` so no real `gh` process fires.
     """
 
-    def _stub_run(self, stdout: str = "", returncode: int = 0):
-        def fake_run(cmd, check=True):  # noqa: ARG001  (check is for signature parity)
+    def _stub_run(
+        self, stdout: str = "", returncode: int = 0
+    ) -> Callable[..., subprocess.CompletedProcess[str]]:
+        def fake_run(
+            cmd: list[str],
+            check: bool = True,  # noqa: ARG001  (check is for signature parity)
+        ) -> subprocess.CompletedProcess[str]:
             _ = check
             return subprocess.CompletedProcess(
                 args=cmd, returncode=returncode, stdout=stdout, stderr=""
@@ -1037,12 +1044,8 @@ class TestGhPrListMergedHeads(unittest.TestCase):
                 {"headRefName": "delegated/c", "headRefOid": "ccc333"},
             ]
         )
-        original = diagnose._run
-        diagnose._run = self._stub_run(stdout=payload)
-        try:
+        with mock.patch.object(diagnose, "_run", self._stub_run(stdout=payload)):
             result = gh_pr_list_merged_heads()
-        finally:
-            diagnose._run = original
         self.assertEqual(
             result,
             {"feat/a": "aaa111", "fix/b": "bbb222", "delegated/c": "ccc333"},
@@ -1056,40 +1059,28 @@ class TestGhPrListMergedHeads(unittest.TestCase):
                 {"headRefName": "dup", "headRefOid": "older"},
             ]
         )
-        original = diagnose._run
-        diagnose._run = self._stub_run(stdout=payload)
-        try:
+        with mock.patch.object(diagnose, "_run", self._stub_run(stdout=payload)):
             result = gh_pr_list_merged_heads()
-        finally:
-            diagnose._run = original
         self.assertEqual(result, {"dup": "newer"})
 
     def test_nonzero_returncode_returns_empty(self) -> None:
-        original = diagnose._run
-        diagnose._run = self._stub_run(stdout="", returncode=1)
-        try:
+        with mock.patch.object(
+            diagnose, "_run", self._stub_run(stdout="", returncode=1)
+        ):
             result = gh_pr_list_merged_heads()
-        finally:
-            diagnose._run = original
         self.assertEqual(result, {})
 
     def test_malformed_json_returns_empty(self) -> None:
-        original = diagnose._run
-        diagnose._run = self._stub_run(stdout="not-json")
-        try:
+        with mock.patch.object(diagnose, "_run", self._stub_run(stdout="not-json")):
             result = gh_pr_list_merged_heads()
-        finally:
-            diagnose._run = original
         self.assertEqual(result, {})
 
     def test_non_list_json_returns_empty(self) -> None:
         """Defensive: if gh's JSON shape changes (e.g. error object), fail closed."""
-        original = diagnose._run
-        diagnose._run = self._stub_run(stdout=json.dumps({"message": "oops"}))
-        try:
+        with mock.patch.object(
+            diagnose, "_run", self._stub_run(stdout=json.dumps({"message": "oops"}))
+        ):
             result = gh_pr_list_merged_heads()
-        finally:
-            diagnose._run = original
         self.assertEqual(result, {})
 
     def test_entries_missing_name_or_oid_are_skipped(self) -> None:
@@ -1102,12 +1093,8 @@ class TestGhPrListMergedHeads(unittest.TestCase):
                 {"headRefOid": "oid-only"},  # no name
             ]
         )
-        original = diagnose._run
-        diagnose._run = self._stub_run(stdout=payload)
-        try:
+        with mock.patch.object(diagnose, "_run", self._stub_run(stdout=payload)):
             result = gh_pr_list_merged_heads()
-        finally:
-            diagnose._run = original
         self.assertEqual(result, {"kept": "sha1", "also-kept": "sha2"})
 
 

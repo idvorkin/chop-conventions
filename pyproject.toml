@@ -21,3 +21,8 @@ python-version = "3.13"
 # Directories whose scripts import their siblings (Python puts a script's own directory on
 # sys.path; ty does not).
 extra-paths = ["skills/machine-doctor/tools", "skills/harden-telegram/tools"]
+
+[tool.ruff.lint]
+# Every function carries parameter and return types (Any stays allowed).
+extend-select = ["ANN"]
+ignore = ["ANN401"]

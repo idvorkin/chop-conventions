@@ -34,8 +34,15 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, TypedDict
+
+if TYPE_CHECKING:  # numpy and typer stay lazy at runtime
+    import numpy as np
+    import typer
+    from numpy.typing import NDArray
 
 GREENSCREEN_PROMPT = (
     "IMPORTANT: Solid bright magenta chroma-key background (#FF00FF), "
@@ -82,8 +89,16 @@ class GenerationResult:
     error: str | None
     prompt: str
     duration_s: float
-    eval_metrics: dict | None = None
-    eval_warnings: list | None = None
+    eval_metrics: dict[str, int] | None = None
+    eval_warnings: list[str] | None = None
+
+
+class StripMetrics(TypedDict):
+    """evaluate_strip's metrics: alpha_mean_pct and file_size_kb are None when unmeasured."""
+
+    alpha_mean_pct: float | None
+    file_size_kb: float | None
+    status: str
 
 
 # Alpha-mask eval thresholds for eval_alpha(). Tuned conservatively on
@@ -109,7 +124,7 @@ INTERIOR_HOLE_CLOSE_RADIUS = 1
 INTERIOR_HOLE_MIN_COMPONENT_PX = 100
 
 
-def resolve_chop_root():
+def resolve_chop_root() -> Path:
     """Resolve CHOP_ROOT from this script's location in the repo."""
     script_dir = Path(__file__).resolve().parent
     result = subprocess.run(
@@ -124,7 +139,7 @@ def resolve_chop_root():
     return Path(result.stdout.strip())
 
 
-def load_env(env_file="~/.env") -> None:
+def load_env(env_file: str = "~/.env") -> None:
     """Load KEY=VALUE pairs from env file into os.environ."""
     path = Path(env_file).expanduser()
     if not path.exists():
@@ -138,7 +153,7 @@ def load_env(env_file="~/.env") -> None:
             os.environ.setdefault(key.strip(), value.strip())
 
 
-def resolve_ref_image():
+def resolve_ref_image() -> str | None:
     """Find the canonical raccoon reference image."""
     candidates = [
         Path("images/raccoon-nerd.webp"),
@@ -153,7 +168,7 @@ def resolve_ref_image():
     return None
 
 
-def read_default_style(chop_root):
+def read_default_style(chop_root: Path) -> str:
     """Read raccoon style from gen-image/raccoon-style.txt."""
     style_file = chop_root / "skills" / "gen-image" / "raccoon-style.txt"
     if style_file.exists():
@@ -182,7 +197,9 @@ HEALTHY_ALPHA_MIN_PCT = 15.0
 HEALTHY_ALPHA_MAX_PCT = 85.0
 
 
-def remove_background_recraft(image_path, recraft_script):
+def remove_background_recraft(
+    image_path: str, recraft_script: str | None
+) -> tuple[bool, str | None]:
     """Strip the background via Recraft's removeBackground API.
 
     Returns (success: bool, error: str | None). The same evaluate_strip +
@@ -216,7 +233,7 @@ def remove_background_recraft(image_path, recraft_script):
     return True, None
 
 
-def evaluate_strip(image_path):
+def evaluate_strip(image_path: str) -> tuple[StripMetrics, str | None]:
     """Compute bg-strip quality metrics for a finished image.
 
     Returns (metrics_dict, warning_str_or_None). The metrics dict always
@@ -308,7 +325,9 @@ def evaluate_strip(image_path):
     )
 
 
-def _format_eval_card(image_path, metrics, warning):
+def _format_eval_card(
+    image_path: str, metrics: StripMetrics, warning: str | None
+) -> str:
     """Render a compact one-line eval summary for stderr logging."""
     alpha = metrics.get("alpha_mean_pct")
     size = metrics.get("file_size_kb")
@@ -321,7 +340,10 @@ def _format_eval_card(image_path, metrics, warning):
     return line
 
 
-def _label_interior(transparent_mask, label):
+def _label_interior(
+    transparent_mask: "NDArray[np.bool_]",
+    label: "Callable[[NDArray[np.bool_]], tuple[NDArray[np.int32], int]]",
+) -> "NDArray[np.bool_]":
     """Return a boolean mask of transparent pixels NOT reachable from
     the image border. `label` is scipy.ndimage.label injected by the
     caller so this helper doesn't need its own import."""
@@ -339,10 +361,10 @@ def _label_interior(transparent_mask, label):
 
 
 def eval_alpha(
-    image_path,
-    close_radius=INTERIOR_HOLE_CLOSE_RADIUS,
-    min_component_px=INTERIOR_HOLE_MIN_COMPONENT_PX,
-):
+    image_path: str,
+    close_radius: int = INTERIOR_HOLE_CLOSE_RADIUS,
+    min_component_px: int = INTERIOR_HOLE_MIN_COMPONENT_PX,
+) -> dict[str, int]:
     """Compute alpha-mask quality metrics for a post-strip RGBA image.
 
     Detects failure modes orthogonal to evaluate_strip's alpha-mean signal.
@@ -424,7 +446,9 @@ def eval_alpha(
     }
 
 
-def format_eval_line(image_path, metrics, warnings) -> str:
+def format_eval_line(
+    image_path: str, metrics: Mapping[str, int], warnings: list[str]
+) -> str:
     """Render the eval_alpha line printed to stderr."""
     status = f"[WARN: {'; '.join(warnings)}]" if warnings else "[OK]"
     largest = metrics.get("interior_hole_largest_px", 0)
@@ -435,7 +459,9 @@ def format_eval_line(image_path, metrics, warnings) -> str:
     )
 
 
-def check_eval_thresholds(metrics, thresholds=EVAL_ALPHA_THRESHOLDS):
+def check_eval_thresholds(
+    metrics: Mapping[str, int], thresholds: Mapping[str, int] = EVAL_ALPHA_THRESHOLDS
+) -> list[str]:
     """Return a list of human-readable warnings for tripped thresholds."""
     warnings = []
     if metrics["interior_hole_px"] > thresholds["interior_hole_px"]:
@@ -578,7 +604,7 @@ def generate_one(direction: Direction, config: GenerateConfig) -> GenerationResu
     )
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire Typer app. Called only from __main__ so tests skip the typer import."""
     import typer
 

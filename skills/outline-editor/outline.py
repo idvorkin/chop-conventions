@@ -18,6 +18,10 @@ notes, statuses, new topics or intro HTML, then `render` it again.
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 TEMPLATE = Path(__file__).with_name("template.html")
 
@@ -224,7 +228,7 @@ def render(data: dict, template: str | None = None) -> str:
     return re.sub("|".join(subs), lambda m: subs[m.group(0)], template)
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     import typer
 
     app = typer.Typer(add_completion=False, no_args_is_help=True, help=__doc__)

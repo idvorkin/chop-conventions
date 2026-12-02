@@ -98,7 +98,9 @@ class TestSims(unittest.TestCase):
         os.symlink(store / "a", store / "link-to-a")
         real_lstat = os.lstat
 
-        def lstat(p):  # 8 x 512-byte blocks per real directory, as on ext4
+        def lstat(
+            p: str | os.PathLike[str],
+        ) -> SimpleNamespace:  # 8 x 512-byte blocks per real directory, as on ext4
             st = real_lstat(p)
             is_dir = stat.S_ISDIR(st.st_mode)
             return SimpleNamespace(
@@ -128,7 +130,7 @@ class TestSims(unittest.TestCase):
     def test_rechecks_state_just_before_deleting(self) -> None:
         dev = make_device(self.root, PHONE, "iPhone 17", 1, 100_000)
 
-        def boots_meanwhile():  # someone boots it after the size walk
+        def boots_meanwhile() -> set[str]:  # someone boots it after the size walk
             set_state(dev, 2)
             return set()
 

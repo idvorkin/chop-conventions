@@ -19,6 +19,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from typing import Any
 
 # Put the skill dir on sys.path so `import chop_bulk` works when tests
 # are discovered via `unittest discover -s skills/bulk/tests`.
@@ -176,7 +177,7 @@ class TestRunCli(unittest.TestCase):
             },
         }
 
-        def fake_run(cmd, **kwargs):
+        def fake_run(cmd: list[str], **kwargs: Any) -> MagicMock:
             # cmd = ['gh','pr','view','--repo','o/r','<N>','--json',FIELDS]
             number = cmd[5]
             return _mk_result(stdout=json.dumps(stdout_map[number]))
@@ -194,7 +195,7 @@ class TestRunCli(unittest.TestCase):
         self.assertEqual([e["title"] for e in parsed], ["one", "two", "three"])
 
     def test_partial_failure_does_not_fail_batch(self) -> None:
-        def fake_run(cmd, **kwargs):
+        def fake_run(cmd: list[str], **kwargs: Any) -> MagicMock:
             number = cmd[5]
             if number == "2":
                 return _mk_result(stdout="", stderr="not found", returncode=1)

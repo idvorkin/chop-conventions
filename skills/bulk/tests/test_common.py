@@ -70,7 +70,7 @@ class TestReadInputs(unittest.TestCase):
 
 class TestParallelMap(unittest.TestCase):
     def test_order_preserved(self) -> None:
-        def worker(x):
+        def worker(x: int) -> dict[str, int]:
             return {"input": x, "doubled": x * 2}
 
         out = parallel_map([1, 2, 3, 4], worker, max_workers=4)
@@ -78,7 +78,7 @@ class TestParallelMap(unittest.TestCase):
         self.assertEqual([r["doubled"] for r in out], [2, 4, 6, 8])
 
     def test_worker_exception_becomes_inline_error(self) -> None:
-        def worker(x):
+        def worker(x: str) -> dict[str, str]:
             if x == "boom":
                 raise RuntimeError("kaboom")
             return {"ok": x}

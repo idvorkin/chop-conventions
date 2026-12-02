@@ -4,7 +4,8 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from collections.abc import Iterable, Sequence
+from typing import TypedDict, Unpack
 
 from md_probe import ProcSample
 from md_store import (
@@ -25,12 +26,34 @@ from md_store import (
 )
 
 
-def _proc(pid, cpu=0.0, rss=0, comm="x"):
+def _proc(
+    pid: int, cpu: float | None = 0.0, rss: int = 0, comm: str = "x"
+) -> ProcSample:
     return ProcSample(pid=pid, ppid=1, comm=comm, cpu_pct=cpu, rss_kb=rss, etime_s=1)
 
 
-def _insert(conn, ts, procs=(), is_spike=False, **kw) -> None:
-    defaults: dict[str, Any] = dict(
+class _SampleFields(TypedDict, total=False):
+    """insert_sample's keyword fields; _insert fills in quiet defaults."""
+
+    load1: float
+    idle_pct: int | None
+    mem_avail_kb: int
+    swap_used_kb: int
+    swap_out: int
+    nproc: int
+    thermal: int | None
+    pressure: str | None
+    apps: Sequence[tuple[str, int, int]]
+
+
+def _insert(
+    conn: sqlite3.Connection,
+    ts: int,
+    procs: Iterable[ProcSample] = (),
+    is_spike: bool = False,
+    **kw: Unpack[_SampleFields],
+) -> None:
+    defaults = _SampleFields(
         load1=1.0, idle_pct=90, mem_avail_kb=1000, swap_used_kb=0, swap_out=0, nproc=100
     )
     defaults.update(kw)
@@ -98,7 +121,7 @@ class TestSpikeDumps(unittest.TestCase):
 
 
 class TestReport(unittest.TestCase):
-    def _seed(self):
+    def _seed(self) -> sqlite3.Connection:
         conn = connect(":memory:")
         # Build-style: many short-lived cc1 pids, each modest — must aggregate.
         _insert(

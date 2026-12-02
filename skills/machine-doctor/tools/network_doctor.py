@@ -11,10 +11,27 @@ import platform
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn, TypedDict
+
+if TYPE_CHECKING:  # typer stays lazy at runtime
+    import typer
 
 
-def probe(argv):
+class ProbeResult(TypedDict):
+    code: int
+    output: str
+    error: str
+
+
+class Report(TypedDict):
+    host: str
+    dns_server: str
+    status: str
+    detail: str
+    probes: dict[str, ProbeResult]
+
+
+def probe(argv: list[str]) -> ProbeResult:
     try:
         result = subprocess.run(
             argv, capture_output=True, text=True, timeout=15, check=False
@@ -28,8 +45,8 @@ def probe(argv):
         return {"code": -1, "output": "", "error": str(error)}
 
 
-def ipv4_answers(output):
-    addresses = []
+def ipv4_answers(output: str) -> list[str]:
+    addresses: list[str] = []
     for line in output.splitlines():
         fields = line.split()
         if len(fields) >= 5 and fields[3] == "A":
@@ -43,12 +60,12 @@ def ipv4_answers(output):
 HOST_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
 
-def valid_hostname(host):
+def valid_hostname(host: str) -> bool:
     labels = host.split(".")
     return len(host) <= 253 and all(HOST_LABEL.fullmatch(label) for label in labels)
 
 
-def classify(https, dns):
+def classify(https: ProbeResult, dns: ProbeResult) -> tuple[str, str]:
     if https["code"] == 0 and re.fullmatch(r"[1-5][0-9]{2}", https["output"]):
         return (
             "reachable",
@@ -65,7 +82,7 @@ def classify(https, dns):
     )
 
 
-def diagnose(host, server):
+def diagnose(host: str, server: str) -> Report:
     curl = [
         "/usr/bin/curl",
         "--silent",
@@ -120,7 +137,7 @@ def diagnose(host, server):
     }
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     import typer
 
     app = typer.Typer()

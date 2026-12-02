@@ -11,9 +11,12 @@ Under the hood:
 
 import json
 import subprocess
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from .common import DEFAULT_MAX_WORKERS, emit_json, log, parallel_map, read_inputs
+
+if TYPE_CHECKING:
+    import typer
 
 GH_PR_LIST_FIELDS = "number,title,headRefName"
 
@@ -22,9 +25,7 @@ def validate_slug(slug: str) -> str:
     """Return the slug if it looks like `owner/repo`, else raise ValueError."""
     s = slug.strip()
     if not s or s.count("/") != 1 or any(p == "" for p in s.split("/")):
-        raise ValueError(
-            f"invalid repo slug {slug!r}: expected 'owner/repo'"
-        )
+        raise ValueError(f"invalid repo slug {slug!r}: expected 'owner/repo'")
     return s
 
 
@@ -102,7 +103,7 @@ def run_cli(
     return 0
 
 
-def _build_app():  # pragma: no cover
+def _build_app() -> "typer.Typer":  # pragma: no cover
     import typer
 
     app = typer.Typer(
@@ -125,10 +126,14 @@ def _build_app():  # pragma: no cover
             None, "--input-file", help="JSON file: array of 'owner/repo' strings."
         ),
         max_workers: int = typer.Option(
-            DEFAULT_MAX_WORKERS, "--max-workers", min=1,
+            DEFAULT_MAX_WORKERS,
+            "--max-workers",
+            min=1,
             help="Max parallel `gh pr list` calls.",
         ),
-        pretty: bool = typer.Option(False, "--pretty", help="Pretty-print JSON output."),
+        pretty: bool = typer.Option(
+            False, "--pretty", help="Pretty-print JSON output."
+        ),
     ) -> None:
         if ctx.invoked_subcommand is not None:
             return

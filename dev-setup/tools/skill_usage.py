@@ -33,6 +33,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from collections.abc import Iterable, Iterator
 
 SKILLS_DIR = Path(__file__).resolve().parent.parent.parent / "skills"
 PROJECTS_DIR = Path.home() / ".claude" / "projects"
@@ -56,7 +57,7 @@ class Report:
     files: int = 0
 
 
-def _texts(content) -> list[str]:
+def _texts(content: object) -> list[str]:
     if isinstance(content, str):
         return [content]
     if isinstance(content, list):
@@ -87,7 +88,7 @@ def uses_in_record(record: dict, known: set[str]) -> list[Use]:
     return found
 
 
-def scan(lines_by_file, known: list[str]) -> Report:
+def scan(lines_by_file: Iterable[Iterable[str]], known: list[str]) -> Report:
     """Fold transcript lines into a report. `lines_by_file` yields iterables of raw JSONL lines."""
     report = Report(known=sorted(known))
     known_set = set(known)
@@ -153,7 +154,7 @@ def known_skills(skills_dir: Path) -> list[str]:
     return sorted(p.name for p in skills_dir.iterdir() if (p / "SKILL.md").is_file())
 
 
-def _read_files(projects_dir: Path):
+def _read_files(projects_dir: Path) -> Iterator[list[str]]:
     for path in sorted(projects_dir.rglob("*.jsonl")):
         try:
             with path.open(errors="replace") as fh:

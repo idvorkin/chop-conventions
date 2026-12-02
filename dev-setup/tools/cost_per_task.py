@@ -46,6 +46,11 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any, TYPE_CHECKING
+from collections.abc import Callable, Iterable
+
+if TYPE_CHECKING:
+    import typer
 
 PRICES_FILE = Path(__file__).resolve().parent / "prices.toml"
 PROJECTS_DIR = Path.home() / ".claude" / "projects"
@@ -127,7 +132,10 @@ def find_store(path: str) -> Path | None:
     return None
 
 
-def load_beads(stores: list[Path], run=None) -> dict[str, dict]:
+def load_beads(
+    stores: list[Path],
+    run: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+) -> dict[str, dict]:
     """id -> {title, type, status, closed_at, store} from `bd list` in each store.
 
     Worktrees often resolve to their main checkout's database, so the first
@@ -164,7 +172,7 @@ def load_beads(stores: list[Path], run=None) -> dict[str, dict]:
     return beads
 
 
-def bead_regex(bead_ids) -> re.Pattern | None:
+def bead_regex(bead_ids: Iterable[str]) -> re.Pattern | None:
     prefixes = sorted({b.rsplit("-", 1)[0] for b in bead_ids}, key=len, reverse=True)
     if not prefixes:
         return None
@@ -178,7 +186,7 @@ def bead_regex(bead_ids) -> re.Pattern | None:
 # --- transcripts -------------------------------------------------------------
 
 
-def text_of(content) -> str:
+def text_of(content: str | list[Any] | None) -> str:
     if isinstance(content, str):
         return content
     parts = []
@@ -240,7 +248,12 @@ class Scanner:
                         return [cand]
         return []
 
-    def _new_turn(self, key: str, content, parent_tool_id=None) -> Turn:
+    def _new_turn(
+        self,
+        key: str,
+        content: str | list[Any] | None,
+        parent_tool_id: str | None = None,
+    ) -> Turn:
         text = REMINDER_RE.sub("", text_of(content))
         t = Turn(key=key, parent_tool_id=parent_tool_id)
         t.task_ids, t.prompt_ids = self.task_ids(text), self.ids(text)
@@ -538,7 +551,7 @@ def run_report(
     print(f"\n({time.time() - t0:.0f}s)")
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     import typer
 
     app = typer.Typer(add_completion=False, help=__doc__.split("\n\n")[0])

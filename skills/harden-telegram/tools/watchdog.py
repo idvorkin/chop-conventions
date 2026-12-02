@@ -27,7 +27,12 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 PID_FILE = os.path.join(
     os.environ.get("HOME", "/tmp"), ".claude", "channels", "telegram", "watchdog.pid"
@@ -111,7 +116,7 @@ def find_ancestor_pane(
     pid: int,
     pane_pids: dict[int, str],
     *,
-    stat_reader=_read_proc_stat,
+    stat_reader: Callable[[int], tuple[str, int] | None] = _read_proc_stat,
     max_depth: int = 32,
 ) -> str | None:
     """Walk the ppid chain from `pid` upward looking for an entry in `pane_pids`.
@@ -567,7 +572,7 @@ def cmd_reload(tmux_pane: str | None = None, message: str | None = None) -> bool
     return success
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire Typer app. Called only from __main__ so tests skip the typer import."""
     import typer
     from typing import Optional

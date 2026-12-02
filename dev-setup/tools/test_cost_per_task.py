@@ -1,8 +1,10 @@
 import json
 import subprocess
 import sys
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -36,11 +38,11 @@ for b in BEADS.values():
 OPUS_IN_1M = {"input_tokens": 1_000_000}
 
 
-def usage(**kw):
+def usage(**kw: int) -> dict[str, int]:
     return {"input_tokens": 0, "output_tokens": 0, **kw}
 
 
-def prompt(text, ts="2026-11-20T01:00:00Z", **extra):
+def prompt(text: str, ts: str = "2026-11-20T01:00:00Z", **extra: Any) -> dict[str, Any]:
     return {
         "type": "user",
         "timestamp": ts,
@@ -49,7 +51,7 @@ def prompt(text, ts="2026-11-20T01:00:00Z", **extra):
     }
 
 
-def tool_result(text, ts="2026-11-20T01:00:01Z"):
+def tool_result(text: str, ts: str = "2026-11-20T01:00:01Z") -> dict[str, Any]:
     return {
         "type": "user",
         "timestamp": ts,
@@ -61,8 +63,13 @@ def tool_result(text, ts="2026-11-20T01:00:01Z"):
 
 
 def assistant(
-    mid, u, content=(), model="claude-opus-5-5", ts="2026-11-20T01:00:02Z", **extra
-):
+    mid: str,
+    u: dict[str, int],
+    content: Iterable[dict[str, Any]] = (),
+    model: str = "claude-opus-5-5",
+    ts: str = "2026-11-20T01:00:02Z",
+    **extra: Any,
+) -> dict[str, Any]:
     return {
         "type": "assistant",
         "timestamp": ts,
@@ -71,17 +78,21 @@ def assistant(
     }
 
 
-def tool_use(tid, name, inp):
+def tool_use(tid: str, name: str, inp: dict[str, Any]) -> dict[str, Any]:
     return {"type": "tool_use", "id": tid, "name": name, "input": inp}
 
 
-def write(path, records):
+def write(path: Path, records: Iterable[dict[str, Any]]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
     return path
 
 
-def scan(tmp_path, main, subs=()):
+def scan(
+    tmp_path: Path,
+    main: list[dict[str, Any]],
+    subs: Iterable[tuple[dict[str, Any], list[dict[str, Any]]]] = (),
+) -> Scanner:
     sc = Scanner(BEADS, PRICES)
     sc.scan_file(write(tmp_path / "s1.jsonl", main))
     for i, (meta, recs) in enumerate(subs):
@@ -161,7 +172,7 @@ def test_advisor_iteration_priced_at_its_own_model() -> None:
 # --- dedupe and attribution --------------------------------------------------
 
 
-def test_message_split_across_lines_counts_once(tmp_path) -> None:
+def test_message_split_across_lines_counts_once(tmp_path: Path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -176,7 +187,7 @@ def test_message_split_across_lines_counts_once(tmp_path) -> None:
     assert sum(t.cost for t in sc.turns) == pytest.approx(4)
 
 
-def test_task_line_beats_other_ids_and_ignores_trailing_dot(tmp_path) -> None:
+def test_task_line_beats_other_ids_and_ignores_trailing_dot(tmp_path: Path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -187,7 +198,7 @@ def test_task_line_beats_other_ids_and_ignores_trailing_dot(tmp_path) -> None:
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("app-1.2", "task")
 
 
-def test_brief_skips_epic_and_narrows_to_deepest_child(tmp_path) -> None:
+def test_brief_skips_epic_and_narrows_to_deepest_child(tmp_path: Path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -198,7 +209,7 @@ def test_brief_skips_epic_and_narrows_to_deepest_child(tmp_path) -> None:
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("app-1.2.1", "brief")
 
 
-def test_unknown_ids_are_rejected(tmp_path) -> None:
+def test_unknown_ids_are_rejected(tmp_path: Path) -> None:
     # Looks like an id under a known prefix, but no store has it.
     sc = scan(
         tmp_path,
@@ -210,7 +221,7 @@ def test_unknown_ids_are_rejected(tmp_path) -> None:
     assert sc.turns[0].tier == "none"
 
 
-def test_branch_tier(tmp_path) -> None:
+def test_branch_tier(tmp_path: Path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -221,7 +232,7 @@ def test_branch_tier(tmp_path) -> None:
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("my-tool-3", "branch")
 
 
-def test_turn_evidence_from_tool_calls(tmp_path) -> None:
+def test_turn_evidence_from_tool_calls(tmp_path: Path) -> None:
     sc = scan(
         tmp_path,
         [
@@ -236,7 +247,7 @@ def test_turn_evidence_from_tool_calls(tmp_path) -> None:
     assert (sc.turns[0].bead, sc.turns[0].tier) == ("app-9", "turn")
 
 
-def test_nested_subagent_inherits_from_spawning_turn(tmp_path) -> None:
+def test_nested_subagent_inherits_from_spawning_turn(tmp_path: Path) -> None:
     u = usage(**OPUS_IN_1M)
     main = [
         prompt("Task: app-9"),
@@ -259,7 +270,7 @@ def test_nested_subagent_inherits_from_spawning_turn(tmp_path) -> None:
     ]
 
 
-def test_new_prompt_starts_a_new_turn(tmp_path) -> None:
+def test_new_prompt_starts_a_new_turn(tmp_path: Path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -273,7 +284,7 @@ def test_new_prompt_starts_a_new_turn(tmp_path) -> None:
     assert [t.bead for t in sc.turns] == ["app-9", "my-tool-3"]
 
 
-def test_summarize_counts_closed_tasks_in_window(tmp_path) -> None:
+def test_summarize_counts_closed_tasks_in_window(tmp_path: Path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -294,7 +305,7 @@ def test_summarize_counts_closed_tasks_in_window(tmp_path) -> None:
     assert rep["by_tier"]["task"] == pytest.approx(8)  # window activity only
 
 
-def test_sliding_row_does_not_depend_on_window_size(tmp_path) -> None:
+def test_sliding_row_does_not_depend_on_window_size(tmp_path: Path) -> None:
     u = usage(**OPUS_IN_1M)
     sc = scan(
         tmp_path,
@@ -309,7 +320,7 @@ def test_sliding_row_does_not_depend_on_window_size(tmp_path) -> None:
     assert short[-1] == long[-1] and short[-1]["n"] == 1
 
 
-def test_system_reminder_ids_are_ignored(tmp_path) -> None:
+def test_system_reminder_ids_are_ignored(tmp_path: Path) -> None:
     text = "<system-reminder>see app-9</system-reminder>\nlook around"
     sc = scan(tmp_path, [prompt(text), assistant("m1", usage(**OPUS_IN_1M))])
     assert sc.turns[0].tier == "none"
@@ -318,14 +329,14 @@ def test_system_reminder_ids_are_ignored(tmp_path) -> None:
 # --- bd stores ---------------------------------------------------------------
 
 
-def test_find_store_walks_up(tmp_path) -> None:
+def test_find_store_walks_up(tmp_path: Path) -> None:
     (tmp_path / "repo" / ".beads").mkdir(parents=True)
     (tmp_path / "repo" / "a" / "b").mkdir(parents=True)
     assert find_store(str(tmp_path / "repo" / "a" / "b")) == tmp_path / "repo"
     assert find_store(str(tmp_path)) is None
 
 
-def test_load_beads_skips_error_objects_and_keeps_first_store(tmp_path) -> None:
+def test_load_beads_skips_error_objects_and_keeps_first_store(tmp_path: Path) -> None:
     outputs = iter(
         [
             json.dumps(
@@ -338,7 +349,7 @@ def test_load_beads_skips_error_objects_and_keeps_first_store(tmp_path) -> None:
         ]
     )
 
-    def fake_run(*a, **kw):
+    def fake_run(*a: Any, **kw: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(a, 0, stdout=next(outputs))
 
     stores = [tmp_path / "main", tmp_path / "broken", tmp_path / "worktree"]

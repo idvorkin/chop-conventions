@@ -48,6 +48,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import md_sims
 import md_store as store
@@ -111,6 +112,9 @@ from profiles import (
     server_kind,
     server_target,
 )
+
+if TYPE_CHECKING:  # typer stays lazy at runtime
+    import typer
 
 OK = "✓"
 WARN = "⚠"
@@ -773,7 +777,7 @@ def _watch_prune_sims(
 # ---------------------------------------------------------------------------
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     import typer
 
     app = typer.Typer(

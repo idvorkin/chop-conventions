@@ -19,10 +19,13 @@ calls. Skip-rather-than-load on big files keeps the output JSON sane.
 import json
 import os
 import stat as stat_mod
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from pathlib import Path
 
 from .common import DEFAULT_MAX_WORKERS, emit_json, log, parallel_map, read_inputs
+
+if TYPE_CHECKING:
+    import typer
 
 DEFAULT_MAX_BYTES = 1_000_000  # 1 MB
 
@@ -128,7 +131,7 @@ def run_cli(
     return 0
 
 
-def _build_app():  # pragma: no cover
+def _build_app() -> "typer.Typer":  # pragma: no cover
     import typer
 
     app = typer.Typer(

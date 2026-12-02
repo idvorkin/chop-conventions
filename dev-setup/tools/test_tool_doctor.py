@@ -4,9 +4,11 @@
 Run with: python3 -m unittest test_tool_doctor.py   (pytest collects these too)
 """
 
+import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import Any, NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -23,7 +25,6 @@ from tool_doctor import (  # noqa: E402
     run_check,
     summary,
 )
-from typing import NoReturn
 
 ADOPTED = {
     "name": "treehouse",
@@ -144,31 +145,21 @@ class RunCheckTests(unittest.TestCase):
     """`run=` injection, so no real command is ever executed here."""
 
     def test_zero_exit_passes(self) -> None:
-        def fake_run(*_args, **_kwargs):
-            class P:
-                returncode = 0
-                stdout = "v2.3.0"
-                stderr = ""
-
-            return P()
+        def fake_run(*args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, stdout="v2.3.0", stderr="")
 
         result = run_check("treehouse --version", run=fake_run)
         self.assertTrue(result.passed)
         self.assertIn("2.3.0", result.output)
 
     def test_nonzero_exit_fails(self) -> None:
-        def fake_run(*_args, **_kwargs):
-            class P:
-                returncode = 127
-                stdout = ""
-                stderr = "not found"
-
-            return P()
+        def fake_run(*args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 127, stdout="", stderr="not found")
 
         self.assertFalse(run_check("nope --version", run=fake_run).passed)
 
     def test_oserror_is_missing_not_crash(self) -> None:
-        def fake_run(*_args, **_kwargs) -> NoReturn:
+        def fake_run(*_args: Any, **_kwargs: Any) -> NoReturn:
             raise OSError("boom")
 
         result = run_check("nope", run=fake_run)

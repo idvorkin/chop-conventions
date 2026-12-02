@@ -8,7 +8,9 @@ from skill_usage import scan, summarize, uses_in_record, known_skills  # noqa: E
 KNOWN = ["ammon", "up-to-date", "docs"]
 
 
-def tool_line(name, uuid="u1", session="s1", ts="2026-11-20T01:00:00Z"):
+def tool_line(
+    name: str, uuid: str = "u1", session: str = "s1", ts: str = "2026-11-20T01:00:00Z"
+) -> str:
     return json.dumps(
         {
             "type": "user",
@@ -24,7 +26,9 @@ def tool_line(name, uuid="u1", session="s1", ts="2026-11-20T01:00:00Z"):
     )
 
 
-def typed_line(name, uuid="t1", session="s1", ts="2026-11-20T02:00:00Z"):
+def typed_line(
+    name: str, uuid: str = "t1", session: str = "s1", ts: str = "2026-11-20T02:00:00Z"
+) -> str:
     return json.dumps(
         {
             "type": "user",
@@ -107,7 +111,7 @@ def test_summarize_orders_and_counts_sessions() -> None:
     assert rows[2]["uses"] == 0 and rows[2]["last_used"] is None
 
 
-def test_known_skills_requires_skill_md(tmp_path) -> None:
+def test_known_skills_requires_skill_md(tmp_path: Path) -> None:
     (tmp_path / "real").mkdir()
     (tmp_path / "real" / "SKILL.md").write_text("x")
     (tmp_path / "junk").mkdir()

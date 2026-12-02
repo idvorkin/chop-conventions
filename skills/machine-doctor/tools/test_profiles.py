@@ -1,11 +1,13 @@
 """Unit tests for profiles: known-leak findings over seeded HostFacts."""
 
 import unittest
+from typing import Any
 
 from md_probe import ProcSample
 from profiles import (
     PROFILES,
     USER_SOCKETS,
+    Finding,
     HostFacts,
     classify_dolt,
     is_deleted_cwd,
@@ -14,13 +16,15 @@ from profiles import (
 )
 
 
-def _proc(pid, cpu=0.0, rss=0, comm="x", etime=1):
+def _proc(
+    pid: int, cpu: float | None = 0.0, rss: int = 0, comm: str = "x", etime: int = 1
+) -> ProcSample:
     return ProcSample(
         pid=pid, ppid=1, comm=comm, cpu_pct=cpu, rss_kb=rss, etime_s=etime
     )
 
 
-def _msgs(findings):
+def _msgs(findings: list[Finding]) -> str:
     return " | ".join(f.message for f in findings)
 
 
@@ -117,7 +121,7 @@ class TestGascityProfile(unittest.TestCase):
 
 
 class TestHostHealth(unittest.TestCase):
-    def _find(self, **kw):
+    def _find(self, **kw: Any) -> list[Finding]:  # kw: any other HostFacts fields
         facts = HostFacts(
             mem_total_kb=16 * 1024 * 1024, mem_avail_kb=8 * 1024 * 1024, **kw
         )

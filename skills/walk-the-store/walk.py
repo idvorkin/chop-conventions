@@ -30,6 +30,7 @@ import sys
 import tomllib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from collections.abc import Callable
 
 # ---------------------------------------------------------------- parsing
 
@@ -696,7 +697,9 @@ def judge(
 # ---------------------------------------------------------------- beads
 
 
-def run_bd(args: list[str], run=None) -> subprocess.CompletedProcess:
+def run_bd(
+    args: list[str], run: Callable[..., subprocess.CompletedProcess[str]] | None = None
+) -> subprocess.CompletedProcess[str]:
     if run is None:
         run = subprocess.run
     return run(["bd", *args], capture_output=True, text=True, check=False)
@@ -724,7 +727,11 @@ def red_beads(walk: dict) -> list[dict]:
 
 
 def file_reds(
-    walk: dict, apply: bool, parent: str | None, run=None, baseline: bool = False
+    walk: dict,
+    apply: bool,
+    parent: str | None,
+    run: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+    baseline: bool = False,
 ) -> list[str]:
     """Beads for new reds. A first walk has no baseline, so its reds are not "new" to anyone:
     it files nothing unless baseline=True, and says how many it held back."""

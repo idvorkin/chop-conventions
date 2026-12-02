@@ -9,7 +9,9 @@ DIALOG = "Allow Muse to run `git commit`?\n  1. Yes\n  2. No\n"
 THINKING = "Thinking (12s · esc to interrupt)\n"
 
 
-def run(status, screen, seen, now=0.0, stall_secs=300):
+def run(
+    status: str, screen: str, seen: Seen, now: float = 0.0, stall_secs: float = 300
+) -> str:
     """The line classify prints, or "" for none."""
     return classify("bell", status, screen_lines(screen), seen, now, stall_secs) or ""
 

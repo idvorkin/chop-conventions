@@ -8,6 +8,7 @@ import importlib.util
 import sys
 from pathlib import Path
 from typing import NoReturn
+import pytest
 
 _SPEC = importlib.util.spec_from_file_location(
     "parakeet_stt", Path(__file__).resolve().parent / "parakeet-stt.py"
@@ -54,7 +55,7 @@ def test_assign_output_paths_same_name_from_two_dirs() -> None:
     assert all(o.parent == Path("/o") and o.suffix == ".json" for o in outs)
 
 
-def _job(tmp_path, name="a.mp3"):
+def _job(tmp_path: Path, name: str = "a.mp3") -> "stt.STTJob":
     src = tmp_path / name
     src.write_bytes(b"not audio")
     return stt.STTJob(
@@ -67,9 +68,9 @@ def _job(tmp_path, name="a.mp3"):
 
 
 def test_transcribe_one_reports_oserror_instead_of_raising(
-    tmp_path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def boom(_input, _wav) -> NoReturn:
+    def boom(_input: Path, _wav: Path) -> NoReturn:
         raise FileNotFoundError(2, "No such file or directory", "nice")
 
     monkeypatch.setattr(stt, "_transcode_to_16k_mono", boom)
@@ -82,11 +83,11 @@ def test_transcribe_one_reports_oserror_instead_of_raising(
 
 
 def test_transcribe_one_same_stem_same_timestamp_jobs_both_succeed(
-    tmp_path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen = []
 
-    def fake_transcode(_input, wav_path) -> None:
+    def fake_transcode(_input: Path, wav_path: Path) -> None:
         seen.append(wav_path.parent)
         wav_path.write_bytes(b"")
 

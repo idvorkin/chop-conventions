@@ -3,6 +3,7 @@ import json
 import re
 
 import outline
+from pathlib import Path
 
 
 def test_parse_headings_skips_fences_and_front_matter() -> None:
@@ -100,7 +101,7 @@ def test_validate_reports_non_list_sections() -> None:
     assert outline.validate(d) == ["pages: must be a list"]
 
 
-def test_cli_creates_parent_dirs_and_exits_1_on_invalid(tmp_path) -> None:
+def test_cli_creates_parent_dirs_and_exits_1_on_invalid(tmp_path: Path) -> None:
     from typer.testing import CliRunner
 
     app = outline._build_app()

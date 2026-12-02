@@ -6,17 +6,19 @@ Run from this directory: python3 -m unittest
 """
 
 import unittest
+from typing import NoReturn
 from unittest import mock
 
 import machine_doctor as md
-from typing import Optional, NoReturn
 
 
 class TestOrbStackGate(unittest.TestCase):
-    def _patch(self, *, installed, status="Running\n", darwin=True):
-        calls = []
+    def _patch(
+        self, *, installed: set[str], status: str = "Running\n", darwin: bool = True
+    ) -> list[list[str]]:
+        calls: list[list[str]] = []
 
-        def fake_run(cmd, timeout=20):
+        def fake_run(cmd: list[str], timeout: int = 20) -> str:
             calls.append(cmd)
             if cmd[:2] == ["orb", "status"]:
                 return status
@@ -26,7 +28,7 @@ class TestOrbStackGate(unittest.TestCase):
                 return "web cpu=1.0% mem=1GiB / 12GiB\n"
             raise AssertionError(f"unexpected command {cmd}")
 
-        def fake_which(name) -> Optional[str]:
+        def fake_which(name: str) -> str | None:
             return f"/usr/local/bin/{name}" if name in installed else None
 
         for p in (
@@ -68,7 +70,9 @@ class TestOrbStackGate(unittest.TestCase):
 
 
 class TestSendAlert(unittest.TestCase):
-    def _popen(self, *, rc=0, err="", timeout=False):
+    def _popen(
+        self, *, rc: int = 0, err: str = "", timeout: bool = False
+    ) -> mock.MagicMock:
         p = mock.MagicMock(pid=4242, returncode=rc)
         if timeout:
             p.communicate.side_effect = md.subprocess.TimeoutExpired("x", 15)
@@ -179,7 +183,7 @@ class TestWatchPruneSimsDefaults(unittest.TestCase):
         simulator caches from a test."""
         fake_root = object()
 
-        def fake_running():
+        def fake_running() -> set[str]:
             return set()
 
         with (
@@ -203,7 +207,7 @@ class TestMemCommand(unittest.TestCase):
     signature dropped to (prev, prev_t) and crashed with TypeError. autospec
     holds every call to the real signature."""
 
-    def _invoke(self, cmd, *, darwin):
+    def _invoke(self, cmd: list[str], *, darwin: bool) -> str:
         assert CliRunner is not None  # the class is skipped otherwise
         procs = [md.ProcSample(1, 0, "jekyll", None, 200 * 1024, 60, app="jekyll")]
         meminfo = (

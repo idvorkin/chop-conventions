@@ -39,6 +39,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    import threading
+    from collections.abc import AsyncGenerator, Callable
+
     from telegram import Update
     from telegram.ext import Application, ContextTypes
 
@@ -402,7 +405,7 @@ def persist_inbound_sync(
 
 
 @contextlib.asynccontextmanager
-async def _immediate_txn(db: Any):
+async def _immediate_txn(db: Any) -> "AsyncGenerator[None, None]":
     """BEGIN IMMEDIATE … COMMIT with guaranteed ROLLBACK on failure.
 
     The bot holds ONE long-lived aiosqlite connection in autocommit mode
@@ -483,7 +486,9 @@ async def notify_clients() -> None:
         _CLIENTS.discard(w)
 
 
-def start_socket_server_sync(sock_path: Path):
+def start_socket_server_sync(
+    sock_path: Path,
+) -> "tuple[threading.Thread, Callable[[], None]]":
     """Test shim: run the async socket server in a background thread.
 
     Returns (thread, stop_fn). stop_fn blocks until the loop finishes.

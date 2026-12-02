@@ -20,7 +20,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
+
+if TYPE_CHECKING:  # numpy stays lazy at runtime
+    import numpy as np
+    from numpy.typing import NDArray
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -43,7 +48,7 @@ MAGICK = shutil.which("magick") or shutil.which("convert")
 REQUIRES_MAGICK = unittest.skipIf(MAGICK is None, "ImageMagick not installed")
 
 
-def _draw_image(magick_bin, out_path, *args) -> None:
+def _draw_image(magick_bin: str | None, out_path: Path, *args: str) -> None:
     """Build a synthetic PNG via magick. Args are extra magick command tokens."""
     assert magick_bin is not None, "magick must be resolved before calling _draw_image"
     cmd = [magick_bin, *args, str(out_path)]
@@ -86,10 +91,12 @@ class TestEvaluateStrip(unittest.TestCase):
         metrics, warning = evaluate_strip(str(path))
         self.assertEqual(metrics["status"], "healthy")
         self.assertIsNone(warning)
-        self.assertIsNotNone(metrics["alpha_mean_pct"])
-        self.assertGreaterEqual(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MIN_PCT)
-        self.assertLessEqual(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MAX_PCT)
-        self.assertGreater(metrics["file_size_kb"], 0)
+        alpha = metrics["alpha_mean_pct"]
+        size = metrics["file_size_kb"]
+        assert alpha is not None and size is not None
+        self.assertGreaterEqual(alpha, HEALTHY_ALPHA_MIN_PCT)
+        self.assertLessEqual(alpha, HEALTHY_ALPHA_MAX_PCT)
+        self.assertGreater(size, 0)
 
     def test_subject_eaten_reports_loud_warning(self) -> None:
         # Mostly transparent canvas with a 5x5 dot of opacity — alpha far below
@@ -108,9 +115,10 @@ class TestEvaluateStrip(unittest.TestCase):
         )
         metrics, warning = evaluate_strip(str(path))
         self.assertEqual(metrics["status"], "subject_eaten")
-        self.assertIsNotNone(warning)
+        alpha = metrics["alpha_mean_pct"]
+        assert warning is not None and alpha is not None
         self.assertIn("subject", warning.lower())
-        self.assertLess(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MIN_PCT)
+        self.assertLess(alpha, HEALTHY_ALPHA_MIN_PCT)
 
     def test_nothing_stripped_reports_loud_warning(self) -> None:
         # All-opaque canvas written as PNG32 (alpha channel forced). Plain PNG
@@ -127,9 +135,10 @@ class TestEvaluateStrip(unittest.TestCase):
         )
         metrics, warning = evaluate_strip(str(path))
         self.assertEqual(metrics["status"], "nothing_stripped")
-        self.assertIsNotNone(warning)
+        alpha = metrics["alpha_mean_pct"]
+        assert warning is not None and alpha is not None
         self.assertIn("fills the", warning.lower())
-        self.assertGreater(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MAX_PCT)
+        self.assertGreater(alpha, HEALTHY_ALPHA_MAX_PCT)
 
     def test_format_eval_card_includes_filename_and_metrics(self) -> None:
         card = _format_eval_card(
@@ -164,7 +173,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
     transparent paths through a silhouette.
     """
 
-    def _build_rgba(self, opaque_mask):
+    def _build_rgba(self, opaque_mask: "NDArray[np.bool_]") -> "NDArray[np.uint8]":
         """Turn a bool opaque_mask into an RGBA array with flat alpha."""
         import numpy as np  # noqa: PLC0415
 
@@ -174,7 +183,9 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         rgba[..., 3] = np.where(opaque_mask, 255, 0)
         return rgba
 
-    def _save_and_eval(self, rgba, **eval_kwargs):
+    def _save_and_eval(
+        self, rgba: "NDArray[np.uint8]", **eval_kwargs: int
+    ) -> dict[str, int]:
         from PIL import Image  # noqa: PLC0415
 
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
@@ -312,7 +323,7 @@ class TestModelSelection(unittest.TestCase):
     subprocess.run is mocked so nothing hits the network.
     """
 
-    def _run(self, model, ref=None):
+    def _run(self, model: str, ref: str | None = None) -> list[str]:
         config = GenerateConfig(
             image_script="/fake/openrouter-image.py",
             style="fake-style",
@@ -330,7 +341,7 @@ class TestModelSelection(unittest.TestCase):
         self.assertEqual(mock_run.call_count, 1)
         return mock_run.call_args.args[0]
 
-    def _flag(self, cmd, name):
+    def _flag(self, cmd: list[str], name: str) -> str:
         return cmd[cmd.index(name) + 1]
 
     def test_default_model_is_muse(self) -> None:

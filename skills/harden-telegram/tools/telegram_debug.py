@@ -30,7 +30,17 @@ import sqlite3
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import typer
+
+# Injectable /proc readers (tests pass fakes).
+StatReader = Callable[[int], tuple[str, int] | None]
+CmdlineReader = Callable[[int], list[str] | None]
+OwnerFinder = Callable[[int], int | None]
 
 # `typer` is imported lazily inside the CLI entry-point so that tests and
 # other importers (system Python, pre-commit hooks) don't need it on the
@@ -288,7 +298,7 @@ def _pid_alive(pid: int) -> bool:
 def _find_owning_claude(
     pid: int,
     *,
-    stat_reader=_read_proc_stat,
+    stat_reader: StatReader = _read_proc_stat,
 ) -> int | None:
     """Walk the ppid chain from `pid` until we hit a process whose comm starts with `claude`.
 
@@ -377,8 +387,8 @@ def classify_bridges(
     pids: list[int],
     our_claude_pid: int | None,
     *,
-    stat_reader=_read_proc_stat,
-    is_alive=_pid_alive,
+    stat_reader: StatReader = _read_proc_stat,
+    is_alive: Callable[[int], bool] = _pid_alive,
 ) -> list[dict]:
     """Classify each bun server.ts PID by which Claude session owns it.
 
@@ -414,8 +424,8 @@ def classify_bridges(
 def classify_bridge_gating(
     pids: list[int],
     *,
-    find_owning_claude=_find_owning_claude,
-    read_cmdline=_read_proc_cmdline,
+    find_owning_claude: OwnerFinder = _find_owning_claude,
+    read_cmdline: CmdlineReader = _read_proc_cmdline,
 ) -> list[dict]:
     """Decide, per bridge pid, whether its owning session asked for the channel.
 
@@ -1189,9 +1199,9 @@ def _doctor_check_server_ts(report: DoctorReport) -> None:
 def _doctor_check_channel_gate(
     report: DoctorReport,
     *,
-    find_bridges=_find_telegram_bridge_pids,
-    find_plugin=None,
-    classify=classify_bridge_gating,
+    find_bridges: Callable[[], list[int] | str] = _find_telegram_bridge_pids,
+    find_plugin: Callable[[], tuple[Path, str | None] | None] | None = None,
+    classify: Callable[[list[int]], list[dict]] = classify_bridge_gating,
 ) -> None:
     """Report the channel gate: deployed? and is every live bridge gated?
 
@@ -1308,11 +1318,11 @@ def _doctor_check_delivery(
     report: DoctorReport,
     base: Path,
     *,
-    find_bridge_pids=_find_telegram_bridge_pids,
-    find_owning_claude=_find_owning_claude,
-    bridge_session_ids=_bridge_session_ids,
-    stat_reader=_read_proc_stat,
-    is_alive=_pid_alive,
+    find_bridge_pids: Callable[[], list[int] | str] = _find_telegram_bridge_pids,
+    find_owning_claude: OwnerFinder = _find_owning_claude,
+    bridge_session_ids: Callable[[set[int]], set[str]] = _bridge_session_ids,
+    stat_reader: StatReader = _read_proc_stat,
+    is_alive: Callable[[int], bool] = _pid_alive,
     now: float | None = None,
 ) -> None:
     """DELIVERY — detect the multi-bridge race that silently loses messages.
@@ -1427,8 +1437,8 @@ def _doctor_check_delivery(
 def _doctor_check_session_subscription(
     report: DoctorReport,
     *,
-    find_owning_claude=_find_owning_claude,
-    read_cmdline=_read_proc_cmdline,
+    find_owning_claude: OwnerFinder = _find_owning_claude,
+    read_cmdline: CmdlineReader = _read_proc_cmdline,
 ) -> None:
     """Fail if this Claude session wasn't launched with --channels telegram.
 
@@ -1618,7 +1628,7 @@ def _doctor_check_hooks(report: DoctorReport, base: Path) -> None:
     # Walk all hook command strings looking for log-telegram*.py references.
     hook_paths: list[tuple[str, str]] = []  # (basename, resolved_path)
 
-    def _walk(obj) -> None:
+    def _walk(obj: Any) -> None:
         if isinstance(obj, dict):
             for k, v in obj.items():
                 if k == "command" and isinstance(v, str) and "log-telegram" in v:
@@ -2268,7 +2278,7 @@ def set_reaction(emoji: str, chat_id: str, message_id: int) -> int:
     return 0
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire up the Typer app. Called only when executed as a script so
     tests and module-importers don't need `typer` on their PYTHONPATH."""
     import typer

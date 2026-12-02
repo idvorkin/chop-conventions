@@ -24,6 +24,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from typing import Any
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent
 if str(_SKILL_DIR) not in sys.path:
@@ -309,7 +310,7 @@ class TestRunCli(unittest.TestCase):
             "c-3": [{"id": "c-3", "title": "C", "dependencies": []}],
         }
 
-        def fake_run(cmd, **kwargs):
+        def fake_run(cmd: list[str], **kwargs: Any) -> MagicMock:
             # cmd = ['bd', 'show', '<id>', '--json']
             bid = cmd[-1]
             return _mk_result(stdout=json.dumps(responses[bid]))
@@ -327,7 +328,7 @@ class TestRunCli(unittest.TestCase):
         self.assertEqual([e["title"] for e in parsed], ["A", "B", "C"])
 
     def test_partial_failure_inlined(self) -> None:
-        def fake_run(cmd, **kwargs):
+        def fake_run(cmd: list[str], **kwargs: Any) -> MagicMock:
             bid = cmd[-1]
             if bid == "b-2":
                 return _mk_result(stdout="", stderr="not found", returncode=1)

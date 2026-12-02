@@ -111,7 +111,7 @@ class TestLoadTrustStore(unittest.TestCase):
 class TestEvaluateHook(unittest.TestCase):
     def _setup(
         self, td: str, content: bytes = b"# hook\n", stored_entry: dict | None = None
-    ):
+    ) -> tuple[Path, Path]:
         repo = Path(td) / "repo"
         (repo / ".claude").mkdir(parents=True)
         hook = hook_path_from_toplevel(repo)
@@ -211,7 +211,7 @@ class TestTocTouContract(unittest.TestCase):
             original = Path.read_bytes
             call_count = {"n": 0}
 
-            def counting_read_bytes(self):  # noqa: ANN001
+            def counting_read_bytes(self: Path) -> bytes:
                 if str(self).endswith(HOOK_REL_PATH):
                     call_count["n"] += 1
                 return original(self)
@@ -275,7 +275,7 @@ class TestRecordApproval(unittest.TestCase):
             real_replace = __import__("os").replace
             observed: dict[str, tuple[str, str]] = {}
 
-            def spying_replace(src, dst):
+            def spying_replace(src: str | Path, dst: str | Path) -> None:
                 observed["call"] = (str(src), str(dst))
                 return real_replace(src, dst)
 

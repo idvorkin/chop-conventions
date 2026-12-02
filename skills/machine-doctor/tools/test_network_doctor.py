@@ -1,11 +1,20 @@
 import subprocess
-
-import network_doctor
-from network_doctor import classify, diagnose, ipv4_answers, probe, valid_hostname
 from typing import NoReturn
 
+import pytest
 
-def result(code=0, output=""):
+import network_doctor
+from network_doctor import (
+    ProbeResult,
+    classify,
+    diagnose,
+    ipv4_answers,
+    probe,
+    valid_hostname,
+)
+
+
+def result(code: int = 0, output: str = "") -> ProbeResult:
     return {"code": code, "output": output, "error": ""}
 
 
@@ -31,18 +40,23 @@ def test_only_actual_a_records_are_used() -> None:
     ) == ["192.0.2.2"]
 
 
-def test_timeout_is_reported(monkeypatch) -> None:
-    def timeout(*args, **kwargs) -> NoReturn:
-        raise subprocess.TimeoutExpired(args[0], 15)
+def test_timeout_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    def timeout(cmd: list[str], *args: object, **kwargs: object) -> NoReturn:
+        raise subprocess.TimeoutExpired(cmd, 15)
 
     monkeypatch.setattr(subprocess, "run", timeout)
     assert probe(["fake-command"])["code"] == -1
 
 
-def fake_probes(monkeypatch, https, dig="", bypass="200"):
-    calls = []
+def fake_probes(
+    monkeypatch: pytest.MonkeyPatch,
+    https: ProbeResult,
+    dig: str = "",
+    bypass: str = "200",
+) -> list[list[str]]:
+    calls: list[list[str]] = []
 
-    def fake(argv):
+    def fake(argv: list[str]) -> ProbeResult:
         calls.append(argv)
         if argv[0] == "/usr/bin/dig":
             return result(output=dig)
@@ -54,7 +68,7 @@ def fake_probes(monkeypatch, https, dig="", bypass="200"):
     return calls
 
 
-def test_diagnose_reachable_skips_bypass(monkeypatch) -> None:
+def test_diagnose_reachable_skips_bypass(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_probes(monkeypatch, result(output="401"))
     report = diagnose("api.example.com", "192.0.2.53")
     assert report["status"] == "reachable"
@@ -72,7 +86,9 @@ def test_diagnose_reachable_skips_bypass(monkeypatch) -> None:
     assert len(calls) == 6
 
 
-def test_diagnose_mismatch_bypasses_with_fresh_address(monkeypatch) -> None:
+def test_diagnose_mismatch_bypasses_with_fresh_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     calls = fake_probes(
         monkeypatch, result(6), dig="api.example.com. 60 IN A 192.0.2.7"
     )

@@ -34,6 +34,10 @@ import wave
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 DEFAULT_VOICE = "Charon"  # Deeper storyteller baritone; matches Larry's vibe.
 # Kept in sync with tts-voice.txt. If you change the shipped default voice,
@@ -567,7 +571,7 @@ def generate_one(job: TTSJob, api_url: str, api_key: str) -> TTSResult:
 # ----- CLI ---------------------------------------------------------------
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire Typer app. Called only from __main__ so tests skip the typer import."""
     import typer
     from typing import Optional

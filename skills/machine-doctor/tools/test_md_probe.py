@@ -9,10 +9,11 @@ import subprocess
 import unittest
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, Unpack
 
 from md_probe import (
     CpuTotals,
+    MemInfo,
     ProcSample,
     SpikeConfig,
     SpikeState,
@@ -219,7 +220,14 @@ class TestSwapOut(unittest.TestCase):
         self.assertEqual(swap_out_kb_s(9999, 3, 10), 0)
 
 
-def _proc(pid, cpu=0.0, rss=0, ppid=1, comm="x", etime=100):
+def _proc(
+    pid: int,
+    cpu: float | None = 0.0,
+    rss: int = 0,
+    ppid: int = 1,
+    comm: str = "x",
+    etime: int = 100,
+) -> ProcSample:
     return ProcSample(
         pid=pid, ppid=ppid, comm=comm, cpu_pct=cpu, rss_kb=rss, etime_s=etime
     )
@@ -271,11 +279,23 @@ class TestTopN(unittest.TestCase):
         self.assertIn(2, {p.pid for p in got})
 
 
+class _SpikeInputs(TypedDict, total=False):
+    """detect_spike's keyword inputs; _detect fills in quiet defaults."""
+
+    idle_pct: int | None
+    mem: MemInfo
+    swap_out: int
+    procs: list[ProcSample]
+    thermal: int | None
+
+
 class TestDetectSpike(unittest.TestCase):
     MEM_OK = parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 500 kB\n")
 
-    def _detect(self, state, **kw):
-        args: dict[str, Any] = dict(idle_pct=90, mem=self.MEM_OK, swap_out=0, procs=[])
+    def _detect(
+        self, state: SpikeState, **kw: Unpack[_SpikeInputs]
+    ) -> tuple[SpikeState, list[str]]:
+        args = _SpikeInputs(idle_pct=90, mem=self.MEM_OK, swap_out=0, procs=[])
         args.update(kw)
         return detect_spike(state, SpikeConfig(), **args)
 
@@ -408,7 +428,7 @@ class TestAppName(unittest.TestCase):
         )
 
 
-def _p(pid, rss, comm="x", ppid=1):
+def _p(pid: int, rss: int, comm: str = "x", ppid: int = 1) -> ProcSample:
     return ProcSample(pid=pid, ppid=ppid, comm=comm, cpu_pct=0.0, rss_kb=rss, etime_s=1)
 
 

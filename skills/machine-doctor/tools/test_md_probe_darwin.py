@@ -7,6 +7,7 @@ Run from this directory: python3 -m unittest
 import unittest
 
 from md_probe import (
+    Hazard,
     MemInfo,
     SpikeConfig,
     SpikeState,
@@ -191,7 +192,7 @@ class TestThermal(unittest.TestCase):
         self.assertEqual(parse_thermal_pressure(out), 2)
         self.assertIsNone(parse_thermal_pressure(""))
 
-    def _reasons(self, thermal):
+    def _reasons(self, thermal: int | None) -> list[str]:
         mem = MemInfo(16 << 20, 8 << 20, 0, 0, pressure="normal")
         _, reasons = detect_spike(
             SpikeState(),
@@ -212,7 +213,9 @@ class TestThermal(unittest.TestCase):
         self.assertEqual(self._reasons(1), ["thermal pressure is moderate"])
 
 
-def _haz(thermal=None, pressure="normal", disk=None):
+def _haz(
+    thermal: int | None = None, pressure: str = "normal", disk: float | None = None
+) -> dict[str, Hazard]:
     mem = MemInfo(16 << 20, 8 << 20, 0, 0, pressure=pressure)
     return hazards(SpikeConfig(), thermal=thermal, mem=mem, disk_free_gb=disk)
 
@@ -239,7 +242,13 @@ class TestHazards(unittest.TestCase):
 
 
 class TestAlertDue(unittest.TestCase):
-    def due(self, cur, told, now=100, last=90):
+    def due(
+        self,
+        cur: dict[str, Hazard],
+        told: dict[str, int],
+        now: int = 100,
+        last: int = 90,
+    ) -> bool:
         return alert_due(cur, told, now=now, last_sent=last, throttle_s=1800)
 
     def test_new_hazard_alerts(self) -> None:
@@ -326,10 +335,16 @@ class TestAppTotalsForHistory(unittest.TestCase):
         )
 
 
-def _run(ticks, hold_s=180, state=None, t0=0):
+def _run(
+    ticks: list[tuple[int, dict[str, Hazard]]],
+    hold_s: int = 180,
+    state: AlertState | None = None,
+    t0: int = 0,
+) -> tuple[list[tuple[int, str]], AlertState]:
     """Drive alert_step over (seconds, hazards) spans at 30 s ticks, every send
     succeeding. Returns (actions as (ts, action), final state)."""
-    state, now, out = state or AlertState(), t0, []
+    state, now = state or AlertState(), t0
+    out: list[tuple[int, str]] = []
     for secs, raw in ticks:
         for _ in range(secs // 30):
             state, action, cur = alert_step(

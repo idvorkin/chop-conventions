@@ -3,6 +3,7 @@ the report-only findings. Pure functions over fixture text; the one I/O test
 mocks every read. Run from this directory: python3 -m unittest"""
 
 import unittest
+from typing import Any
 from unittest import mock
 
 import machine_doctor as md
@@ -16,6 +17,7 @@ from md_probe import (
 )
 from profiles import (
     DEV_SERVERS_WARN,
+    Finding,
     STALE_DEV_SERVER_S,
     dev_server_findings,
     fold_wrappers,
@@ -26,11 +28,18 @@ from profiles import (
 GB = 1024 * 1024
 
 
-def _srv(pid, kind="jekyll", etime=60, rss=100 * 1024, swap=0, **kw):
+def _srv(
+    pid: int,
+    kind: str = "jekyll",
+    etime: int = 60,
+    rss: int = 100 * 1024,
+    swap: int = 0,
+    **kw: Any,  # the remaining DevServer fields, of mixed types
+) -> DevServer:
     return DevServer(pid=pid, kind=kind, etime_s=etime, rss_kb=rss, swap_kb=swap, **kw)
 
 
-def _msgs(findings):
+def _msgs(findings: list[Finding]) -> str:
     return " | ".join(f.message for f in findings)
 
 

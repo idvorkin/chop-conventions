@@ -22,10 +22,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 
-def run(cmd, **kwargs):
+def run(cmd: list[str], **kwargs: Any) -> str:
     """Run a shell command and return stdout."""
     result = subprocess.run(cmd, capture_output=True, text=True, **kwargs)
     if result.returncode != 0:
@@ -35,7 +37,9 @@ def run(cmd, **kwargs):
     return result.stdout.strip()
 
 
-def build_git_auth_env(token, base_env=None):
+def build_git_auth_env(
+    token: str, base_env: Mapping[str, str] | None = None
+) -> dict[str, str]:
     """Build env vars giving git ephemeral credentials for gist.github.com.
 
     Uses GIT_CONFIG_COUNT/GIT_CONFIG_KEY_0/GIT_CONFIG_VALUE_0 to inject an
@@ -53,14 +57,14 @@ def build_git_auth_env(token, base_env=None):
     return env
 
 
-def find_images_in_html(html_path):
+def find_images_in_html(html_path: str | Path) -> list[str]:
     """Find all local image src references in the HTML."""
     with open(html_path) as f:
         html = f.read()
     return re.findall(r'src="([^"]+\.(?:png|webp|jpg|jpeg))"', html)
 
 
-def main():
+def main() -> str:
     parser = argparse.ArgumentParser(
         description="Publish a showboat comparison page to gisthost"
     )

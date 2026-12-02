@@ -12,8 +12,10 @@ import socket
 import subprocess
 import tempfile
 import unittest
+import urllib.request
+from collections.abc import Callable
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn, Self
 
 # Load larry-voice.py (hyphenated filename) as a module without executing __main__.
 _SPEC = importlib.util.spec_from_file_location(
@@ -28,29 +30,31 @@ _SPEC.loader.exec_module(lv)
 
 
 class _FakeResp:
-    def __init__(self, status, body, headers) -> None:
+    def __init__(self, status: int, body: bytes, headers: dict[str, str]) -> None:
         self.status = status
         self._body = body
         self.headers = headers
 
-    def read(self):
+    def read(self) -> bytes:
         return self._body
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *a):
+    def __exit__(self, *a: object) -> bool:
         return False
 
 
-def _opener(status, body, headers):
-    def _open(req, timeout=None):
+def _opener(
+    status: int, body: bytes, headers: dict[str, str]
+) -> Callable[..., _FakeResp]:
+    def _open(req: urllib.request.Request, timeout: float | None = None) -> _FakeResp:
         return _FakeResp(status, body, headers)
 
     return _open
 
 
-def _judge_response(text):
+def _judge_response(text: str) -> dict[str, Any]:  # Gemini JSON envelope
     return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
 
 
@@ -180,7 +184,7 @@ class SynthMp3(unittest.TestCase):
 
 class Mp3ToOgg(unittest.TestCase):
     def test_missing_ffmpeg(self) -> None:
-        def _run(cmd, **kw) -> NoReturn:
+        def _run(cmd: list[str], **kw: object) -> NoReturn:
             raise FileNotFoundError("ffmpeg")
 
         with tempfile.TemporaryDirectory() as d:
@@ -189,7 +193,7 @@ class Mp3ToOgg(unittest.TestCase):
             self.assertIn("ffmpeg not found", str(cm.exception))
 
     def test_success(self) -> None:
-        def _run(cmd, **kw):
+        def _run(cmd: list[str], **kw: object) -> subprocess.CompletedProcess[bytes]:
             Path(cmd[-1]).write_bytes(b"O" * 2000)
             return subprocess.CompletedProcess(cmd, 0, b"", b"")
 
@@ -200,7 +204,7 @@ class Mp3ToOgg(unittest.TestCase):
             self.assertGreaterEqual(ogg.stat().st_size, lv.MIN_AUDIO_BYTES)
 
     def test_ffmpeg_failure_surfaces_stderr(self) -> None:
-        def _run(cmd, **kw) -> NoReturn:
+        def _run(cmd: list[str], **kw: object) -> NoReturn:
             raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"boom")
 
         with tempfile.TemporaryDirectory() as d:

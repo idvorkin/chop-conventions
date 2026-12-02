@@ -16,6 +16,7 @@ Run with: python3 -m unittest test_watchdog.py
 import subprocess
 import sys
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -30,10 +31,12 @@ from watchdog import (  # noqa: E402
 )
 
 
-def make_stat_reader(table: dict[int, tuple[str, int]]):
+def make_stat_reader(
+    table: dict[int, tuple[str, int]],
+) -> Callable[[int], tuple[str, int] | None]:
     """Build a fake stat reader from a {pid: (comm, ppid)} table."""
 
-    def reader(pid: int):
+    def reader(pid: int) -> tuple[str, int] | None:
         return table.get(pid)
 
     return reader
@@ -185,7 +188,9 @@ class TestFindAncestorPane(unittest.TestCase):
         )
 
 
-def _completed_process(returncode: int, stdout: str = "", stderr: str = ""):
+def _completed_process(
+    returncode: int, stdout: str = "", stderr: str = ""
+) -> subprocess.CompletedProcess[str]:
     """Build a fake CompletedProcess for subprocess.run mocks."""
     return subprocess.CompletedProcess(
         args=["rmux_helper", "parent-pid-tree", "--pid", "999"],

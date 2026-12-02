@@ -38,6 +38,7 @@ import sys
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 
 @dataclass
@@ -79,7 +80,7 @@ class Direction:
         return self.image or self.output
 
 
-def resolve_chop_root():
+def resolve_chop_root() -> Path:
     """Resolve CHOP_ROOT from this script's location in the repo."""
     script_dir = Path(__file__).resolve().parent
     result = subprocess.run(
@@ -94,7 +95,7 @@ def resolve_chop_root():
     return Path(result.stdout.strip())
 
 
-def run(cmd, **kwargs):
+def run(cmd: list[str], **kwargs: Any) -> str:
     """Run a shell command, exit on failure."""
     result = subprocess.run(cmd, capture_output=True, text=True, **kwargs)
     if result.returncode != 0:
@@ -105,7 +106,7 @@ def run(cmd, **kwargs):
     return result.stdout.strip()
 
 
-def find_free_port(start=4005):
+def find_free_port(start: int = 4005) -> int:
     """Find a free port starting from the given port."""
     for port in range(start, start + 100):
         try:
@@ -117,7 +118,7 @@ def find_free_port(start=4005):
     return start + 100
 
 
-def get_tailscale_hostname():
+def get_tailscale_hostname() -> str:
     """Get the Tailscale hostname for URL construction."""
     try:
         result = subprocess.run(

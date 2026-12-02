@@ -17,8 +17,10 @@ Covers the tier boundaries that are the whole point of the tool:
 
 import sys
 import unittest
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -48,7 +50,9 @@ def _iso(days_ago: float) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _comment(login, body="", days_ago=1.0, typename="User"):
+def _comment(
+    login: str, body: str = "", days_ago: float = 1.0, typename: str = "User"
+) -> dict[str, Any]:
     return {
         "author": {"login": login, "__typename": typename},
         "body": body,
@@ -56,7 +60,9 @@ def _comment(login, body="", days_ago=1.0, typename="User"):
     }
 
 
-def _review(login, state="COMMENTED", days_ago=1.0, typename="User"):
+def _review(
+    login: str, state: str = "COMMENTED", days_ago: float = 1.0, typename: str = "User"
+) -> dict[str, Any]:
     return {
         "author": {"login": login, "__typename": typename},
         "state": state,
@@ -64,7 +70,9 @@ def _review(login, state="COMMENTED", days_ago=1.0, typename="User"):
     }
 
 
-def _thread(comments, resolved=False, outdated=False):
+def _thread(
+    comments: list[dict[str, Any]], resolved: bool = False, outdated: bool = False
+) -> dict[str, Any]:
     return {
         "isResolved": resolved,
         "isOutdated": outdated,
@@ -74,13 +82,13 @@ def _thread(comments, resolved=False, outdated=False):
 
 def _pr(
     *,
-    author="me",
-    decision=None,
-    push_days=5.0,
-    threads=None,
-    reviews=None,
-    comments=None,
-):
+    author: str = "me",
+    decision: str | None = None,
+    push_days: float = 5.0,
+    threads: list[dict[str, Any]] | None = None,
+    reviews: list[dict[str, Any]] | None = None,
+    comments: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     return {
         "author": {"login": author, "__typename": "User"},
         "reviewDecision": decision,
@@ -291,7 +299,9 @@ class TestClassifyRegressions(unittest.TestCase):
 
 
 class TestRenderAndSort(unittest.TestCase):
-    def _row(self, tier, num, unres=0, days=1):
+    def _row(
+        self, tier: str, num: int, unres: int = 0, days: float = 1
+    ) -> dict[str, Any]:
         return {
             "tier": tier,
             "repo": "o/r",
@@ -442,7 +452,7 @@ class TestYellowVerdictMakesNoMergeClaim(unittest.TestCase):
             self.assertNotIn("CI only", r["verdict"])
 
 
-def _gql(pr):
+def _gql(pr: dict[str, Any]) -> MagicMock:
     import json as _json
 
     return MagicMock(
@@ -452,7 +462,7 @@ def _gql(pr):
     )
 
 
-def _threads_page(n, has_next, cursor="C1"):
+def _threads_page(n: int, has_next: bool, cursor: str = "C1") -> dict[str, Any]:
     return {
         "pageInfo": {
             "hasNextPage": has_next,
@@ -562,7 +572,12 @@ class TestRunCliFailsClosed(unittest.TestCase):
         '"url":"u","updatedAt":"2026-01-01T00:00:00Z"}]'
     )
 
-    def _run(self, fake, authors=("me",), fail_on_red=True):
+    def _run(
+        self,
+        fake: Callable[..., MagicMock],
+        authors: tuple[str, ...] | None = ("me",),
+        fail_on_red: bool = True,
+    ) -> tuple[int, str, MagicMock]:
         with (
             patch.object(pr_hygiene.subprocess, "run", side_effect=fake) as run,
             patch.object(pr_hygiene.sys, "stdout"),
@@ -591,7 +606,7 @@ class TestRunCliFailsClosed(unittest.TestCase):
         ok = MagicMock(returncode=0, stdout="[]", stderr="")
         fail = MagicMock(returncode=1, stdout="", stderr="boom")
 
-        def fake(cmd, **k):
+        def fake(cmd: list[str], **k: Any) -> MagicMock:
             return fail if "--author=bad" in cmd else ok
 
         code, _, _ = self._run(fake, authors=("good", "bad"))
@@ -601,7 +616,7 @@ class TestRunCliFailsClosed(unittest.TestCase):
         search = MagicMock(returncode=0, stdout=self.SEARCH, stderr="")
         fail = MagicMock(returncode=1, stdout="", stderr="HTTP 502")
 
-        def fake(cmd, **k):
+        def fake(cmd: list[str], **k: Any) -> MagicMock:
             return search if cmd[1] == "search" else fail
 
         code, stderr, _ = self._run(fake)
@@ -623,7 +638,7 @@ class TestRunCliFailsClosed(unittest.TestCase):
     def test_clean_run_exits_zero(self) -> None:
         search = MagicMock(returncode=0, stdout=self.SEARCH, stderr="")
 
-        def fake(cmd, **k):
+        def fake(cmd: list[str], **k: Any) -> MagicMock:
             return search if cmd[1] == "search" else _gql(_pr())
 
         code, _, _ = self._run(fake)

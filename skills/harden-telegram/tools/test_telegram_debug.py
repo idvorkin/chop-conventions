@@ -10,9 +10,10 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
-from typing import Any, NoReturn
+from types import TracebackType
+from typing import Any, Literal, NoReturn, Self
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -47,16 +48,18 @@ from telegram_debug import (  # noqa: E402
 )
 
 
-def make_stat_reader(table: dict[int, tuple[str, int]]):
+def make_stat_reader(
+    table: dict[int, tuple[str, int]],
+) -> Callable[[int], tuple[str, int] | None]:
     """Build a fake stat reader from a {pid: (comm, ppid)} table."""
 
-    def reader(pid: int):
+    def reader(pid: int) -> tuple[str, int] | None:
         return table.get(pid)
 
     return reader
 
 
-def make_alive(alive_pids: set[int]):
+def make_alive(alive_pids: set[int]) -> Callable[[int], bool]:
     def is_alive(pid: int) -> bool:
         return pid in alive_pids
 
@@ -573,13 +576,18 @@ class _FakeResponse:
         self.status = status
         self._body = body.encode()
 
-    def read(self):
+    def read(self) -> bytes:
         return self._body
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> Literal[False]:
         return False
 
 
@@ -614,7 +622,9 @@ class TestSendReply(unittest.TestCase):
 
         captured = {}
 
-        def fake_urlopen(url, data=None, timeout=0):
+        def fake_urlopen(
+            url: str, data: bytes | None = None, timeout: float = 0
+        ) -> _FakeResponse:
             captured["url"] = url
             captured["data"] = data
             return _FakeResponse(
@@ -679,7 +689,9 @@ class TestSetReaction(unittest.TestCase):
 
         captured = {}
 
-        def fake_urlopen(url, data=None, timeout=0):
+        def fake_urlopen(
+            url: str, data: bytes | None = None, timeout: float = 0
+        ) -> _FakeResponse:
             captured["url"] = url
             captured["data"] = data
             return _FakeResponse(status=200, body='{"ok":true,"result":true}')
@@ -699,7 +711,7 @@ class TestSetReaction(unittest.TestCase):
 
         # If this ever reaches the network, it means whitelist validation
         # was skipped — guard that by making urlopen explode.
-        def poison(*a, **k) -> NoReturn:
+        def poison(*a: object, **k: object) -> NoReturn:
             raise AssertionError("urlopen must not be called for whitelist rejection")
 
         old_urlopen = __import__("urllib.request").request.urlopen
@@ -742,7 +754,9 @@ class TestShowUndelivered(unittest.TestCase):
         " attachment_name TEXT, gate_action TEXT, delivered INTEGER DEFAULT 0"
     )
 
-    def _with_db(self, rows):
+    def _with_db(
+        self, rows: list[tuple[str, str, int]]
+    ) -> tempfile.TemporaryDirectory[str]:
         """rows: list of (text, gate_action, delivered) tuples."""
         tmp = tempfile.TemporaryDirectory()
         db = Path(tmp.name) / "inbound.db"
@@ -757,7 +771,7 @@ class TestShowUndelivered(unittest.TestCase):
         con.close()
         return tmp  # caller keeps reference alive
 
-    def _run(self, tmp_dir):
+    def _run(self, tmp_dir: str) -> tuple[int, str]:
         import contextlib
         import io
 
@@ -870,7 +884,12 @@ class TestClassifyDeliveredRows(unittest.TestCase):
     RECENT = "2026-07-22T09:30:00+00:00"  # 30 min before NOW
     STALE = "2026-07-21T09:00:00+00:00"  # 25 h before NOW
 
-    def classify(self, rows, our_identities=None, our_pids=None):
+    def classify(
+        self,
+        rows: list[dict],
+        our_identities: set[str] | None = None,
+        our_pids: set[int] | None = None,
+    ) -> dict[str, list[dict]]:
         return classify_delivered_rows(
             rows,
             our_identities or set(),
@@ -938,7 +957,13 @@ class TestDoctorCheckDelivery(unittest.TestCase):
     NOW = 1784714400.0  # 2026-07-22T10:00:00Z
     RECENT = "2026-07-22T09:30:00+00:00"
 
-    def _make_db(self, tmp_dir, rows, *, with_column=True) -> None:
+    def _make_db(
+        self,
+        tmp_dir: str,
+        rows: list[tuple[str, str, int, str | None]],
+        *,
+        with_column: bool = True,
+    ) -> None:
         """rows: list of (ts, gate_action, delivered, delivered_to)."""
         db = Path(tmp_dir) / "inbound.db"
         con = sqlite3.connect(db)
@@ -962,13 +987,13 @@ class TestDoctorCheckDelivery(unittest.TestCase):
 
     def _run(
         self,
-        tmp_dir,
+        tmp_dir: str,
         *,
-        bridge_pids,
-        owning_claude=300,
-        session_ids=None,
-        stat_table=None,
-    ):
+        bridge_pids: list[int] | str,
+        owning_claude: int | None = 300,
+        session_ids: set[str] | None = None,
+        stat_table: dict[int, tuple[str, int]] | None = None,
+    ) -> DoctorReport:
         report = DoctorReport()
         # Default /proc topology: every bridge pid is a child of OUR claude
         # (pid 300) unless the test supplies its own table.
@@ -1106,7 +1131,9 @@ class TestDoctorCheckSessionSubscription(unittest.TestCase):
     TestSessionSubscribedToTelegram; these pin the red/green/skip outcomes
     with process discovery injected."""
 
-    def _run(self, *, owning_claude=300, argv):
+    def _run(
+        self, *, owning_claude: int | None = 300, argv: list[str] | None
+    ) -> DoctorReport:
         report = DoctorReport()
         _doctor_check_session_subscription(
             report,
@@ -1165,7 +1192,12 @@ class TestClassifyBridgeGating(unittest.TestCase):
     channel. False = the 2026-09-22 failure (a Gas City role session's bridge
     racing Larry's for Igor's inbound rows)."""
 
-    def _classify(self, pids, owners, cmdlines):
+    def _classify(
+        self,
+        pids: list[int],
+        owners: dict[int, int | None],
+        cmdlines: dict[int, list[str]],
+    ) -> list[dict]:
         return classify_bridge_gating(
             pids,
             find_owning_claude=lambda pid, **kw: owners.get(pid),
@@ -1210,7 +1242,14 @@ class TestDoctorCheckChannelGate(unittest.TestCase):
     GATED = ["claude", "--channels", "plugin:telegram@claude-plugins-official"]
     UNGATED = ["claude", "-p", "say ok"]
 
-    def _run(self, *, deployed_src, bridges, cmdlines, force=None):
+    def _run(
+        self,
+        *,
+        deployed_src: str | None,
+        bridges: list[int] | str,
+        cmdlines: dict[int, list[str]],
+        force: str | None = None,
+    ) -> DoctorReport:
         plugin = Path(self.tmp.name) / "server.ts"
         if deployed_src is not None:
             plugin.write_text(deployed_src)
@@ -1331,7 +1370,7 @@ class TestDoctorCheckAlertChat(unittest.TestCase):
     """direct-send's only default destination is TELEGRAM_ALERT_CHAT_ID —
     the doctor must say so before the Recovery Protocol needs it."""
 
-    def _run(self, *, env_chat, allow_from):
+    def _run(self, *, env_chat: str | None, allow_from: list[str]) -> DoctorReport:
         from unittest.mock import patch
 
         with tempfile.TemporaryDirectory() as d:
@@ -1401,7 +1440,7 @@ class TestParseLsofCwd(unittest.TestCase):
 
 
 class _FakeCompleted:
-    def __init__(self, stdout="", returncode=0) -> None:
+    def __init__(self, stdout: str = "", returncode: int = 0) -> None:
         self.stdout = stdout
         self.returncode = returncode
 
@@ -1417,7 +1456,7 @@ class TestNoProcfsFallback(unittest.TestCase):
         self.calls: list[list[str]] = []
         self.responses: dict[tuple[str, str], _FakeCompleted] = {}
 
-        def fake_run(argv, **kwargs):
+        def fake_run(argv: list[str], **kwargs: object) -> _FakeCompleted:
             self.calls.append(list(argv))
             tool = os.path.basename(argv[0])
             if tool == "ps":
@@ -1439,7 +1478,14 @@ class TestNoProcfsFallback(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def _proc(self, pid, ppid, comm, command=None, cwd=None) -> None:
+    def _proc(
+        self,
+        pid: int,
+        ppid: int,
+        comm: str,
+        command: str | None = None,
+        cwd: str | None = None,
+    ) -> None:
         self.responses[("ps:ppid=,comm=", str(pid))] = _FakeCompleted(
             f"{ppid} {comm}\n"
         )
@@ -1504,7 +1550,7 @@ class TestUnsupportedOsIsLoud(unittest.TestCase):
     def setUp(self) -> None:
         from unittest.mock import patch
 
-        def no_subprocess(*a, **kw) -> NoReturn:
+        def no_subprocess(*a: object, **kw: object) -> NoReturn:
             raise AssertionError("no subprocess expected on an unsupported host")
 
         for target, value in (

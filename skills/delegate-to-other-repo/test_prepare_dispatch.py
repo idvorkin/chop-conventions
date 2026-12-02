@@ -10,11 +10,18 @@ through a stubbed subprocess layer.
 """
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
+
+# (matcher over git args, returncode, stdout, stderr) per fake `_git` call.
+type ArgsMatcher = Callable[[tuple[str, ...]], bool]
+type GitScript = list[tuple[ArgsMatcher, int, str, str]]
 
 # Ensure the sibling module is importable when invoked via
 # `python3 -m unittest` from the skill directory. `unittest discover`
@@ -277,7 +284,9 @@ class TestResolveTargetPath(unittest.TestCase):
 class TestRunPrepareDryRun(unittest.TestCase):
     """Orchestrator smoke test using stubbed subprocess calls."""
 
-    def _fake_git(self, script):
+    def _fake_git(
+        self, script: GitScript
+    ) -> Callable[..., subprocess.CompletedProcess[str]]:
         """Return a fake `_git(target, *args, check=False)` closure.
 
         `script` is a list of `(matcher, returncode, stdout, stderr)` tuples
@@ -286,7 +295,11 @@ class TestRunPrepareDryRun(unittest.TestCase):
         """
         import subprocess
 
-        def fake(target: str, *args: str, check: bool = False):  # pyright: ignore[reportUnusedParameter]
+        def fake(
+            target: str,
+            *args: str,
+            check: bool = False,  # pyright: ignore[reportUnusedParameter]
+        ) -> subprocess.CompletedProcess[str]:
             _ = check  # kwarg is part of the _git signature but ignored by the mock
             for matcher, rc, out, err in script:
                 if matcher(args):
@@ -305,7 +318,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         import subprocess
 
         # Matchers — single-shot; not consumed.
-        def is_(*expected):
+        def is_(*expected: str) -> ArgsMatcher:
             return lambda args: tuple(args[: len(expected)]) == expected
 
         script = [
@@ -350,13 +363,13 @@ class TestRunPrepareDryRun(unittest.TestCase):
 
         write_calls: list[str] = []
 
-        def fake_worktree_add(*a, **_kw):
+        def fake_worktree_add(*a: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
             write_calls.append("worktree_add")
             return subprocess.CompletedProcess(
                 args=a, returncode=0, stdout="", stderr=""
             )
 
-        def fake_ensure_exclude(_target):
+        def fake_ensure_exclude(_target: str) -> tuple[bool, str | None]:
             write_calls.append("ensure_exclude")
             return True, None
 
@@ -412,7 +425,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         `errors`, the parent will abort on a benign condition.
         """
 
-        def is_(*expected):
+        def is_(*expected: str) -> ArgsMatcher:
             return lambda args: tuple(args[: len(expected)]) == expected
 
         script = [
@@ -495,11 +508,13 @@ class TestRunPrepareDryRun(unittest.TestCase):
         self.assertEqual(result["base_ref"], "origin/main")
         self.assertIsNotNone(result["worktree_path"])
 
-    def _run_real_with_failure(self, *, exclude_err, check_ignore_rc, worktree_rc):
+    def _run_real_with_failure(
+        self, *, exclude_err: str | None, check_ignore_rc: int, worktree_rc: int
+    ) -> tuple[dict[str, Any], list[tuple]]:
         """Drive a non-dry-run with every subprocess stubbed; fail one step."""
         import subprocess
 
-        def is_(*expected):
+        def is_(*expected: str) -> ArgsMatcher:
             return lambda args: tuple(args[: len(expected)]) == expected
 
         script = [
@@ -526,7 +541,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         ]
         worktree_calls: list[tuple] = []
 
-        def fake_worktree_add(*a, **_kw):
+        def fake_worktree_add(*a: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
             worktree_calls.append(a)
             return subprocess.CompletedProcess(
                 args=a, returncode=worktree_rc, stdout="", stderr="fatal: boom\n"
@@ -565,7 +580,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         Before the fix, the exclude-write and check-ignore failures returned
         the path of a worktree that was never created.
         """
-        cases = {
+        cases: dict[str, dict[str, Any]] = {
             "exclude write": dict(
                 exclude_err="could not write exclude", check_ignore_rc=0, worktree_rc=0
             ),
