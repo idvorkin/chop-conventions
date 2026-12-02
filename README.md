@@ -89,6 +89,7 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | `bulk`                   | machine | Bulk-parallel CLIs — fan out N `gh`/`bd`/`up-to-date`/file calls in one command                                      |
 | `cartoonist`             | machine | Wake Gutter, the cartoonist seat, for raccoon art on the blog                                                        |
 | `clock`                  | machine | Schedule recurring session tasks (time checks, reminders)                                                            |
+| `cost-per-task`          | machine | Median API-equivalent $ per task (bead) from transcripts; 7-day sliding trend                                        |
 | `delegate-to-other-repo` | machine | Delegate cross-repo work to a subagent with an isolated context; ends with a PR                                      |
 | `docs`                   | machine | Fetch fresh library/framework docs via Context7 (`ctx7`)                                                             |
 | `explainers`             | machine | Build an interactive explainer page that teaches one concept by play                                                 |
