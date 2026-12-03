@@ -5,12 +5,16 @@ import sys
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent))
 import telegram_debug as debug
 import watchdog
 
 
-def test_unresolved_pane_never_uses_active_pane(monkeypatch):
+def test_unresolved_pane_never_uses_active_pane(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(watchdog, "resolve_pane_for_pid", lambda _: None)
     active = Mock(side_effect=AssertionError("active pane lookup"))
     monkeypatch.setattr(watchdog, "tmux_active_pane", active)
@@ -18,7 +22,9 @@ def test_unresolved_pane_never_uses_active_pane(monkeypatch):
     active.assert_not_called()
 
 
-def test_recovery_requires_ownership_idle_and_new_bridge(monkeypatch):
+def test_recovery_requires_ownership_idle_and_new_bridge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     send = Mock(return_value=True)
     monkeypatch.setattr(watchdog, "tmux_send_keys", send)
     monkeypatch.setattr(watchdog, "claude_for_pane", lambda _: None)
@@ -36,7 +42,9 @@ def test_recovery_requires_ownership_idle_and_new_bridge(monkeypatch):
     assert watchdog.do_recovery("%1")
 
 
-def test_replacement_filters_preexisting_and_foreign_bridge(monkeypatch):
+def test_replacement_filters_preexisting_and_foreign_bridge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(debug, "_find_telegram_bridge_pids", lambda: [1, 2, 3])
     monkeypatch.setattr(
         debug, "_find_owning_claude", lambda pid: 100 if pid in (1, 3) else 999
@@ -44,7 +52,9 @@ def test_replacement_filters_preexisting_and_foreign_bridge(monkeypatch):
     assert watchdog.wait_for_new_bun(100, {1}, timeout=1) == 3
 
 
-def test_daemon_adopts_replacement_and_stays_alive(monkeypatch):
+def test_daemon_adopts_replacement_and_stays_alive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from typer.testing import CliRunner
 
     monkeypatch.setenv("WATCHDOG_BUN_PID", "200")
@@ -56,7 +66,7 @@ def test_daemon_adopts_replacement_and_stays_alive(monkeypatch):
     monkeypatch.setattr(watchdog.time, "sleep", lambda _: None)
     checked = []
 
-    def alive(pid):
+    def alive(pid: int) -> bool:
         checked.append(pid)
         if pid == 100:
             return checked.count(100) <= 2
@@ -71,7 +81,7 @@ def test_daemon_adopts_replacement_and_stays_alive(monkeypatch):
     assert 201 in checked
 
 
-def test_reload_failure_exit_status(monkeypatch):
+def test_reload_failure_exit_status(monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner
 
     monkeypatch.setattr(watchdog, "cmd_reload", lambda *a, **kw: False)
@@ -81,7 +91,9 @@ def test_reload_failure_exit_status(monkeypatch):
     )
 
 
-def test_credentials_and_missing_bridge(tmp_path, monkeypatch):
+def test_credentials_and_missing_bridge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("TELEGRAM_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     (tmp_path / ".env").write_text("TELEGRAM_BOT_TOKEN=file-token")
@@ -95,9 +107,10 @@ def test_credentials_and_missing_bridge(tmp_path, monkeypatch):
     assert report.failures == 1
 
 
-def test_inbound_hook_source_attribute_order():
+def test_inbound_hook_source_attribute_order() -> None:
     path = Path(__file__).parent.parent / "server/hooks/log-telegram-inbound.py"
     spec = importlib.util.spec_from_file_location("inbound_hook", path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert (
@@ -111,7 +124,9 @@ def test_inbound_hook_source_attribute_order():
     )
 
 
-def test_24h_count_normalizes_iso_timestamps(tmp_path, monkeypatch):
+def test_24h_count_normalizes_iso_timestamps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import sqlite3
     from datetime import datetime, timedelta, timezone
 

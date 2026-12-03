@@ -22,9 +22,12 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from .common import DEFAULT_MAX_WORKERS, emit_json, log, parallel_map, read_inputs
+
+if TYPE_CHECKING:
+    import typer
 
 
 def resolve_diagnose_cmd() -> list[str]:
@@ -124,7 +127,7 @@ def run_cli(
     return 0
 
 
-def _build_app():  # pragma: no cover
+def _build_app() -> "typer.Typer":  # pragma: no cover
     import typer
 
     app = typer.Typer(

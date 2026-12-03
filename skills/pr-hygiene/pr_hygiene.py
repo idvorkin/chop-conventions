@@ -62,9 +62,13 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-from typing import Callable
+from typing import Callable, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 AUTHORS_ENV = "PR_HYGIENE_AUTHORS"
 DEFAULT_MAX_WORKERS = 8
@@ -440,7 +444,7 @@ def current_gh_login(*, run: Callable | None = None) -> str:
 def resolve_authors(
     cli_authors: list[str] | None,
     *,
-    env: dict | None = None,
+    env: Mapping[str, str] | None = None,
     run: Callable | None = None,
 ) -> list[str]:
     """Authors to search, by precedence: `--author` flags, then the
@@ -758,7 +762,7 @@ def run_cli(
     return exit_code(rows, all_errors, gate=fail_on_red)
 
 
-def _build_app():  # pragma: no cover — thin Typer wrapper
+def _build_app() -> "typer.Typer":  # pragma: no cover — thin Typer wrapper
     import typer
 
     app = typer.Typer(

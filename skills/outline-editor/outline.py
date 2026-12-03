@@ -18,6 +18,10 @@ notes, statuses, new topics or intro HTML, then `render` it again.
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 TEMPLATE = Path(__file__).with_name("template.html")
 
@@ -224,7 +228,7 @@ def render(data: dict, template: str | None = None) -> str:
     return re.sub("|".join(subs), lambda m: subs[m.group(0)], template)
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     import typer
 
     app = typer.Typer(add_completion=False, no_args_is_help=True, help=__doc__)
@@ -258,7 +262,7 @@ def _build_app():
         keep_h1: bool = typer.Option(
             False, help="Keep a lone top-level # heading as a section"
         ),
-    ):
+    ) -> None:
         """Turn the headings of markdown files into an outline page."""
         data = build_data(
             [(str(f), f.read_text()) for f in files], title=title, skip_h1=not keep_h1
@@ -271,7 +275,7 @@ def _build_app():
             ..., exists=True, dir_okay=False, help="Outline JSON"
         ),
         html: Path = typer.Option(..., "--html", help="Page to write"),
-    ):
+    ) -> None:
         """Render an (edited) outline JSON into a page."""
         _write(json.loads(data_file.read_text()), html, None)
 

@@ -39,6 +39,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    import threading
+    from collections.abc import AsyncGenerator, Callable
+
     from telegram import Update
     from telegram.ext import Application, ContextTypes
 
@@ -49,7 +52,7 @@ if TYPE_CHECKING:
 try:
     from telegram import ReactionTypeEmoji
 except Exception:  # pragma: no cover — only triggers if telegram isn't installed
-    ReactionTypeEmoji = None  # type: ignore[assignment,misc]
+    ReactionTypeEmoji = None
 
 
 SCHEMA = """
@@ -402,7 +405,7 @@ def persist_inbound_sync(
 
 
 @contextlib.asynccontextmanager
-async def _immediate_txn(db: Any):
+async def _immediate_txn(db: Any) -> "AsyncGenerator[None, None]":
     """BEGIN IMMEDIATE … COMMIT with guaranteed ROLLBACK on failure.
 
     The bot holds ONE long-lived aiosqlite connection in autocommit mode
@@ -483,7 +486,9 @@ async def notify_clients() -> None:
         _CLIENTS.discard(w)
 
 
-def start_socket_server_sync(sock_path: Path):
+def start_socket_server_sync(
+    sock_path: Path,
+) -> "tuple[threading.Thread, Callable[[], None]]":
     """Test shim: run the async socket server in a background thread.
 
     Returns (thread, stop_fn). stop_fn blocks until the loop finishes.
@@ -676,11 +681,15 @@ async def run(base: Path) -> None:
         else:
             log(f"polling error (will retry internally): {err}")
 
+    updater = app.updater
+    if updater is None:  # ApplicationBuilder always attaches one; narrows the Optional
+        raise RuntimeError("Application was built without an Updater")
+
     attempt = 0
     try:
         while True:
             try:
-                await app.updater.start_polling(error_callback=_on_polling_error)
+                await updater.start_polling(error_callback=_on_polling_error)
             except Conflict as e:
                 _on_polling_error(e)
             except Exception as e:
@@ -697,7 +706,7 @@ async def run(base: Path) -> None:
             # Stop current updater (best-effort) and let the retry loop
             # back off — Telegram drops the stale poller on its own.
             try:
-                await app.updater.stop()
+                await updater.stop()
             except Exception as e:
                 log(f"updater.stop during conflict failed: {e}")
 
@@ -717,7 +726,7 @@ async def run(base: Path) -> None:
             await asyncio.sleep(delay)
     finally:
         try:
-            await app.updater.stop()
+            await updater.stop()
         except Exception:
             pass
         try:

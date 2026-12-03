@@ -46,7 +46,10 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import typer
 
 
 # ---------- Pure functions (unit-tested) ----------
@@ -554,7 +557,7 @@ def run_prepare(
 # ---------- CLI ----------
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire up the Typer app. Called only when executed as a script so
     tests and module-importers don't need `typer` on their PYTHONPATH."""
     import typer

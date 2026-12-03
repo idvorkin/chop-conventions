@@ -36,6 +36,16 @@ repos:
         name: Dasel YAML/JSON Validator
         files: \.(json|yaml|yml)$
 
+  # 🔎 ty: type-check Python (`just ty` resolves imports via the dev group in pyproject.toml)
+  - repo: local
+    hooks:
+      - id: ty
+        name: ty type check
+        entry: just ty
+        language: system
+        types_or: [python, pyi, toml]
+        pass_filenames: false
+
   # 🧪 Local fast tests
   - repo: local
     hooks:

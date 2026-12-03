@@ -21,9 +21,12 @@ layer without `ModuleNotFoundError` on systems lacking typer.
 import json
 import re
 import subprocess
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from .common import DEFAULT_MAX_WORKERS, emit_json, log, parallel_map, read_inputs
+
+if TYPE_CHECKING:
+    import typer
 
 GH_PR_FIELDS = "title,state,mergeable,mergeStateStatus,url"
 
@@ -125,7 +128,7 @@ def run_cli(
     return 0
 
 
-def _build_app():  # pragma: no cover — thin Typer wrapper
+def _build_app() -> "typer.Typer":  # pragma: no cover — thin Typer wrapper
     import typer
 
     app = typer.Typer(

@@ -22,8 +22,16 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:  # typer stays lazy at runtime
+    import typer
+
+# An injectable urlopen. typeshed types urlopen's return as Any, so the opener's is too.
+type Opener = Callable[..., Any]
 
 # ----- Defaults -----------------------------------------------------------
 
@@ -60,7 +68,7 @@ class VoiceError(Exception):
 # ----- Key resolution (pure) ---------------------------------------------
 
 
-def parse_env_lines(lines) -> dict:
+def parse_env_lines(lines: Iterable[str]) -> dict[str, str]:
     """Parse KEY=VALUE lines (an ~/.env file) into a dict. Pure/testable."""
     out: dict[str, str] = {}
     for line in lines:
@@ -73,9 +81,9 @@ def parse_env_lines(lines) -> dict:
 
 
 def resolve_api_key(
-    environ: dict,
-    env_data: dict | None = None,
-    secretbox_data: dict | None = None,
+    environ: Mapping[str, str],
+    env_data: Mapping[str, str] | None = None,
+    secretbox_data: Mapping[str, str] | None = None,
     key_name: str = ELEVEN_KEY_NAME,
 ) -> str | None:
     """Resolve the ElevenLabs key from (1) process env, (2) ~/.env, (3) secretBox.
@@ -123,7 +131,7 @@ def load_key_from_disk(
 # ----- IPv4 forcing -------------------------------------------------------
 
 
-def filter_ipv4(addrinfo_results) -> list:
+def filter_ipv4[T: tuple](addrinfo_results: Iterable[T]) -> list[T]:
     """Keep only AF_INET entries from a getaddrinfo result list. Pure/testable.
 
     This VM is IPv4-only; api.elevenlabs.io often resolves AAAA first and the
@@ -135,15 +143,41 @@ def filter_ipv4(addrinfo_results) -> list:
 
 _ORIG_GETADDRINFO = socket.getaddrinfo
 
+# socket.getaddrinfo's return type, as typeshed spells it.
+type _AddrInfoList = list[
+    tuple[
+        Literal[socket.AddressFamily.AF_INET],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int],
+    ]
+    | tuple[
+        Literal[socket.AddressFamily.AF_INET6],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int, int, int] | tuple[int, bytes],
+    ]
+]
+
 
 def force_ipv4() -> None:
     """Install an IPv4-only getaddrinfo shim process-wide. Idempotent."""
 
-    def _ipv4_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    def _ipv4_getaddrinfo(
+        host: bytes | str | None,
+        port: bytes | str | int | None,
+        family: int = 0,
+        type: int = 0,
+        proto: int = 0,
+        flags: int = 0,
+    ) -> _AddrInfoList:
         results = _ORIG_GETADDRINFO(host, port, socket.AF_INET, type, proto, flags)
         return filter_ipv4(results)
 
-    socket.getaddrinfo = _ipv4_getaddrinfo
+    # setattr: type checkers reject rebinding a module's `def`, even to a matching signature.
+    setattr(socket, "getaddrinfo", _ipv4_getaddrinfo)
 
 
 # ----- ElevenLabs request (pure builders) --------------------------------
@@ -184,8 +218,12 @@ def explain_eleven_error(status: int, body: str, voice_id: str) -> str:
 
 
 def _post_bytes(
-    url: str, payload: bytes, headers: dict, timeout: float, opener=None
-) -> tuple[int, bytes, dict]:
+    url: str,
+    payload: bytes,
+    headers: dict[str, str],
+    timeout: float,
+    opener: Opener | None = None,
+) -> tuple[int, bytes, dict[str, str]]:
     """POST and return (status, body_bytes, response_headers). Injectable opener."""
     req = urllib.request.Request(url, data=payload, method="POST", headers=headers)
     _open = opener or urllib.request.urlopen
@@ -203,7 +241,7 @@ def synth_mp3(
     api_key: str,
     model: str = DEFAULT_MODEL,
     timeout: float = 120.0,
-    opener=None,
+    opener: Opener | None = None,
 ) -> bytes:
     """Call ElevenLabs TTS, return raw mp3 bytes. Raises VoiceError on failure."""
     url = tts_url(voice_id)
@@ -235,7 +273,7 @@ def synth_mp3(
 # ----- ffmpeg mp3 -> ogg/opus --------------------------------------------
 
 
-def ffmpeg_ogg_cmd(mp3_path: str, ogg_path: str) -> list:
+def ffmpeg_ogg_cmd(mp3_path: str, ogg_path: str) -> list[str]:
     """ffmpeg argv converting mp3 -> mono opus-in-ogg (Telegram voice-note format)."""
     return [
         "ffmpeg",
@@ -255,7 +293,11 @@ def ffmpeg_ogg_cmd(mp3_path: str, ogg_path: str) -> list:
     ]
 
 
-def mp3_to_ogg(mp3_path: str, ogg_path: str, run=None) -> None:
+def mp3_to_ogg(
+    mp3_path: str,
+    ogg_path: str,
+    run: Callable[..., subprocess.CompletedProcess[bytes]] | None = None,
+) -> None:
     """Transcode mp3 -> ogg/opus in place via ffmpeg. Injectable run for tests."""
     run = run or subprocess.run
     cmd = ffmpeg_ogg_cmd(mp3_path, ogg_path)
@@ -346,7 +388,7 @@ def verify_audio(
     google_key: str,
     voice_desc: str = DEFAULT_VOICE_DESC,
     timeout: float = 120.0,
-    opener=None,
+    opener: Opener | None = None,
 ) -> tuple[bool, str]:
     """Blind-listen check: send the clip to Gemini, return (ok, reason)."""
     data = Path(audio_path).read_bytes()
@@ -399,7 +441,7 @@ def synth_to_ogg(
 # ----- CLI ---------------------------------------------------------------
 
 
-def _resolve_text(text, text_file) -> str:
+def _resolve_text(text: str | None, text_file: str | None) -> str:
     if text is not None:
         return text
     if text_file is not None:
@@ -422,7 +464,7 @@ def _resolve_voice_id(skill_dir: Path, voice_arg: str | None) -> str:
     return voice_arg
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire Typer app. Imported only under __main__ so tests skip the typer dep."""
 
     import typer

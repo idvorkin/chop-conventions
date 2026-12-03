@@ -20,7 +20,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
+
+if TYPE_CHECKING:  # numpy stays lazy at runtime
+    import numpy as np
+    from numpy.typing import NDArray
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -43,7 +48,7 @@ MAGICK = shutil.which("magick") or shutil.which("convert")
 REQUIRES_MAGICK = unittest.skipIf(MAGICK is None, "ImageMagick not installed")
 
 
-def _draw_image(magick_bin, out_path, *args):
+def _draw_image(magick_bin: str | None, out_path: Path, *args: str) -> None:
     """Build a synthetic PNG via magick. Args are extra magick command tokens."""
     assert magick_bin is not None, "magick must be resolved before calling _draw_image"
     cmd = [magick_bin, *args, str(out_path)]
@@ -60,15 +65,15 @@ class TestEvaluateStrip(unittest.TestCase):
     or anything else.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmpdir = Path(tempfile.mkdtemp())
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         import shutil as _sh
 
         _sh.rmtree(self.tmpdir, ignore_errors=True)
 
-    def test_healthy_strip_reports_healthy_status_no_warning(self):
+    def test_healthy_strip_reports_healthy_status_no_warning(self) -> None:
         # Pre-stripped image: 50% transparent (top half), 50% opaque green (bottom half).
         # Alpha mean should land in (HEALTHY_ALPHA_MIN_PCT, HEALTHY_ALPHA_MAX_PCT).
         path = self.tmpdir / "half-transparent.png"
@@ -86,12 +91,14 @@ class TestEvaluateStrip(unittest.TestCase):
         metrics, warning = evaluate_strip(str(path))
         self.assertEqual(metrics["status"], "healthy")
         self.assertIsNone(warning)
-        self.assertIsNotNone(metrics["alpha_mean_pct"])
-        self.assertGreaterEqual(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MIN_PCT)
-        self.assertLessEqual(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MAX_PCT)
-        self.assertGreater(metrics["file_size_kb"], 0)
+        alpha = metrics["alpha_mean_pct"]
+        size = metrics["file_size_kb"]
+        assert alpha is not None and size is not None
+        self.assertGreaterEqual(alpha, HEALTHY_ALPHA_MIN_PCT)
+        self.assertLessEqual(alpha, HEALTHY_ALPHA_MAX_PCT)
+        self.assertGreater(size, 0)
 
-    def test_subject_eaten_reports_loud_warning(self):
+    def test_subject_eaten_reports_loud_warning(self) -> None:
         # Mostly transparent canvas with a 5x5 dot of opacity — alpha far below
         # the HEALTHY_ALPHA_MIN_PCT threshold. The "subject eaten" failure mode.
         path = self.tmpdir / "mostly-eaten.png"
@@ -108,11 +115,12 @@ class TestEvaluateStrip(unittest.TestCase):
         )
         metrics, warning = evaluate_strip(str(path))
         self.assertEqual(metrics["status"], "subject_eaten")
-        self.assertIsNotNone(warning)
+        alpha = metrics["alpha_mean_pct"]
+        assert warning is not None and alpha is not None
         self.assertIn("subject", warning.lower())
-        self.assertLess(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MIN_PCT)
+        self.assertLess(alpha, HEALTHY_ALPHA_MIN_PCT)
 
-    def test_nothing_stripped_reports_loud_warning(self):
+    def test_nothing_stripped_reports_loud_warning(self) -> None:
         # All-opaque canvas written as PNG32 (alpha channel forced). Plain PNG
         # strips an all-opaque alpha channel as a size optimization, which would
         # make the read-back report alpha=0. After remove_background_recraft()
@@ -127,11 +135,12 @@ class TestEvaluateStrip(unittest.TestCase):
         )
         metrics, warning = evaluate_strip(str(path))
         self.assertEqual(metrics["status"], "nothing_stripped")
-        self.assertIsNotNone(warning)
+        alpha = metrics["alpha_mean_pct"]
+        assert warning is not None and alpha is not None
         self.assertIn("fills the", warning.lower())
-        self.assertGreater(metrics["alpha_mean_pct"], HEALTHY_ALPHA_MAX_PCT)
+        self.assertGreater(alpha, HEALTHY_ALPHA_MAX_PCT)
 
-    def test_format_eval_card_includes_filename_and_metrics(self):
+    def test_format_eval_card_includes_filename_and_metrics(self) -> None:
         card = _format_eval_card(
             "/tmp/raccoon.webp",
             {"alpha_mean_pct": 51.3, "file_size_kb": 74.0, "status": "healthy"},
@@ -143,7 +152,7 @@ class TestEvaluateStrip(unittest.TestCase):
         self.assertIn("healthy", card)
         self.assertNotIn("WARN", card)
 
-    def test_format_eval_card_surfaces_warning_on_second_line(self):
+    def test_format_eval_card_surfaces_warning_on_second_line(self) -> None:
         card = _format_eval_card(
             "/tmp/raccoon.webp",
             {"alpha_mean_pct": 3.1, "file_size_kb": 13.0, "status": "subject_eaten"},
@@ -164,7 +173,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
     transparent paths through a silhouette.
     """
 
-    def _build_rgba(self, opaque_mask):
+    def _build_rgba(self, opaque_mask: "NDArray[np.bool_]") -> "NDArray[np.uint8]":
         """Turn a bool opaque_mask into an RGBA array with flat alpha."""
         import numpy as np  # noqa: PLC0415
 
@@ -174,7 +183,9 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         rgba[..., 3] = np.where(opaque_mask, 255, 0)
         return rgba
 
-    def _save_and_eval(self, rgba, **eval_kwargs):
+    def _save_and_eval(
+        self, rgba: "NDArray[np.uint8]", **eval_kwargs: int
+    ) -> dict[str, int]:
         from PIL import Image  # noqa: PLC0415
 
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
@@ -185,7 +196,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         finally:
             Path(path).unlink(missing_ok=True)
 
-    def _try_import_numpy(self):
+    def _try_import_numpy(self) -> None:
         try:
             import numpy as np  # noqa: F401, PLC0415
             from PIL import Image  # noqa: F401, PLC0415
@@ -193,7 +204,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         except ImportError:
             self.skipTest("eval_alpha deps (numpy/pillow/scipy) not installed")
 
-    def test_clean_solid_silhouette_reports_zero_holes(self):
+    def test_clean_solid_silhouette_reports_zero_holes(self) -> None:
         """A solid opaque disc on a transparent field — no damage, zero holes."""
         self._try_import_numpy()
         import numpy as np  # noqa: PLC0415
@@ -205,7 +216,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         self.assertEqual(metrics["interior_hole_px"], 0)
         self.assertEqual(metrics["interior_hole_largest_px"], 0)
 
-    def test_preexisting_enclosed_hole_without_channel_is_not_flagged(self):
+    def test_preexisting_enclosed_hole_without_channel_is_not_flagged(self) -> None:
         """Enclosed transparent disc with no bleed channel — interior at
         both r=0 and r=1. Set-difference zeroes it out: could be design-
         intentional (donut hole, glasses rim), so give benefit of doubt.
@@ -223,7 +234,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         self.assertEqual(metrics["interior_hole_px"], 0)
         self.assertEqual(metrics["interior_hole_largest_px"], 0)
 
-    def test_design_gap_armpit_is_not_flagged(self):
+    def test_design_gap_armpit_is_not_flagged(self) -> None:
         """Solid body with a 5-px-wide inlet from the border (like an
         armpit opening between arm and body). Interior_open treats the
         inlet as border-connected; closing at radius 1 narrows it but
@@ -241,7 +252,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
         metrics = self._save_and_eval(self._build_rgba(opaque))
         self.assertEqual(metrics["interior_hole_px"], 0)
 
-    def test_bleed_channel_hole_still_flagged_after_closing(self):
+    def test_bleed_channel_hole_still_flagged_after_closing(self) -> None:
         """Hole connected to outside via a thin 1-pixel channel. Without
         closing, reports 0. With the default closing radius, the channel
         is sealed and the hole re-emerges. Original motivating case for
@@ -277,7 +288,7 @@ class TestEvalAlphaInteriorHoles(unittest.TestCase):
             f"closing (r={INTERIOR_HOLE_CLOSE_RADIUS}) should re-expose the hidden hole",
         )
 
-    def test_tiny_speckles_below_min_component_are_filtered(self):
+    def test_tiny_speckles_below_min_component_are_filtered(self) -> None:
         """Single-pixel transparent dots inside opaque shouldn't register."""
         self._try_import_numpy()
         import numpy as np  # noqa: PLC0415
@@ -312,7 +323,7 @@ class TestModelSelection(unittest.TestCase):
     subprocess.run is mocked so nothing hits the network.
     """
 
-    def _run(self, model, ref=None):
+    def _run(self, model: str, ref: str | None = None) -> list[str]:
         config = GenerateConfig(
             image_script="/fake/openrouter-image.py",
             style="fake-style",
@@ -330,17 +341,17 @@ class TestModelSelection(unittest.TestCase):
         self.assertEqual(mock_run.call_count, 1)
         return mock_run.call_args.args[0]
 
-    def _flag(self, cmd, name):
+    def _flag(self, cmd: list[str], name: str) -> str:
         return cmd[cmd.index(name) + 1]
 
-    def test_default_model_is_muse(self):
+    def test_default_model_is_muse(self) -> None:
         self.assertEqual(GenerateConfig("s", "st", None, "1:1").model, MUSE_MODEL)
         cmd = self._run(MUSE_MODEL)
         self.assertEqual(self._flag(cmd, "--model"), "meta/muse-image")
         self.assertEqual(self._flag(cmd, "--aspect"), "3:4")
         self.assertNotIn("--ref", cmd)
 
-    def test_gpt_model_and_ref_are_passed(self):
+    def test_gpt_model_and_ref_are_passed(self) -> None:
         cmd = self._run(GPT_MODEL, ref="/refs/canon.webp")
         self.assertEqual(self._flag(cmd, "--model"), "openai/gpt-image-2.5-sunburst")
         self.assertEqual(self._flag(cmd, "--ref"), "/refs/canon.webp")

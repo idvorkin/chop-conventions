@@ -16,7 +16,8 @@ The one real downside is that git/gh calls go through a `subprocess.run(...)` wr
 1. **Start with the uv shebang and dependency block.** See [`uv-shebang-deps.md`](uv-shebang-deps.md). Stdlib-only scripts use `dependencies = []`; user-facing CLIs should use Typer + Rich per [`python-cli.md`](python-cli.md).
 2. **Structure for testability.** Put pure logic (parsing, classification, formatting) behind functions with no I/O. Put subprocess calls and file reads in a thin orchestrator that calls those pure functions.
 3. **Shell out through a wrapper.** `def git(*args): return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()` — one helper makes the rest of the script read cleanly.
-4. **Write the test first.** Unit-test the pure functions with `unittest` (stdlib, zero deps). Run with `python3 -m unittest test_<name>.py` from the script's directory.
+4. **Annotate every function** and keep `uvx ty check` clean (in this repo, `just ty`). Fix diagnostics with types or narrowing, not ignore comments.
+5. **Write the test first.** Unit-test the pure functions with `unittest` (stdlib, zero deps). Run with `python3 -m unittest test_<name>.py` from the script's directory.
 
 ## Examples
 

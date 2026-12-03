@@ -9,6 +9,11 @@ fast-test:
 
 test: fast-test
 
+# Type-check every .py with ty, in the dev dependency group's environment (pyproject.toml) so
+# the scripts' PEP 723 imports resolve.
+ty:
+    @uv run --quiet --group dev ty check
+
 # How often each skill in skills/ was used, from ~/.claude/projects transcripts. Pass --json for JSON.
 skill-usage *args:
     ./dev-setup/tools/skill_usage.py {{args}}

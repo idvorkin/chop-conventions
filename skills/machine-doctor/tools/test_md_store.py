@@ -4,9 +4,12 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from collections.abc import Iterable, Sequence
+from typing import TypedDict, Unpack
 
 from md_probe import ProcSample
 from md_store import (
+    SampleRow,
     connect,
     dump_path_for,
     insert_sample,
@@ -23,20 +26,49 @@ from md_store import (
 )
 
 
-def _proc(pid, cpu=0.0, rss=0, comm="x"):
+def _proc(
+    pid: int, cpu: float | None = 0.0, rss: int = 0, comm: str = "x"
+) -> ProcSample:
     return ProcSample(pid=pid, ppid=1, comm=comm, cpu_pct=cpu, rss_kb=rss, etime_s=1)
 
 
-def _insert(conn, ts, procs=(), is_spike=False, **kw):
-    defaults = dict(
+class _SampleFields(TypedDict, total=False):
+    """insert_sample's keyword fields; _insert fills in quiet defaults."""
+
+    load1: float
+    idle_pct: int | None
+    mem_avail_kb: int
+    swap_used_kb: int
+    swap_out: int
+    nproc: int
+    thermal: int | None
+    pressure: str | None
+    apps: Sequence[tuple[str, int, int]]
+
+
+def _insert(
+    conn: sqlite3.Connection,
+    ts: int,
+    procs: Iterable[ProcSample] = (),
+    is_spike: bool = False,
+    **kw: Unpack[_SampleFields],
+) -> None:
+    defaults = _SampleFields(
         load1=1.0, idle_pct=90, mem_avail_kb=1000, swap_used_kb=0, swap_out=0, nproc=100
     )
     defaults.update(kw)
     insert_sample(conn, ts, is_spike=is_spike, procs=list(procs), **defaults)
 
 
+def _nearest(conn: sqlite3.Connection, ts: int, tolerance_s: int = 60) -> SampleRow:
+    """nearest_sample for tests that expect a hit."""
+    row = nearest_sample(conn, ts, tolerance_s=tolerance_s)
+    assert row is not None
+    return row
+
+
 class TestSchemaAndInsert(unittest.TestCase):
-    def test_insert_and_read_back(self):
+    def test_insert_and_read_back(self) -> None:
         conn = connect(":memory:")
         _insert(conn, 1000, procs=[_proc(5, cpu=50.0, comm="go")])
         row = conn.execute("SELECT ts, load1, is_spike FROM sample").fetchone()
@@ -44,7 +76,7 @@ class TestSchemaAndInsert(unittest.TestCase):
         prow = conn.execute("SELECT ts, pid, comm FROM proc_sample").fetchone()
         self.assertEqual(prow, (1000, 5, "go"))
 
-    def test_ts_collision_fails_loudly(self):
+    def test_ts_collision_fails_loudly(self) -> None:
         """A clock stepping backwards must not silently overwrite history."""
         import sqlite3
 
@@ -55,7 +87,7 @@ class TestSchemaAndInsert(unittest.TestCase):
 
 
 class TestPrune(unittest.TestCase):
-    def test_drops_old_keeps_new(self):
+    def test_drops_old_keeps_new(self) -> None:
         conn = connect(":memory:")
         old = 1000
         new = old + 8 * 86400
@@ -70,14 +102,14 @@ class TestPrune(unittest.TestCase):
 
 
 class TestSpikeDumps(unittest.TestCase):
-    def test_write_and_locate(self):
+    def test_write_and_locate(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             p = write_spike_dump(Path(d), 1753798598, "tree text")
             self.assertTrue(p.exists())
             self.assertEqual(p, dump_path_for(Path(d), 1753798598))
             self.assertEqual(p.read_text(), "tree text")
 
-    def test_prune_keeps_newest_n(self):
+    def test_prune_keeps_newest_n(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             for i in range(6):
                 write_spike_dump(Path(d), 1753798598 + i * 60, f"dump {i}")
@@ -89,7 +121,7 @@ class TestSpikeDumps(unittest.TestCase):
 
 
 class TestReport(unittest.TestCase):
-    def _seed(self):
+    def _seed(self) -> sqlite3.Connection:
         conn = connect(":memory:")
         # Build-style: many short-lived cc1 pids, each modest — must aggregate.
         _insert(
@@ -105,7 +137,7 @@ class TestReport(unittest.TestCase):
         _insert(conn, 1060, procs=[_proc(13, cpu=80.0, comm="cc1", rss=500000)])
         return conn
 
-    def test_groups_by_comm_and_ranks_by_cpu_sum(self):
+    def test_groups_by_comm_and_ranks_by_cpu_sum(self) -> None:
         got = report(self._seed(), since_ts=0)
         self.assertEqual(got[0].comm, "cc1")
         self.assertEqual(got[0].cpu_sum, 240.0)
@@ -113,37 +145,37 @@ class TestReport(unittest.TestCase):
         self.assertEqual(got[0].peak_rss_kb, 500000)
         self.assertEqual(got[1].comm, "agent")
 
-    def test_since_filters(self):
+    def test_since_filters(self) -> None:
         got = report(self._seed(), since_ts=1050)
         self.assertEqual([r.comm for r in got], ["cc1"])
 
-    def test_exclude_drops_sampler(self):
+    def test_exclude_drops_sampler(self) -> None:
         got = report(self._seed(), since_ts=0, exclude=frozenset({"cc1"}))
         self.assertEqual([r.comm for r in got], ["agent"])
 
-    def test_counts(self):
+    def test_counts(self) -> None:
         conn = self._seed()
         self.assertEqual(sample_count(conn, 0), 3)
         self.assertEqual(spike_count(conn, 0), 0)
 
 
 class TestNearestSample(unittest.TestCase):
-    def test_within_tolerance(self):
+    def test_within_tolerance(self) -> None:
         conn = connect(":memory:")
         _insert(conn, 1000, is_spike=True)
-        row = nearest_sample(conn, 1030, tolerance_s=60)
+        row = _nearest(conn, 1030, tolerance_s=60)
         self.assertEqual(row.ts, 1000)
         self.assertTrue(row.is_spike)
 
-    def test_outside_tolerance_is_none(self):
+    def test_outside_tolerance_is_none(self) -> None:
         conn = connect(":memory:")
         _insert(conn, 1000)
         self.assertIsNone(nearest_sample(conn, 2000, tolerance_s=60))
 
-    def test_empty_db_is_none(self):
+    def test_empty_db_is_none(self) -> None:
         self.assertIsNone(nearest_sample(connect(":memory:"), 1000))
 
-    def test_procs_at_returns_that_instant(self):
+    def test_procs_at_returns_that_instant(self) -> None:
         conn = connect(":memory:")
         _insert(conn, 1000, procs=[_proc(5, cpu=42.0, comm="dolt")])
         got = procs_at(conn, 1000)
@@ -151,12 +183,12 @@ class TestNearestSample(unittest.TestCase):
 
 
 class TestThermalColumn(unittest.TestCase):
-    def test_round_trip(self):
+    def test_round_trip(self) -> None:
         conn = connect(":memory:")
         _insert(conn, 1000, thermal=3)
-        self.assertEqual(nearest_sample(conn, 1000).thermal, 3)
+        self.assertEqual(_nearest(conn, 1000).thermal, 3)
 
-    def test_old_database_is_migrated(self):
+    def test_old_database_is_migrated(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             db = Path(d) / "old.db"
             old = sqlite3.connect(db)
@@ -171,12 +203,12 @@ class TestThermalColumn(unittest.TestCase):
             conn = connect(db)
             _insert(conn, 1000, thermal=1)
 
-            self.assertIsNone(nearest_sample(conn, 5, tolerance_s=0).thermal)
-            self.assertEqual(nearest_sample(conn, 1000).thermal, 1)
+            self.assertIsNone(_nearest(conn, 5, tolerance_s=0).thermal)
+            self.assertEqual(_nearest(conn, 1000).thermal, 1)
 
 
 class TestAppSamples(unittest.TestCase):
-    def test_round_trip_report_and_prune(self):
+    def test_round_trip_report_and_prune(self) -> None:
         conn = connect(":memory:")
         _insert(
             conn,
@@ -185,7 +217,7 @@ class TestAppSamples(unittest.TestCase):
             pressure="warn",
         )
         _insert(conn, 1030, apps=[("sim", 3_000_000, 50)])
-        self.assertEqual(nearest_sample(conn, 1000).pressure, "warn")
+        self.assertEqual(_nearest(conn, 1000).pressure, "warn")
         self.assertEqual(apps_at(conn, 1000)[0], ("sim", 9_000_000, 200))
         top = app_report(conn, 0)
         self.assertEqual(
@@ -194,7 +226,7 @@ class TestAppSamples(unittest.TestCase):
         )
         self.assertEqual(top[1].avg_kb, 800_000)  # absent from a sample counts as 0
 
-    def test_average_ignores_samples_from_before_app_history(self):
+    def test_average_ignores_samples_from_before_app_history(self) -> None:
         conn = connect(":memory:")
         _insert(conn, 900)  # recorded before app_sample existed: no app rows
         _insert(conn, 1000, apps=[("sim", 4_000_000, 1)])
@@ -202,7 +234,7 @@ class TestAppSamples(unittest.TestCase):
         prune(conn, 1030 + 7 * 86400 + 1)
         self.assertEqual(apps_at(conn, 1030), [])
 
-    def test_old_database_gains_pressure(self):
+    def test_old_database_gains_pressure(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             db = Path(d) / "old.db"
             old = sqlite3.connect(db)
@@ -216,7 +248,7 @@ class TestAppSamples(unittest.TestCase):
             old.close()
             conn = connect(db)
             _insert(conn, 1000, pressure="critical")
-            self.assertEqual(nearest_sample(conn, 1000).pressure, "critical")
+            self.assertEqual(_nearest(conn, 1000).pressure, "critical")
 
 
 if __name__ == "__main__":

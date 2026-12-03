@@ -19,9 +19,13 @@ calls. Skip-rather-than-load on big files keeps the output JSON sane.
 import json
 import os
 import stat as stat_mod
+from typing import Any, TYPE_CHECKING
 from pathlib import Path
 
 from .common import DEFAULT_MAX_WORKERS, emit_json, log, parallel_map, read_inputs
+
+if TYPE_CHECKING:
+    import typer
 
 DEFAULT_MAX_BYTES = 1_000_000  # 1 MB
 
@@ -108,14 +112,14 @@ def run_cli(
     results = parallel_map(file_paths, worker, max_workers=max_workers)
     # Normalize into `{path: {...}}` mapping while still capturing
     # duplicate paths (later wins, with a synthetic flag).
-    out: dict[str, dict] = {}
+    out: dict[str, Any] = {}
     for entry in results:
         path = entry.get("path")
         if not isinstance(path, str):
             # Worker-raise fallback path (common.parallel_map wrapped it), or
             # a non-string input element: it cannot be a key of the output
             # mapping (a list or dict is unhashable), so it goes here.
-            out.setdefault("_error", []).append(entry)  # type: ignore[arg-type]
+            out.setdefault("_error", []).append(entry)
             continue
         trimmed = {
             "size_bytes": entry.get("size_bytes"),
@@ -127,7 +131,7 @@ def run_cli(
     return 0
 
 
-def _build_app():  # pragma: no cover
+def _build_app() -> "typer.Typer":  # pragma: no cover
     import typer
 
     app = typer.Typer(

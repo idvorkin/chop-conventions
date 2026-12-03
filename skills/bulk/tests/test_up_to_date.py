@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import NoReturn
 from unittest.mock import MagicMock, patch
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -26,13 +27,13 @@ def _ok(stdout: str) -> MagicMock:
 
 
 class TestDiagnoseRepo(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self._td = tempfile.TemporaryDirectory()
         self.repo = Path(self._td.name)
         (self.repo / ".git").mkdir()
         self.addCleanup(self._td.cleanup)
 
-    def test_patched_module_globals_are_used(self):
+    def test_patched_module_globals_are_used(self) -> None:
         """Defaults resolve at call time, so patching the module works."""
         with (
             patch(
@@ -48,14 +49,14 @@ class TestDiagnoseRepo(unittest.TestCase):
         self.assertEqual(run.call_args[1]["cwd"], str(self.repo))
         self.assertEqual(out, {"repo": str(self.repo), "diagnose_json": {"a": 1}})
 
-    def test_injected_callables_win(self):
+    def test_injected_callables_win(self) -> None:
         run = MagicMock(return_value=_ok("{}"))
         out = diagnose_repo(str(self.repo), run=run, resolve=lambda: ["x"])
         self.assertEqual(run.call_args[0][0], ["x"])
         self.assertEqual(out["diagnose_json"], {})
 
-    def test_resolver_missing_is_per_item_error(self):
-        def missing():
+    def test_resolver_missing_is_per_item_error(self) -> None:
+        def missing() -> NoReturn:
             raise FileNotFoundError("no diagnose")
 
         run = MagicMock()
@@ -63,7 +64,7 @@ class TestDiagnoseRepo(unittest.TestCase):
         self.assertEqual(out["error"], "no diagnose")
         run.assert_not_called()
 
-    def test_not_a_git_repo(self):
+    def test_not_a_git_repo(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             out = diagnose_repo(td, run=MagicMock(), resolve=lambda: ["x"])
         self.assertIn("not a git repository", out["error"])

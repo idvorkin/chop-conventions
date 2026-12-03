@@ -10,11 +10,18 @@ through a stubbed subprocess layer.
 """
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
+
+# (matcher over git args, returncode, stdout, stderr) per fake `_git` call.
+type ArgsMatcher = Callable[[tuple[str, ...]], bool]
+type GitScript = list[tuple[ArgsMatcher, int, str, str]]
 
 # Ensure the sibling module is importable when invoked via
 # `python3 -m unittest` from the skill directory. `unittest discover`
@@ -40,19 +47,19 @@ from prepare_dispatch import (  # noqa: E402 — sibling import after sys.path s
 
 
 class TestSanitizeSlug(unittest.TestCase):
-    def test_ascii_passthrough(self):
+    def test_ascii_passthrough(self) -> None:
         self.assertEqual(sanitize_slug("fix-typo"), "fix-typo")
 
-    def test_lowercasing(self):
+    def test_lowercasing(self) -> None:
         self.assertEqual(sanitize_slug("Fix-Typo"), "fix-typo")
 
-    def test_non_alnum_collapsed(self):
+    def test_non_alnum_collapsed(self) -> None:
         self.assertEqual(sanitize_slug("add  fancy_feature!!"), "add-fancy-feature")
 
-    def test_leading_and_trailing_stripped(self):
+    def test_leading_and_trailing_stripped(self) -> None:
         self.assertEqual(sanitize_slug("--leading--trailing--"), "leading-trailing")
 
-    def test_length_cap_at_40_with_trailing_dash_stripped(self):
+    def test_length_cap_at_40_with_trailing_dash_stripped(self) -> None:
         # Build an input that, after sanitization, puts a `-` exactly at position 40
         # so truncation leaves a trailing dash to strip.
         raw = (
@@ -64,19 +71,19 @@ class TestSanitizeSlug(unittest.TestCase):
         self.assertLessEqual(len(out), 40)
         self.assertFalse(out.endswith("-"))
 
-    def test_empty_input_returns_none(self):
+    def test_empty_input_returns_none(self) -> None:
         self.assertIsNone(sanitize_slug(""))
 
-    def test_pure_punctuation_returns_none(self):
+    def test_pure_punctuation_returns_none(self) -> None:
         self.assertIsNone(sanitize_slug("!!!---???"))
 
-    def test_non_ascii_returns_none(self):
+    def test_non_ascii_returns_none(self) -> None:
         # Greek/Japanese characters don't survive step 2.
         self.assertIsNone(sanitize_slug("αβγ 日本語"))
 
 
 class TestTimestampSlug(unittest.TestCase):
-    def test_format(self):
+    def test_format(self) -> None:
         import datetime
 
         now = datetime.datetime(2026, 4, 17, 9, 30, 0)
@@ -84,19 +91,19 @@ class TestTimestampSlug(unittest.TestCase):
 
 
 class TestResolveUniqueSlug(unittest.TestCase):
-    def test_clean(self):
+    def test_clean(self) -> None:
         self.assertEqual(
             resolve_unique_slug("fix-thing", ref_exists=lambda _: False),
             "fix-thing",
         )
 
-    def test_one_existing_suffix_2(self):
+    def test_one_existing_suffix_2(self) -> None:
         def fake(s: str) -> bool:
             return s == "fix-thing"
 
         self.assertEqual(resolve_unique_slug("fix-thing", fake), "fix-thing-2")
 
-    def test_eight_existing_hits_limit_then_timestamp(self):
+    def test_eight_existing_hits_limit_then_timestamp(self) -> None:
         import datetime
 
         # -2..-9 all taken (8 entries) plus the base — falls through to timestamp.
@@ -106,7 +113,7 @@ class TestResolveUniqueSlug(unittest.TestCase):
         out = resolve_unique_slug("fix-thing", lambda s: s in taken, now=now)
         self.assertEqual(out, "task-20260417-093000")
 
-    def test_gap_in_middle_picks_lowest_free(self):
+    def test_gap_in_middle_picks_lowest_free(self) -> None:
         taken = {"fix-thing", "fix-thing-2", "fix-thing-4"}
         self.assertEqual(
             resolve_unique_slug("fix-thing", lambda s: s in taken),
@@ -115,37 +122,37 @@ class TestResolveUniqueSlug(unittest.TestCase):
 
 
 class TestChooseDefaultBranch(unittest.TestCase):
-    def test_symbolic_ref_present(self):
+    def test_symbolic_ref_present(self) -> None:
         self.assertEqual(choose_default_branch("origin/main", None), "main")
 
-    def test_symbolic_ref_without_prefix(self):
+    def test_symbolic_ref_without_prefix(self) -> None:
         self.assertEqual(choose_default_branch("trunk", None), "trunk")
 
-    def test_falls_through_to_gh(self):
+    def test_falls_through_to_gh(self) -> None:
         self.assertEqual(choose_default_branch(None, "master"), "master")
 
-    def test_falls_through_to_main(self):
+    def test_falls_through_to_main(self) -> None:
         self.assertEqual(choose_default_branch(None, None), "main")
 
-    def test_empty_symbolic_ref_falls_through(self):
+    def test_empty_symbolic_ref_falls_through(self) -> None:
         self.assertEqual(choose_default_branch("", "trunk"), "trunk")
 
-    def test_whitespace_only_gh_falls_through_to_main(self):
+    def test_whitespace_only_gh_falls_through_to_main(self) -> None:
         self.assertEqual(choose_default_branch(None, "   "), "main")
 
 
 class TestChooseBase(unittest.TestCase):
-    def test_upstream_preferred_when_reachable(self):
+    def test_upstream_preferred_when_reachable(self) -> None:
         self.assertEqual(
             choose_base("main", upstream_has_ref=True), ("upstream", "upstream/main")
         )
 
-    def test_origin_fallback_when_upstream_missing(self):
+    def test_origin_fallback_when_upstream_missing(self) -> None:
         self.assertEqual(
             choose_base("main", upstream_has_ref=False), ("origin", "origin/main")
         )
 
-    def test_origin_fallback_when_upstream_unreachable(self):
+    def test_origin_fallback_when_upstream_unreachable(self) -> None:
         # upstream_has_ref=False covers both "no upstream remote" and
         # "upstream exists but ref unreachable" — single boolean.
         self.assertEqual(
@@ -154,42 +161,42 @@ class TestChooseBase(unittest.TestCase):
 
 
 class TestParseRepoSlug(unittest.TestCase):
-    def test_https_with_git_suffix(self):
+    def test_https_with_git_suffix(self) -> None:
         self.assertEqual(
             parse_repo_slug("https://github.com/idvorkin/chop-conventions.git"),
             "idvorkin/chop-conventions",
         )
 
-    def test_https_without_git_suffix(self):
+    def test_https_without_git_suffix(self) -> None:
         self.assertEqual(
             parse_repo_slug("https://github.com/idvorkin/chop-conventions"),
             "idvorkin/chop-conventions",
         )
 
-    def test_ssh_with_git_suffix(self):
+    def test_ssh_with_git_suffix(self) -> None:
         self.assertEqual(
             parse_repo_slug("git@github.com:idvorkin/chop-conventions.git"),
             "idvorkin/chop-conventions",
         )
 
-    def test_ssh_without_git_suffix(self):
+    def test_ssh_without_git_suffix(self) -> None:
         self.assertEqual(
             parse_repo_slug("git@github.com:idvorkin/blog"),
             "idvorkin/blog",
         )
 
-    def test_gibberish_returns_none(self):
+    def test_gibberish_returns_none(self) -> None:
         self.assertIsNone(parse_repo_slug("not a url"))
 
 
 class TestSessionLogHash(unittest.TestCase):
-    def test_slash_replaced(self):
+    def test_slash_replaced(self) -> None:
         self.assertEqual(
             session_log_hash_of("/home/foo/gits/bar"),
             "-home-foo-gits-bar",
         )
 
-    def test_dot_also_replaced(self):
+    def test_dot_also_replaced(self) -> None:
         # Load-bearing: `.github.io` -> `-github-io`, not `.github.io`.
         self.assertEqual(
             session_log_hash_of("/home/foo/gits/bar.github.io"),
@@ -198,7 +205,7 @@ class TestSessionLogHash(unittest.TestCase):
 
 
 class TestResolveSessionLog(unittest.TestCase):
-    def test_symlinked_cwd_uses_physical_path(self):
+    def test_symlinked_cwd_uses_physical_path(self) -> None:
         # Build a temp home with a .claude/projects/<hash> dir keyed to the
         # PHYSICAL path; caller passes the physical path so it must find the jsonl.
         with tempfile.TemporaryDirectory() as td:
@@ -217,7 +224,7 @@ class TestResolveSessionLog(unittest.TestCase):
             found = resolve_session_log(physical, physical, home)
             self.assertEqual(found, str(jsonl))
 
-    def test_falls_back_to_repo_toplevel(self):
+    def test_falls_back_to_repo_toplevel(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = Path(td)
             # cwd hash dir doesn't exist; toplevel hash dir does.
@@ -230,13 +237,13 @@ class TestResolveSessionLog(unittest.TestCase):
             found = resolve_session_log("/home/x/wt", toplevel, home)
             self.assertEqual(found, str(jsonl))
 
-    def test_returns_none_when_neither_resolves(self):
+    def test_returns_none_when_neither_resolves(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = Path(td)
             found = resolve_session_log("/nowhere/cwd", "/nowhere/toplevel", home)
             self.assertIsNone(found)
 
-    def test_picks_newest_jsonl_by_mtime(self):
+    def test_picks_newest_jsonl_by_mtime(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = Path(td)
             physical = "/tmp/phys"
@@ -253,21 +260,21 @@ class TestResolveSessionLog(unittest.TestCase):
 
 
 class TestResolveTargetPath(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.cwd = Path("/home/dev/gits/blog6")
         self.home = Path("/home/dev")
 
-    def test_absolute_path(self):
+    def test_absolute_path(self) -> None:
         p, err = resolve_target_path("/absolute/elsewhere", self.cwd, self.home)
         self.assertIsNone(err)
         self.assertEqual(p, Path("/absolute/elsewhere"))
 
-    def test_bare_name_resolves_to_home_gits(self):
+    def test_bare_name_resolves_to_home_gits(self) -> None:
         p, err = resolve_target_path("other-repo", self.cwd, self.home)
         self.assertIsNone(err)
         self.assertEqual(p, Path("/home/dev/gits/other-repo"))
 
-    def test_owner_repo_slug_errors(self):
+    def test_owner_repo_slug_errors(self) -> None:
         p, err = resolve_target_path("idvorkin/chop", self.cwd, self.home)
         self.assertIsNone(p)
         assert err is not None
@@ -277,7 +284,9 @@ class TestResolveTargetPath(unittest.TestCase):
 class TestRunPrepareDryRun(unittest.TestCase):
     """Orchestrator smoke test using stubbed subprocess calls."""
 
-    def _fake_git(self, script):
+    def _fake_git(
+        self, script: GitScript
+    ) -> Callable[..., subprocess.CompletedProcess[str]]:
         """Return a fake `_git(target, *args, check=False)` closure.
 
         `script` is a list of `(matcher, returncode, stdout, stderr)` tuples
@@ -286,7 +295,11 @@ class TestRunPrepareDryRun(unittest.TestCase):
         """
         import subprocess
 
-        def fake(target: str, *args: str, check: bool = False):  # pyright: ignore[reportUnusedParameter]
+        def fake(
+            target: str,
+            *args: str,
+            check: bool = False,  # pyright: ignore[reportUnusedParameter]
+        ) -> subprocess.CompletedProcess[str]:
             _ = check  # kwarg is part of the _git signature but ignored by the mock
             for matcher, rc, out, err in script:
                 if matcher(args):
@@ -300,12 +313,12 @@ class TestRunPrepareDryRun(unittest.TestCase):
 
         return fake
 
-    def test_dry_run_does_not_mutate(self):
+    def test_dry_run_does_not_mutate(self) -> None:
         """--dry-run must not call worktree add or write the exclude file."""
         import subprocess
 
         # Matchers — single-shot; not consumed.
-        def is_(*expected):
+        def is_(*expected: str) -> ArgsMatcher:
             return lambda args: tuple(args[: len(expected)]) == expected
 
         script = [
@@ -350,13 +363,13 @@ class TestRunPrepareDryRun(unittest.TestCase):
 
         write_calls: list[str] = []
 
-        def fake_worktree_add(*a, **_kw):
+        def fake_worktree_add(*a: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
             write_calls.append("worktree_add")
             return subprocess.CompletedProcess(
                 args=a, returncode=0, stdout="", stderr=""
             )
 
-        def fake_ensure_exclude(_target):
+        def fake_ensure_exclude(_target: str) -> tuple[bool, str | None]:
             write_calls.append("ensure_exclude")
             return True, None
 
@@ -403,7 +416,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         # Load-bearing: dry-run emits the JSON but never calls the mutating helpers.
         self.assertEqual(write_calls, [])
 
-    def test_upstream_fetch_failure_appends_warning_and_falls_back(self):
+    def test_upstream_fetch_failure_appends_warning_and_falls_back(self) -> None:
         """Non-fatal upstream fetch failure goes to `warnings`, not `errors`.
 
         Pass-1 contract change: `errors` means "helper stopped before
@@ -412,7 +425,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         `errors`, the parent will abort on a benign condition.
         """
 
-        def is_(*expected):
+        def is_(*expected: str) -> ArgsMatcher:
             return lambda args: tuple(args[: len(expected)]) == expected
 
         script = [
@@ -495,11 +508,13 @@ class TestRunPrepareDryRun(unittest.TestCase):
         self.assertEqual(result["base_ref"], "origin/main")
         self.assertIsNotNone(result["worktree_path"])
 
-    def _run_real_with_failure(self, *, exclude_err, check_ignore_rc, worktree_rc):
+    def _run_real_with_failure(
+        self, *, exclude_err: str | None, check_ignore_rc: int, worktree_rc: int
+    ) -> tuple[dict[str, Any], list[tuple]]:
         """Drive a non-dry-run with every subprocess stubbed; fail one step."""
         import subprocess
 
-        def is_(*expected):
+        def is_(*expected: str) -> ArgsMatcher:
             return lambda args: tuple(args[: len(expected)]) == expected
 
         script = [
@@ -526,7 +541,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         ]
         worktree_calls: list[tuple] = []
 
-        def fake_worktree_add(*a, **_kw):
+        def fake_worktree_add(*a: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
             worktree_calls.append(a)
             return subprocess.CompletedProcess(
                 args=a, returncode=worktree_rc, stdout="", stderr="fatal: boom\n"
@@ -558,14 +573,14 @@ class TestRunPrepareDryRun(unittest.TestCase):
                 )
         return result, worktree_calls
 
-    def test_worktree_path_is_null_whenever_errors_non_empty(self):
+    def test_worktree_path_is_null_whenever_errors_non_empty(self) -> None:
         """SKILL.md contract: non-empty errors => worktree_path is null.
 
         Covers the three failures that happen AFTER the path was chosen.
         Before the fix, the exclude-write and check-ignore failures returned
         the path of a worktree that was never created.
         """
-        cases = {
+        cases: dict[str, dict[str, Any]] = {
             "exclude write": dict(
                 exclude_err="could not write exclude", check_ignore_rc=0, worktree_rc=0
             ),
@@ -580,7 +595,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
                 if name != "worktree add":
                     self.assertEqual(worktree_calls, [])
 
-    def test_real_run_success_keeps_worktree_path(self):
+    def test_real_run_success_keeps_worktree_path(self) -> None:
         result, worktree_calls = self._run_real_with_failure(
             exclude_err=None, check_ignore_rc=0, worktree_rc=0
         )
@@ -590,7 +605,7 @@ class TestRunPrepareDryRun(unittest.TestCase):
         )
         self.assertEqual(len(worktree_calls), 1)
 
-    def test_owner_repo_slug_error_populates_stable_keys(self):
+    def test_owner_repo_slug_error_populates_stable_keys(self) -> None:
         """Error paths must still emit the documented top-level keys.
 
         Regression guard: the SKILL.md contract promises `target`, `slug`,

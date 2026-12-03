@@ -34,13 +34,18 @@ import wave
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+from collections.abc import Callable
+
+if TYPE_CHECKING:
+    import typer
 
 AUDIO_EXTS = {".wav", ".ogg", ".oga", ".mp3", ".m4a", ".flac", ".aac", ".opus"}
 
 DEFAULT_MODEL = "nemo-parakeet-tdt-0.6b-v2"
 
 
-def build_nice_prefix(which=None) -> list[str]:
+def build_nice_prefix(which: Callable[[str], str | None] | None = None) -> list[str]:
     """Return the nice/thread-cap prefix, with ionice only where it exists.
 
     ionice is Linux-only (util-linux). On macOS it is absent, and a prefix
@@ -462,7 +467,7 @@ def _run_batch(
             pass
 
 
-def _build_app():
+def _build_app() -> "typer.Typer":
     """Wire Typer app. Called only from __main__ so tests skip the typer import."""
     import typer
 

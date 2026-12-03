@@ -6,7 +6,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
+
+if TYPE_CHECKING:
+    from typer.testing import Result
 
 # Import the watchdog module from the skill's tools/ directory.
 # Layout: skills/harden-telegram/{tools/watchdog.py, server/tests/test_watchdog.py}
@@ -25,25 +29,25 @@ class TestIsProcessAlive(unittest.TestCase):
     """
 
     @patch("watchdog.os.kill")
-    def test_own_process_is_alive(self, mock_kill):
+    def test_own_process_is_alive(self, mock_kill: MagicMock) -> None:
         """A PID that os.kill(pid, 0) accepts should be reported alive."""
         mock_kill.return_value = None
         self.assertTrue(watchdog.is_pid_alive(12345))
 
     @patch("watchdog.os.kill", side_effect=ProcessLookupError)
-    def test_nonexistent_pid_is_dead(self, mock_kill):
+    def test_nonexistent_pid_is_dead(self, mock_kill: MagicMock) -> None:
         """ProcessLookupError from os.kill means the PID is dead."""
         self.assertFalse(watchdog.is_pid_alive(4_000_000))
 
     @patch("watchdog.os.kill")
-    def test_pid_zero_handling(self, mock_kill):
+    def test_pid_zero_handling(self, mock_kill: MagicMock) -> None:
         """PID 0 should not raise; function must return a bool."""
         mock_kill.return_value = None
         result = watchdog.is_pid_alive(0)
         self.assertIsInstance(result, bool)
 
     @patch("watchdog.os.kill")
-    def test_init_process(self, mock_kill):
+    def test_init_process(self, mock_kill: MagicMock) -> None:
         """PID 1 (init) — simulated alive via a non-raising os.kill."""
         mock_kill.return_value = None
         self.assertTrue(watchdog.is_pid_alive(1))
@@ -52,7 +56,7 @@ class TestIsProcessAlive(unittest.TestCase):
 class TestSingleton(unittest.TestCase):
     """Tests for PID file singleton logic."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Use a temporary PID file to avoid interfering with real watchdog."""
         self.original_pid_file = watchdog.PID_FILE
         self.tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pid")
@@ -61,7 +65,7 @@ class TestSingleton(unittest.TestCase):
         # Reset global lock fd
         watchdog._lock_fd = None
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Restore original PID file path and clean up."""
         # Release lock if held
         if watchdog._lock_fd is not None:
@@ -76,14 +80,14 @@ class TestSingleton(unittest.TestCase):
         except FileNotFoundError:
             pass
 
-    def test_acquire_when_no_pid_file(self):
+    def test_acquire_when_no_pid_file(self) -> None:
         """Should acquire lock when no PID file exists."""
         os.unlink(self.tmp.name)  # Remove the temp file
         self.assertTrue(watchdog.acquire_singleton())
         # PID file should now contain our PID
         self.assertEqual(watchdog.read_pid_file(), os.getpid())
 
-    def test_acquire_when_stale_pid_file(self):
+    def test_acquire_when_stale_pid_file(self) -> None:
         """Should acquire lock when PID file has no active flock."""
         # Write a PID that doesn't exist — flock is not held
         with open(self.tmp.name, "w") as f:
@@ -91,7 +95,7 @@ class TestSingleton(unittest.TestCase):
         self.assertTrue(watchdog.acquire_singleton())
         self.assertEqual(watchdog.read_pid_file(), os.getpid())
 
-    def test_reject_when_locked(self):
+    def test_reject_when_locked(self) -> None:
         """Should reject lock when flock is already held."""
         import fcntl
 
@@ -103,14 +107,14 @@ class TestSingleton(unittest.TestCase):
         self.assertFalse(watchdog.acquire_singleton())
         os.close(held_fd)
 
-    def test_cleanup_removes_our_pid_file(self):
+    def test_cleanup_removes_our_pid_file(self) -> None:
         """cleanup_pid_file should remove file if it contains our PID."""
         watchdog.write_pid_file()
         self.assertTrue(os.path.exists(self.tmp.name))
         watchdog.cleanup_pid_file()
         self.assertFalse(os.path.exists(self.tmp.name))
 
-    def test_cleanup_skips_other_pid(self):
+    def test_cleanup_skips_other_pid(self) -> None:
         """cleanup_pid_file should NOT remove file if it contains another PID."""
         with open(self.tmp.name, "w") as f:
             f.write("1")
@@ -118,12 +122,12 @@ class TestSingleton(unittest.TestCase):
         # File should still exist
         self.assertTrue(os.path.exists(self.tmp.name))
 
-    def test_read_pid_file_missing(self):
+    def test_read_pid_file_missing(self) -> None:
         """read_pid_file should return None for missing file."""
         os.unlink(self.tmp.name)
         self.assertIsNone(watchdog.read_pid_file())
 
-    def test_read_pid_file_invalid(self):
+    def test_read_pid_file_invalid(self) -> None:
         """read_pid_file should return None for non-numeric content."""
         with open(self.tmp.name, "w") as f:
             f.write("not-a-number")
@@ -134,7 +138,7 @@ class TestTmuxSendKeys(unittest.TestCase):
     """Tests for tmux_send_keys with mocked subprocess."""
 
     @patch("watchdog.subprocess.run")
-    def test_successful_send(self, mock_run):
+    def test_successful_send(self, mock_run: MagicMock) -> None:
         """Should return True on successful tmux command."""
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         result = watchdog.tmux_send_keys("%3", "Escape")
@@ -147,14 +151,14 @@ class TestTmuxSendKeys(unittest.TestCase):
         )
 
     @patch("watchdog.subprocess.run")
-    def test_failed_send(self, mock_run):
+    def test_failed_send(self, mock_run: MagicMock) -> None:
         """Should return False when tmux command fails."""
         mock_run.return_value = MagicMock(returncode=1, stderr="no such pane")
         result = watchdog.tmux_send_keys("%3", "Escape")
         self.assertFalse(result)
 
     @patch("watchdog.subprocess.run", side_effect=FileNotFoundError("tmux not found"))
-    def test_tmux_not_installed(self, mock_run):
+    def test_tmux_not_installed(self, mock_run: MagicMock) -> None:
         """Should return False when tmux is not installed."""
         result = watchdog.tmux_send_keys("%3", "Escape")
         self.assertFalse(result)
@@ -163,14 +167,14 @@ class TestTmuxSendKeys(unittest.TestCase):
         "watchdog.subprocess.run",
         side_effect=subprocess.TimeoutExpired(cmd="tmux", timeout=5),
     )
-    def test_tmux_timeout(self, mock_run):
+    def test_tmux_timeout(self, mock_run: MagicMock) -> None:
         """Should return False when tmux command times out."""
         result = watchdog.tmux_send_keys("%3", "Escape")
         self.assertFalse(result)
 
 
 class TestRecoverySequence(unittest.TestCase):
-    def test_idle_timeout_never_sends_keys(self):
+    def test_idle_timeout_never_sends_keys(self) -> None:
         with (
             patch("watchdog.claude_for_pane", return_value=100),
             patch("watchdog.bridge_pids", return_value={200}),
@@ -180,7 +184,7 @@ class TestRecoverySequence(unittest.TestCase):
             self.assertFalse(watchdog.do_recovery("%3"))
             send.assert_not_called()
 
-    def test_send_failure_never_waits_for_replacement(self):
+    def test_send_failure_never_waits_for_replacement(self) -> None:
         with (
             patch("watchdog.claude_for_pane", return_value=100),
             patch("watchdog.bridge_pids", return_value={200}),
@@ -193,7 +197,7 @@ class TestRecoverySequence(unittest.TestCase):
 
 
 class TestWaitForNewBun(unittest.TestCase):
-    def test_existing_bridge_is_not_a_replacement(self):
+    def test_existing_bridge_is_not_a_replacement(self) -> None:
         with (
             patch("watchdog.time.sleep"),
             patch("watchdog.time.monotonic", side_effect=[0, 1, 20]),
@@ -209,12 +213,12 @@ class TestDaemonEntryValidation(unittest.TestCase):
     `uv run --with typer` (the repo's `just fast-test` does).
     """
 
-    def run_daemon(self, env):
+    def run_daemon(self, env: dict[str, str]) -> "Result":
         from typer.testing import CliRunner
 
         return CliRunner().invoke(watchdog._build_app(), ["daemon"], env=env)
 
-    def test_missing_pids_exits(self):
+    def test_missing_pids_exits(self) -> None:
         """Should exit with code 1 when PIDs are missing."""
         result = self.run_daemon(
             {
@@ -225,7 +229,7 @@ class TestDaemonEntryValidation(unittest.TestCase):
         )
         self.assertEqual(result.exit_code, 1)
 
-    def test_missing_tmux_pane_exits_cleanly(self):
+    def test_missing_tmux_pane_exits_cleanly(self) -> None:
         """Should exit with code 0 when tmux pane is not set."""
         result = self.run_daemon(
             {
@@ -236,7 +240,7 @@ class TestDaemonEntryValidation(unittest.TestCase):
         )
         self.assertEqual(result.exit_code, 0)
 
-    def test_invalid_pid_format_exits(self):
+    def test_invalid_pid_format_exits(self) -> None:
         """Should exit with code 1 for non-numeric PIDs."""
         result = self.run_daemon(
             {

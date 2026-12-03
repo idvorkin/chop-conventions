@@ -24,6 +24,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Callable
 
 MANIFEST = Path(__file__).resolve().parent.parent / "external-tools.yaml"
 CHECK_TIMEOUT_S = 20
@@ -109,7 +110,9 @@ def summary(verdicts: list[tuple[dict, Verdict]]) -> str:
     return f"{counts[OK]} installed, {counts[WARN]} outdated, {counts[MISSING]} missing"
 
 
-def run_check(command: str, run=None) -> CheckResult:
+def run_check(
+    command: str, run: Callable[..., subprocess.CompletedProcess[str]] | None = None
+) -> CheckResult:
     """Subprocess boundary. Shell is used so `$HOME` and pipes in the manifest work."""
     if run is None:
         run = subprocess.run
