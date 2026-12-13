@@ -102,9 +102,9 @@ remembering to (Igor, 2026-12-13: "we should include them in my iOS skill so tha
 
 - **One trace per bead.** Its id is the first 32 hex characters of the SHA-256 of the bead id, so any machine that
   knows the bead lands in the same trace: a Mac lane finds it itself, and the Linux builder's Linux and wasm rungs
-  join when the ask names the bead. Look at `<jaeger host>/trace/<trace id>` (Jaeger on Larry's VM, no `/jaeger`
-  prefix; its search page lists service `pipeline`). The host stays out of this repo, like the collector address
-  in item 2 below.
+  join when the ask names the bead. Look at `https://c-5004.squeaker-teeth.ts.net:8686/trace/<trace id>` (Jaeger
+  on Larry's VM, tailnet only, no `/jaeger` prefix; its search page lists service `pipeline`). The viewer's address
+  is already public in context-grabber's TESTING.md; the collector's is not, and stays out (item 2 below).
 - **What lands there.** Host tests, each build lane and host slot job, every Xcode build and UI test run, the
   simulator smoke, the pre-merge check, the pipeline run with its steps, review rounds, agent turns and parked
   waits nested under it, the merge, and each install the deploys ledger records (an install lands in the trace of
