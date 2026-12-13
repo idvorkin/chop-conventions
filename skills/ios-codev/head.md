@@ -40,6 +40,9 @@ lead session and also its first builder; everything below still applies, the dis
   at most, the rest become beads.
 - At `checks-passed`: the repo's pre-merge check in the branch's own checkout, judged by its exit code (never
   through `tail`), then merge, then confirm the commits are on the canonical main.
+- The pre-merge check also starts the pipeline report, so the run, its rounds and the merge reach the bead's trace
+  with nothing more to do. A repo whose pre-merge doesn't yet is a gap to fix, not a step to do by hand
+  ([SKILL.md](SKILL.md), "Every step in the trace viewer").
 
 ## Devices
 
