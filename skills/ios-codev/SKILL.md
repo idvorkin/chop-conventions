@@ -101,8 +101,8 @@ A repo that follows this skill sends its build and pipeline work to Igor's trace
 remembering to (Igor, 2026-12-13: "we should include them in my iOS skill so that we automatically get them all").
 
 - **One trace per bead.** Its id is the first 32 hex characters of the SHA-256 of the bead id, so any machine that
-  knows the bead (a Mac lane, the Linux builder's Linux and wasm rungs) lands in the same trace without passing
-  anything. Look at `https://c-5004.squeaker-teeth.ts.net:8686/trace/<trace id>` (Jaeger on Larry's VM, no
+  knows the bead lands in the same trace: a Mac lane finds it itself, and the Linux builder's Linux and wasm rungs
+  join when the ask names the bead. Look at `https://c-5004.squeaker-teeth.ts.net:8686/trace/<trace id>` (Jaeger on Larry's VM, no
   `/jaeger` prefix; its search page lists service `pipeline`).
 - **What lands there.** Host tests, each build lane and host slot job, every Xcode build and UI test run, the
   simulator smoke, the pre-merge check, the pipeline run with its steps, review rounds, agent turns and parked
@@ -123,11 +123,14 @@ of its [docs/TESTING.md](https://github.com/idvorkin/context-grabber/blob/main/d
 
 1. **A span emitter**: vendor context-grabber's `scripts/native/span.py` (stdlib only), or call it from there. It
    wraps a command as a span, finds the bead, and sends OTLP over HTTP.
-2. **The collector address in a gitignored file** (context-grabber: `scripts/native/pipeline-spans.local`, first
-   line `https://c-5004.squeaker-teeth.ts.net:8318/v1/traces`). The main checkout's copy serves every pool slot
-   and the pipeline's own checkouts; an environment variable overrides it, empty for off.
+2. **The collector address in a gitignored file**, never in the repo (context-grabber:
+   `scripts/native/pipeline-spans.local`; copy its first line from context-grabber's main checkout). The main
+   checkout's copy serves every pool slot and the pipeline's own checkouts; an environment variable overrides it,
+   empty for off.
 3. **The pipeline report wired into pre-merge**: the pre-merge recipe starts it in the background; it waits for
-   the branch's no-mistakes run to end, reads `~/.no-mistakes/state.sqlite` read-only, and sends the run once.
+   the branch's no-mistakes run to end (at most an hour), reads `~/.no-mistakes/state.sqlite` read-only, and sends
+   the run once. A run still going after the hour is sent by the next pre-merge; an older one is sent by run id
+   (context-grabber: `pipeline-report.py --run <id>`).
 4. **The lanes and recipes wrapped**: the build-lane and host-slot wrappers, the UI test wrapper, the host test,
    deploy and install recipes (the report above sends the merge). Branches end with the bead's short id
    (`native/pipeline-report-vlnk`), so every wrapped step finds its bead.

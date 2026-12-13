@@ -6,7 +6,7 @@ the rungs its machine can climb, pushes the branch, and reports.
 ## Taking a lane
 
 1. `bd show <id>` in the target repo: the bead is the brief.
-2. Name the branch so it ends with the bead's short id (`native/<slug>-<id>`): that is how every wrapped step
+2. Name the branch so it ends with `-<the bead's short id>` (context-grabber: `native/<slug>-<id>`): that is how every wrapped step
    finds its bead and lands in the bead's trace, with no `BEAD` to export ([SKILL.md](SKILL.md), "Every step in
    the trace viewer").
 3. Work in a pool slot (`treehouse get --lease -b <branch>`, `treehouse return` once pushed) or a worktree of your
