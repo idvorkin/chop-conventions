@@ -238,8 +238,8 @@ practice this today; `—` is a gap, not a decision.
 | simulator rung inside a build lane                           | `test-sim` via `build-lane.sh`           | `test-sim` (one sim)                   | `test-sim` (build lock)     |
 | device install recorded in a deploys ledger                  | `just deploy`, `device`                  | `device` (no ledger)                   | `device` + `record-deploy`  |
 | which build a device runs                                    | `device-build-check`                     | —                                      | —                           |
-| over-the-air package after merges                            | `ota`, `ota-watch`                       | —                                      | —                           |
-| logs and reports back from the device                        | `pull-logs`, `bugs-check`                | `pull-logs`, `bugs-check`, `file-bugs` | `session-log`, `logs`       |
+| over-the-air package after merges                            | `ota`, `ota-watch`                       | `ota`                                  | `ota`                       |
+| logs and reports back from the device                        | `pull-logs`, `bugs-check`                | `pull-logs`, `bugs-check`, `file-bugs` | — (Mac: `session-log`, `logs`) |
 | story-id ledger and pre-merge check                          | `story-ids.py reserve`, `just pre-merge` | —                                      | —                           |
 | no-mistakes gate, host-only test step                        | yes                                      | yes                                    | yes                         |
 | device ids out of the repo (gitignored `*.local` or env)     | yes                                      | —                                      | —                           |

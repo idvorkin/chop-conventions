@@ -48,7 +48,8 @@ Rules that go with the names:
   and the table below marks it.
 - **Not a vocabulary job** (a repo's own name is fine): the scripts the vocabulary recipes call
   (context-grabber's `native-lint-format`, `native-build-device`), and the app's own tools (`analyze`, `score`,
-  `head`, `screenshots`, `timer-cues`).
+  `head`, `screenshots`, `timer-cues`), and a Mac app's reads of its own log (audio-debugger's `session-log`,
+  `logs`).
 
 ## Renaming a recipe
 
@@ -62,9 +63,10 @@ Aliases come in two kinds:
   ```just
   # Renamed to `fmt` (2026-12-14); this name goes on or after 2027-01-14.
   [private]
+  [positional-arguments]
   format *args:
       @echo "just format: renamed to just fmt" >&2
-      @just fmt {{args}}
+      @just fmt "$@"
   ```
 
   A just `alias` can't print, so it can't tell anyone the name moved. The repo's own scripts, recipes and docs
