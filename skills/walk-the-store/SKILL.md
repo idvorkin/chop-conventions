@@ -58,7 +58,7 @@ A scope prefix (`native app only:`, `app side`) is skipped before the lead claus
 | `route_smoke.cjs` `card-open` (a label after it) | `landmark:route_smoke.cjs#card-open`    | web                                        |
 | `talk_audit.cjs`, `test_ops.mjs`                 | `node:talk_audit.cjs`                   | web                                        |
 | `BreathPlanTests`, `BreathPlanTests.testLeft`    | `xctest:BreathPlanTests[.testLeft]`     | host                                       |
-| `just native-test-sim`                           | `just:native-test-sim`                  | host (override per recipe in the manifest) |
+| `just test-sim`                                  | `just:test-sim`                         | host (override per recipe in the manifest) |
 | `scripts/native/test-ladder-map.sh`, `test-x.py` | `script:test-ladder-map.sh` (basename)  | host                                       |
 
 Prose rungs with no name ("verified on the simulator", "on the phone", "by hand", "X's check pending") are recorded

@@ -17,7 +17,8 @@ person's machines and devices, and linked in with `ln -s ~/gits/mac-driver/skill
 leans on this skill for lanes, the ladder, merging and installs.
 
 Runbooks, loaded on demand: [`head.md`](head.md) for the head session, [`builder.md`](builder.md) for a builder
-session and for adding a Mac. Signing traps are in
+session and for adding a Mac. Every app's `just` recipes share one vocabulary (`fmt`, `lint`, `test`, `test-full`,
+`build`, `test-sim`, `device`, `deploy`, `ota`, `pull-logs`, `bugs-check`, `pre-merge`…): [`recipes.md`](recipes.md). Signing traps are in
 [`deployment/ios-device-signing.md`](../../deployment/ios-device-signing.md); where a bug-reporting bug gets fixed
 is in the BugKit README ("Where a bug gets fixed").
 
@@ -84,7 +85,7 @@ stream wakes the session when an answer lands.
    its exit code; never pipe it through `tail`, which hides a FAIL. Then merge and confirm the commits reached the canonical main. Merge a ready PR before anything that touches its files. The
    pipeline is the review: nobody waits for PR comments.
 5. **Install.** Every install goes through a recipe that records it in the deploys ledger. A **branch** build goes
-   through the device-run recipe (context-grabber: `native-run-device`, ledger `cable`). The all-devices deploy
+   through the `device` recipe (context-grabber: `just device phone`, ledger `cable`). The all-devices deploy
    (`just deploy`) builds the checkout BugKit's `apps.json` names (main), not the one it runs in, so from a pool
    slot it installs main. After a merge batch, a Mac publishes a development-signed package for over-the-air
    install. Before telling anyone which build a device runs, `pull-logs`, then run the build check: it reads the
@@ -234,8 +235,8 @@ practice this today; `—` is a gap, not a decision.
 | host rung, one command                                       | `just test`                              | `just test`                            | `just test`                 |
 | Linux rung (portable tests, Apple sources compiled)          | `just test-linux`, `wasm`, `wasm-test`   | `just test-linux`                      | —                           |
 | one-command climb of the ladder                              | `just test-ladder`                       | —                                      | —                           |
-| simulator rung inside a build lane                           | `native-test-sim` via `build-lane.sh`    | `test-sim` (one sim)                   | `ios-selftest` (build lock) |
-| device install recorded in a deploys ledger                  | `just deploy`, `native-run-device`       | `run-device` (no ledger)               | `iphone` + `record-deploy`  |
+| simulator rung inside a build lane                           | `test-sim` via `build-lane.sh`           | `test-sim` (one sim)                   | `test-sim` (build lock)     |
+| device install recorded in a deploys ledger                  | `just deploy`, `device`                  | `device` (no ledger)                   | `device` + `record-deploy`  |
 | which build a device runs                                    | `device-build-check`                     | —                                      | —                           |
 | over-the-air package after merges                            | `ota`, `ota-watch`                       | —                                      | —                           |
 | logs and reports back from the device                        | `pull-logs`, `bugs-check`                | `pull-logs`, `bugs-check`, `file-bugs` | `session-log`, `logs`       |

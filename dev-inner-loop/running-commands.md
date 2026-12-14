@@ -15,7 +15,9 @@ Every repo that builds something offers the same four names, so people, setup sc
 | `just install` | Puts the app where it is used (`/Applications`, `~/.local/bin`). Skip it when there is nothing to install, as for an iOS-only app |
 | `just run`     | Builds and opens it                                                                                                               |
 
-Keep the repo's own descriptive recipe names and point the standard ones at them with aliases, rather than renaming:
+An iOS or Mac app repo offers the rest of the shared vocabulary too (`fmt`, `lint`, `test-full`, `test-sim`, `device`, `deploy`, `ota`, `pull-logs` and more), written once in [the ios-codev skill's recipes.md](../skills/ios-codev/recipes.md).
+
+A repo may keep a descriptive recipe name and point the standard one at it with an alias:
 
 ```just
 # Shared entry points: just build, test, install, run.
@@ -23,7 +25,9 @@ alias build := app
 alias run := run-sim
 ```
 
-A recipe that takes arguments, or that needs a device, is not a standard entry point: `build` and `run` must work with no arguments on a Mac with only Xcode and the simulators.
+When a repo retires its old name instead, the standard name takes the body and the old name prints the rename for one release (recipes.md, "Renaming a recipe").
+
+`build` and `run` take no arguments and must work on a Mac with only Xcode and the simulators. A recipe that needs a device is `device` (recipes.md), never `build` or `run`.
 
 ## Python Scripts
 
