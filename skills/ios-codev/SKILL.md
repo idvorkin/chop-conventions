@@ -95,6 +95,47 @@ stream wakes the session when an answer lands.
    verified where. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
    fixed in bug-kit.
 
+## Every step in the trace viewer
+
+A repo that follows this skill sends its build and pipeline work to Igor's trace viewer on its own, with nobody
+remembering to (Igor, 2026-12-13: "we should include them in my iOS skill so that we automatically get them all").
+
+- **One trace per bead.** Its id is the first 32 hex characters of the SHA-256 of the bead id, so any machine that
+  knows the bead lands in the same trace: a Mac lane finds it itself, and the Linux builder's Linux and wasm rungs
+  join when the ask names the bead. Look at `https://c-5004.squeaker-teeth.ts.net:8686/trace/<trace id>` (Jaeger
+  on Larry's VM, tailnet only, no `/jaeger` prefix; its search page lists service `pipeline`). The viewer's address
+  is already public in context-grabber's TESTING.md; the collector's is not, and stays out (item 2 below).
+- **What lands there.** Host tests, each build lane and host slot job, every Xcode build and UI test run, the
+  simulator smoke, the pre-merge check, the pipeline run with its steps, review rounds, agent turns and parked
+  waits nested under it, the merge, and each install the deploys ledger records (an install lands in the trace of
+  every PR it brought to that device). Spans carry names, times, exit codes, machine, lane, device and commit;
+  never command lines, prompts, diffs or file contents.
+- **Never fails a step.** No bead or no collector means nothing is sent and the step runs as before; a down or
+  slow collector costs at most about 2 s and never changes the exit code.
+- **Lesson: nothing that depends on an agent remembering.** Context-grabber's spans first needed the agent to
+  export `BEAD` by hand. Agents stopped, and nothing reached the store from 2026-12-10 to 12-13 with no error
+  anywhere. So the bead is found automatically (the bead id the branch name ends with, else the first bead the
+  pipeline run's intent names; never on main), and the pipeline report is started by the merge recipe, not by
+  a worker's memory.
+
+A repo joins with four things (context-grabber is the reference: the "A bead's steps in the trace viewer" section
+of its [docs/TESTING.md](https://github.com/idvorkin/context-grabber/blob/main/docs/TESTING.md) and its
+[pipeline spans spec](https://github.com/idvorkin/context-grabber/blob/main/docs/superpowers/specs/2026-12-04-pipeline-spans-design.md)):
+
+1. **A span emitter**: vendor context-grabber's `scripts/native/span.py` (stdlib only), or call it from there. It
+   wraps a command as a span, finds the bead, and sends OTLP over HTTP.
+2. **The collector address in a gitignored file**, never in the repo (context-grabber:
+   `scripts/native/pipeline-spans.local`; copy its first line from context-grabber's main checkout). The main
+   checkout's copy serves every pool slot and the pipeline's own checkouts; an environment variable overrides it,
+   empty for off.
+3. **The pipeline report wired into pre-merge**: the pre-merge recipe starts it in the background; it waits for
+   the branch's no-mistakes run to end (at most an hour), reads `~/.no-mistakes/state.sqlite` read-only, and sends
+   the run once. A run still going after the hour is sent by the next pre-merge; an older one is sent by run id
+   (context-grabber: `pipeline-report.py --run <id>`).
+4. **The lanes and recipes wrapped**: the build-lane and host-slot wrappers, the UI test wrapper, the host test,
+   deploy and install recipes (the report above sends the merge). Branches end with the bead's short id
+   (`native/pipeline-report-vlnk`), so every wrapped step finds its bead.
+
 ## Signing without Xcode's Apple ID: an App Store Connect key
 
 Xcode keeps its Apple ID login in the data-protection keychain, which macOS won't read while the screen is locked. A
@@ -204,6 +245,7 @@ practice this today; `—` is a gap, not a decision.
 | BugKit linked; reports filed by its listener, not by hand    | listener                                 | `bugs-monitor.sh` + `file-bugs`        | listener (`mac_dir`)        |
 | AGENTS.md points at this skill                               | yes                                      | yes                                    | —                           |
 | simulator needs manifest; tests split by what they need      | partial: one keep-list for every lane    | —                                      | —                           |
+| steps sent to the trace viewer, bead found automatically     | `span.py`, `pipeline-report.py`          | —                                      | —                           |
 
 The scripts are per-repo, not shared tools: `story-ids.py` names its canonical remote, and the lane scripts know
 the repo's schemes. Copy and adapt the reference; extract a shared version when a second repo needs the same one.

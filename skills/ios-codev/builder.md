@@ -6,12 +6,15 @@ the rungs its machine can climb, pushes the branch, and reports.
 ## Taking a lane
 
 1. `bd show <id>` in the target repo: the bead is the brief.
-2. Work in a pool slot (`treehouse get --lease -b <branch>`, `treehouse return` once pushed) or a worktree of your
+2. Name the branch so it ends with `-<the bead's short id>` (context-grabber: `native/<slug>-<id>`): that is how every wrapped step
+   finds its bead and lands in the bead's trace, with no `BEAD` to export ([SKILL.md](SKILL.md), "Every step in
+   the trace viewer").
+3. Work in a pool slot (`treehouse get --lease -b <branch>`, `treehouse return` once pushed) or a worktree of your
    own, never the repo's main checkout. A pool slot keeps its build folder, so disk stays bounded.
-3. Reserve story ids through the repo's ledger if the bead doesn't already carry them.
-4. Climb the ladder cheapest rung first, through the repo's recipes and lane wrappers (never a raw `xcodebuild` or
+4. Reserve story ids through the repo's ledger if the bead doesn't already carry them.
+5. Climb the ladder cheapest rung first, through the repo's recipes and lane wrappers (never a raw `xcodebuild` or
    `swift test`), and stop at the first failure.
-5. Push the branch, hand it to the pipeline as the repo says, comment on the bead: what changed, which rung
+6. Push the branch, hand it to the pipeline as the repo says, comment on the bead: what changed, which rung
    verified it, what is left for a rung this machine cannot climb.
 
 ## On a Mac
