@@ -11,26 +11,26 @@ names and links here.
 A repo offers a name only when it does that job; it never adds an empty recipe to fill the table. Each job has
 exactly one name.
 
-| Job | Recipe | Arguments | Must do |
-| --- | --- | --- | --- |
-| tools | `setup` | none | Install what the recipes need (swiftlint, xcbeautify, xcodegen…), skipping what is there. Safe to rerun. |
-| format | `fmt` | none | Rewrite the Swift files in place to the repo's house style. Changes no behaviour, checks nothing. |
-| lint | `lint` | none | The style and smell checks. Changes no file, exits non-zero on a finding. |
-| host tests | `test` | repo-specific | The first rung: host tests on the Mac in seconds to a few minutes. No simulator, no device, no signing. |
-| whole host rung | `test-full` | none | Every lint, then every host test, over the whole tree: no selection. |
-| Linux | `test-linux` | repo-specific | The host rung on a Linux Swift toolchain (rung 1L), for the Linux builder. |
-| compile | `build` | none | The quickest full compile of the main target: the Mac app, or the iOS app for the simulator. Unsigned. |
-| open | `run` | none | Build and open it: the Mac app, or the iOS app on the simulator. |
-| Mac install | `install` | none | Put the Mac app where it is used (`/Applications`). Only where there is a Mac app. |
-| simulator rung | `test-sim` | repo-specific | Build for the simulator and run the app's smoke or self-test there, judged from its session log. |
-| UI tests | `test-ui` | an optional class | The XCUITest classes, through the repo's simulator wrapper. |
-| Mac lab | `selftest` | repo-specific | Script the Mac app off-screen and pass or fail from its own log. |
-| one device | `device` | `target`: `phone`, `ipad` or a UDID; the default is the app's own device | Signed build of this checkout, installed and launched on that one device. A target the app doesn't build fails with a message. |
-| every device | `deploy` | repo-specific | main, installed over the network on every reachable paired device (BugKit's `deploy-all.sh`). |
-| over the air | `ota` | none | This commit, development-signed, on the Cockpit's `/builds` page (BugKit's `ota-build.sh`). |
-| logs | `pull-logs` | an optional device | Session logs, bug reports and crashes from the device into `~/tmp/agent/<app>-logs/`. |
-| reports | `bugs-check` | none | Exit 1 when a plugged-in device holds bug reports nobody filed yet. |
-| merge gate | `pre-merge` | an optional branch | The repo's check right before `gh pr merge`. Judge it by its exit code. |
+| Job             | Recipe       | Arguments                                                                | Must do                                                                                                                        |
+| --------------- | ------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| tools           | `setup`      | none                                                                     | Install what the recipes need (swiftlint, xcbeautify, xcodegen…), skipping what is there. Safe to rerun.                       |
+| format          | `fmt`        | none                                                                     | Rewrite the Swift files in place to the repo's house style. Changes no behaviour, checks nothing.                              |
+| lint            | `lint`       | none                                                                     | The style and smell checks. Changes no file, exits non-zero on a finding.                                                      |
+| host tests      | `test`       | repo-specific                                                            | The first rung: host tests on the Mac in seconds to a few minutes. No simulator, no device, no signing.                        |
+| whole host rung | `test-full`  | none                                                                     | Every lint, then every host test, over the whole tree: no selection.                                                           |
+| Linux           | `test-linux` | repo-specific                                                            | The host rung on a Linux Swift toolchain (rung 1L), for the Linux builder.                                                     |
+| compile         | `build`      | none                                                                     | The quickest full compile of the main target: the Mac app, or the iOS app for the simulator. Unsigned.                         |
+| open            | `run`        | none                                                                     | Build and open it: the Mac app, or the iOS app on the simulator.                                                               |
+| Mac install     | `install`    | none                                                                     | Put the Mac app where it is used (`/Applications`). Only where there is a Mac app.                                             |
+| simulator rung  | `test-sim`   | repo-specific                                                            | Build for the simulator and run the app's smoke or self-test there, judged from its session log.                               |
+| UI tests        | `test-ui`    | an optional class                                                        | The XCUITest classes, through the repo's simulator wrapper.                                                                    |
+| Mac lab         | `selftest`   | repo-specific                                                            | Script the Mac app off-screen and pass or fail from its own log.                                                               |
+| one device      | `device`     | `target`: `phone`, `ipad` or a UDID; the default is the app's own device | Signed build of this checkout, installed and launched on that one device. A target the app doesn't build fails with a message. |
+| every device    | `deploy`     | repo-specific                                                            | main, installed over the network on every reachable paired device (BugKit's `deploy-all.sh`).                                  |
+| over the air    | `ota`        | none                                                                     | This commit, development-signed, on the Cockpit's `/builds` page (BugKit's `ota-build.sh`).                                    |
+| logs            | `pull-logs`  | an optional device                                                       | Session logs, bug reports and crashes from the device into `~/tmp/agent/<app>-logs/`.                                          |
+| reports         | `bugs-check` | none                                                                     | Exit 1 when a plugged-in device holds bug reports nobody filed yet.                                                            |
+| merge gate      | `pre-merge`  | an optional branch                                                       | The repo's check right before `gh pr merge`. Judge it by its exit code.                                                        |
 
 Rules that go with the names:
 
@@ -77,27 +77,27 @@ Aliases come in two kinds:
 
 After the 2026-12-14 alignment. `—`: the app doesn't do that job. A retired name is in brackets after the new one.
 
-| Recipe | context-grabber | exercise-analyzer | think-a-card-trainer | magic-monitor-native | audio-debugger | hand-control | voice-keyboard |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `setup` | yes | — | — | — | — | — | — |
-| `fmt` | yes [`native-format`] | yes [`format`] | yes | yes | yes | yes | — |
-| `lint` | yes | yes | yes (SwiftLint only; `fmt-check` is swift-format's) | yes | yes | yes | — |
-| `test` | yes (picks what the branch needs) | yes | yes | yes | yes | yes | yes |
-| `test-full` | yes [`native-test`] | yes | yes | yes | yes | yes | — |
-| `test-linux` | yes | yes | yes | yes | — | — | — |
-| `build` | iOS sim | iOS sim | iOS sim | Mac app | Mac app | Mac app | — |
-| `run` | Mac app | sim | sim | Mac app | Mac app | Mac app | — |
-| `install` | — | — | — | yes | yes | yes | — |
-| `test-sim` | yes [`native-test-sim`] | yes | — | yes, iPad [`ipad-selftest`] | yes [`ios-selftest`] | — | yes |
-| `test-ui` | through `test-ladder` | yes | — | — | — | — | — |
-| `selftest` | — | — | — | yes | yes | yes | — |
-| `device` | phone, ipad [`native-run-device`] | phone [`run-device`] | phone [`run-device`] | ipad [`ipad`] | phone [`iphone`] | — | phone |
-| `deploy` | yes | — | — | — | — | — | — |
-| `ota` | yes | yes | — | — | yes | — | yes |
-| `pull-logs` | yes | yes | yes | — | — | — | yes |
-| `bugs-check` | yes | yes | yes | — | — | — | — |
-| `pre-merge` | yes | — | — | — | — | — | — |
-| `device` holds the signing lock | itself | the caller | the caller | itself | itself | — | the caller |
+| Recipe                          | context-grabber                   | exercise-analyzer    | think-a-card-trainer                                | magic-monitor-native        | audio-debugger       | hand-control | voice-keyboard |
+| ------------------------------- | --------------------------------- | -------------------- | --------------------------------------------------- | --------------------------- | -------------------- | ------------ | -------------- |
+| `setup`                         | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
+| `fmt`                           | yes [`native-format`]             | yes [`format`]       | yes                                                 | yes                         | yes                  | yes          | —              |
+| `lint`                          | yes                               | yes                  | yes (SwiftLint only; `fmt-check` is swift-format's) | yes                         | yes                  | yes          | —              |
+| `test`                          | yes (picks what the branch needs) | yes                  | yes                                                 | yes                         | yes                  | yes          | yes            |
+| `test-full`                     | yes [`native-test`]               | yes                  | yes                                                 | yes                         | yes                  | yes          | —              |
+| `test-linux`                    | yes                               | yes                  | yes                                                 | yes                         | —                    | —            | —              |
+| `build`                         | iOS sim                           | iOS sim              | iOS sim                                             | Mac app                     | Mac app              | Mac app      | —              |
+| `run`                           | Mac app                           | sim                  | sim                                                 | Mac app                     | Mac app              | Mac app      | —              |
+| `install`                       | —                                 | —                    | —                                                   | yes                         | yes                  | yes          | —              |
+| `test-sim`                      | yes [`native-test-sim`]           | yes                  | —                                                   | yes, iPad [`ipad-selftest`] | yes [`ios-selftest`] | —            | yes            |
+| `test-ui`                       | through `test-ladder`             | yes                  | —                                                   | —                           | —                    | —            | —              |
+| `selftest`                      | —                                 | —                    | —                                                   | yes                         | yes                  | yes          | —              |
+| `device`                        | phone, ipad [`native-run-device`] | phone [`run-device`] | phone [`run-device`]                                | ipad [`ipad`]               | phone [`iphone`]     | —            | phone          |
+| `deploy`                        | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
+| `ota`                           | yes                               | yes                  | —                                                   | —                           | yes                  | —            | yes            |
+| `pull-logs`                     | yes                               | yes                  | yes                                                 | —                           | —                    | —            | yes            |
+| `bugs-check`                    | yes                               | yes                  | yes                                                 | —                           | —                    | —            | —              |
+| `pre-merge`                     | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
+| `device` holds the signing lock | itself                            | the caller           | the caller                                          | itself                      | itself               | —            | the caller     |
 
 Each app's own PR is the record of what moved; its AGENTS.md lists the recipes. An empty cell is a gap, not a
 decision: fill it with the job's name above when the app gains the job.
