@@ -96,5 +96,5 @@ An install via `devicectl` that ends with CoreDeviceError 10002 ("device was not
 succeeded. The device was locked, so only the launch failed. Report "installed, launches when unlocked" and
 don't rebuild.
 
-Put the `lockf` wrapper in every repo's device recipe (`just build-device`, `just ipad`), so no agent has to
+Put the `lockf` wrapper in every repo's device recipe (`just device`), so no agent has to
 remember it. Magic Monitor's recipe does already (mmn-af8).
