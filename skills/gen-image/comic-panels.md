@@ -79,6 +79,16 @@ The panel geometry here (2x2, 32 px gutters on a 1600 px cream page) is one blog
 - **New character designs and anchor sheets**, where a look is set for the first time.
 - **One-shot pages**: a whole four-panel grid in one call. GPT holds the grid; Muse was not tested on whole pages.
 
+## Muse Image 2 (`--model muse2`)
+
+From one full strip, 66 calls, 2026-12-21:
+
+- **Match the set with a finished panel.** Attach one finished panel as the last reference and say what to match (colour, light, felt, faces, lettering) and what not to copy (pose, props, words). This is what most likely fixed the short brown beard.
+- **Fix by editing, one change per call.** Send the panel back, name the one change, and list what stays the same, balloon text included. It works for props, hands and balloons. A colour or beard edit shifted the whole panel, so respin those instead.
+- **Keep "Reference 1 is…" on OpenRouter.** Meta documents `@Image1` tags for its own API, but through OpenRouter a tag alone picked the right character in 1 of 8 takes, against 4 of 4 for "Reference 1".
+- **A new prop: draw it alone first**, then attach that picture as a reference.
+- **It letters small.** Check the cap height, and ask for larger lettering.
+
 ## Known traps
 
 - **If a few takes don't draw it well, change the thing, not the prompt.** Swap it for something easier to draw that conveys the idea better. Muse is weak at slack or two-handed objects; it does better with one rigid object in one hand. Example: a tape measure stretched across a grin never came out clean with both ends held, in 14 takes. Ask what the prop has to say ("he is measuring the smile"), then pick the simplest object that says it.
