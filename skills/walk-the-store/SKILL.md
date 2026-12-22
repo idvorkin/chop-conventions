@@ -138,7 +138,6 @@ as `rungs` claims but are not checks: the walk cannot rerun an eye.
   the SHA and dirty flag either way.
 - A clean tree lacks what the repo builds locally and never commits (a WebAssembly bundle, a generated asset). The
   runner's setup builds or links it before any check runs, or every check that needs it times out as a false red.
-  The Cockpit's first dry run lost ~20 ink audits that way.
 - Under load: `-n 2` at most, everything under `nice -n 19` (and `ionice -c 3` on Linux). A walk is batch work.
 - Retry each failed check once, serially, and report one that passes as `flaky`: it counts as passing and is
   listed in its own section, so load never files a bug.
@@ -256,8 +255,8 @@ commands by default; `--apply` files them, skipping any key with a bead still op
 the repo's walk epic. New and still-red alike are filed, so a red that was never filed gets its bead on the next walk;
 closing a bead while its check is still red refiles it. A known red is never filed: it already has its bead.
 
-A **first walk files nothing**: its reds are the baseline (the Cockpit's first walk had 149 red checks, most of them
-one cause). Read the report, fix the walk's own mistakes, then pass `--baseline` to file what is left.
+A **first walk files nothing**: its reds are the baseline (often a hundred or more
+red checks, most of them one cause). Read the report, fix the walk's own mistakes, then pass `--baseline` to file what is left.
 
 ## When it runs
 
@@ -319,74 +318,35 @@ of an iOS repo are honestly **skipped**, which is the point of the column.
 
 ## A repo joins
 
-1. Its stories have a Status line per story that names the check (the repos below already do).
+1. Its stories have a Status line per story that names the check.
 2. `walk.py stories docs/stories` parses every story and the unclassified list is empty or explained.
 3. A `just walk` recipe that follows the contract above, exit codes included.
 4. A manifest only if the Status lines can't carry it.
 5. A nightly job on the VM, and a walk epic for reds.
 
-Where the reference consumers stood on 2026-11-24, by `walk.py stories`:
+### What to expect from a first walk
 
-| Repo              | Stories | Implemented | of those, no named check | Named check kinds          | `just walk`                   |
-| ----------------- | ------- | ----------- | ------------------------ | -------------------------- | ----------------------------- |
-| cockpit           | 279     | 276         | 5                        | pytest, node, landmark     | dry run (reference runner)    |
-| context-grabber   | 1234    | 1156        | 196                      | xctest, just, script, node | VM dry run, board stories     |
-| exercise-analyzer | 84      | 77          | 34                       | xctest, just               | VM dry run                    |
-| audio-debugger    | 12      | 7           | 5                        | xctest, just               | VM dry run (nothing to climb) |
+- **Expect many reds from few causes.** File reds per check, not per story: stories that name a whole test file all
+  turn red on one bad case, and one broken audit can be cited by a dozen stories.
+- **`missing` usually means a stale story, not failing code**: the Status cites a test since deleted or renamed. Fix
+  the story. `git log -S<name>` on the canonical main finds the commit that last touched the name. No test run would
+  have found these.
+- **The serial retry matters.** Speed assertions, boot audits and browser playback fail under a parallel run and pass
+  alone.
+- **A high untestable count** often means stories verified "on the phone" or "on the simulator" with no test named.
+- **Rough times on a VM** at `-n 2` under `nice`, for about 280 stories: 4 min for the fast tests, 9 min for the
+  browser tests, 3 min for the retry.
 
-The iOS repos name XCTest classes and `just` recipes; their VM walk is the Linux rung, and the rest waits on a Mac
-walk. Their high untestable counts are stories verified "on the phone" or "on the simulator" with no test named.
+### An iOS repo's Linux walk
 
-### Worked example: the Cockpit, 2026-11-24
+An iOS repo's stories name XCTest classes and `just` recipes; the VM can run only its Linux tests.
 
-A dry run on the VM, at `-n 2` under `nice`, on a detached worktree of main. The runner followed the reference
-shape for a `just walk`:
-
-- the fast and browser rungs once each, with `--junitxml` (written only at session end, so a kill would have lost
-  the stage's results; use `--report-log` now, as the contract above says);
-- the route smoke on its fixture stage, with `--max-fails 0`;
-- `node:` audits resolved to the pytest wrapper that executes them;
-- one serial retry of every failed test.
-
-Times: 4 min for the fast rung, 9 min for the browser rung (35 min while the wasm was missing and every ink audit
-timed out), 37 s for the smoke and 3 min for the retry.
-
-| Walk | Green | Red (known) | Skipped | Untestable | What changed                                                            |
-| ---- | ----- | ----------- | ------- | ---------- | ----------------------------------------------------------------------- |
-| 1    | 199   | 72 (3)      | 0       | 5          | first walk; the board's untracked WebAssembly was missing from the tree |
-| 2    | 233   | 38 (3)      | 0       | 5          | wasm linked in, reds retried; 34 fixed, 0 new, 8 stories flaky          |
-
-The 38 reds in walk 2 come from three places:
-
-- **9 stories only name missing checks**: 13 tests or audits that git history shows deleted or renamed since the
-  story cited them. Those are bugs in the stories, and no test run would have found them.
-- **3 are known reds**: on the repo's own red list.
-- **26 trace to four checks** that also fail when run alone: three WebKit ink audits (one is cited by 13 stories)
-  and a hand audit that cannot stage its board. Several stories name the whole `test_ink.py`, so one red case
-  turns all of them red.
-
-That is why reds are filed per check, not per story. The retry mattered too: three reds from the parallel run passed
-alone (a speed assertion, a boot audit and a WebKit playback audit), and without it they would have been filed as
-bugs.
-
-### Worked example: the iOS repos on the VM, 2026-11-24
-
-These were dry runs on the VM's Linux rung only. Every XCTest class or `just` recipe that needs the Mac was written
-`skip`, "needs Mac". A named class, test or recipe that is nowhere in the tree was written `missing`. Each runner
-writes an explicit row for every class ref: the worst of that class's Linux cases. Without that row, judge's
-prefix match would fold in a stale `Class.testGone` that another story cites.
-
-| Repo (stories walked)             | Green (partial) | Red | Needs Mac | Untestable | Rungs on the VM                                                              |
-| --------------------------------- | --------------- | --- | --------- | ---------- | ---------------------------------------------------------------------------- |
-| context-grabber, board (663 impl) | 486 (346)       | 27  | 75        | 75         | Linux `swift test` (2634 cases), BoardWasm + node replay, board-ops, scripts |
-| exercise-analyzer (77 impl)       | 39 (4)          | 0   | 4         | 34         | Linux `swift test` of ExerciseCore (415 cases)                               |
-| audio-debugger (7 impl)           | 0               | 0   | 2         | 5          | none: AudioCore imports Accelerate unfenced, so it does not build on Linux   |
-
-- **All 27 context-grabber reds are stale stories, not failing code.** Every Linux case passed or was flaky, and so
-  did the wasm replay (319 checks). One timing test, `InboxOutboxTests`, failed under load and passed its serial
-  retry. The 27 stories cite 14 checks that are no longer on main: 11 UI test classes or methods and 3 host ones.
-  `git log -S` on upstream/main finds the commit that last touched each name, and none of them is in the tree now.
-- **Most greens are partial.** The Linux rung passes, and the same story's simulator or `native-build-mac` proof
-  waits for a Mac walk.
-- **A test target cited by name** (`BoardWasmTests`) is the classes under `Tests/<target>/`.
-- **A Swift Testing file** (`MicControllerTests.swift` with free `@Test` functions) counts as its file name.
+- Write every XCTest class or recipe that needs the Mac as `skip`, "needs Mac". Write a class, test or recipe that is
+  nowhere in the tree as `missing`.
+- **Write an explicit row for every class ref**: the worst of that class's Linux cases. Without it, `judge`'s prefix
+  match can fold in a stale `Class.testGone` that another story cites.
+- Expect most greens to be partial: the Linux test passes, and the same story's simulator proof waits for a Mac walk.
+- A test target cited by name (`BoardWasmTests`) means the classes under `Tests/<target>/`.
+- A Swift Testing file (`MicControllerTests.swift` with free `@Test` functions) counts as its file name.
+- A package that imports a Mac-only framework unfenced (Accelerate, for example) does not build on Linux, so the VM has
+  nothing to run for it.
