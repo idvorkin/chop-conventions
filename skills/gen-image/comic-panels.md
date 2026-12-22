@@ -6,9 +6,10 @@ A style study rendered two panels of a four-panel strip three times each under s
 
 ## Shape of a strip
 
-1. **One Muse call per panel**, 1:1, `2K`. Never ask Muse for the whole page.
-2. **Composite the page with `magick`** (see below). Geometry passes by construction, and each panel gets the model's whole attention.
-3. GPT Image draws only the things Muse can't: see [When GPT Image](#when-gpt-image).
+1. **Brainstorm what to draw before drawing it.** For each panel that carries the joke, list about eight ways to show the idea: props, poses, staging. Score each: is it funny, does it read at thumbnail size with no words, can Muse draw it? Draw the top one or two.
+2. **One Muse call per panel**, 1:1, `2K`. Never ask Muse for the whole page.
+3. **Composite the page with `magick`** (see below). Geometry passes by construction, and each panel gets the model's whole attention.
+4. GPT Image draws only the things Muse can't: see [When GPT Image](#when-gpt-image).
 
 ```bash
 GEN=~/.claude/skills/gen-image/openrouter-image.py   # or the chop-conventions checkout
