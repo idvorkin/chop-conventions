@@ -1,7 +1,7 @@
 ---
 name: gen-image
 description: "Analyze content and generate illustrations via OpenRouter — Muse Image by default, GPT Image for new character designs and one-shot pages. Also carries the per-panel comic recipe (comic-panels.md)."
-argument-hint: "<post-or-topic> [--count N] [--aspect W:H] [--style '...'] [--ref path] [--transparent] [--model muse|gpt]"
+argument-hint: "<post-or-topic> [--count N] [--aspect W:H] [--style '...'] [--ref path] [--transparent] [--model muse|muse2|gpt]"
 allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion, WebFetch
 ---
 
@@ -14,9 +14,12 @@ Analyze a blog post or topic, propose illustrations, and generate them through O
 | Model                    | Id                              | Cost         | Use it for                                                                                                                                                                                                                              |
 | ------------------------ | ------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Muse Image** (default) | `meta/muse-image`               | ~$0.01/image | Everything by default: cutouts, post illustrations, every comic panel (one panel per call)                                                                                                                                              |
+| Muse Image 2 (`muse2`)   | `meta/muse-image-2`             | ~$0.01/image | Opt-in for comic panels: better balloon lettering and faster than Muse Image. Check a bearded or detailed character against its anchor sheet, since it drifts. Not for cutouts: stiffer poses and magenta-tinted metal.                 |
 | GPT Image                | `openai/gpt-image-2.5-sunburst` | ~$0.15/image | Only: (1) rendering a recurring set's style-reference panel **once**, (2) first designs of a new character / anchor sheet, (3) one-shot whole pages (a four-panel grid in one call). Send `size: "2048x2048"`; it ignores `resolution`. |
 
 **Gemini and Imagen are removed.** Both are gone from the scripts and are not a fallback: a style study on the house felt-plush look scored Muse (with the recipe in `comic-panels.md`) 41/42 against the canon checklist, Gemini drifted off-model, and Muse costs a tenth of GPT. Imagen ignores the style block entirely.
+
+Muse Image 2 and GPT Image ignore `resolution`, so the script sends each an explicit `size` (long side 1600 and 2048).
 
 Muse snaps `aspect_ratio` to its own supported set (a `3:4` request came back 1280x1920, i.e. 2:3). Crop in `magick` if the exact ratio matters.
 
@@ -32,7 +35,7 @@ Parse the user's input for:
 - **`--count N`**: Max number of images to generate (default: 3)
 - **`--aspect 'W:H'`**: Aspect ratio via `imageConfig` (default: 3:4, portrait). Valid values: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`
 - **`--transparent`**: Generate on a uniform magenta background, then strip it via Recraft's `removeBackground` API. Soft-mask edges on hair/fur, no flood-fill / corner-seed failure modes, and works on AI outputs with irregular edges. **Cost:** ~$0.01/call. **Latency:** ~7-40s/call. **Requires:** `RECRAFT_API_TOKEN` in env or `~/.env` and a network connection. After the strip, two layered evals auto-run — see **Automatic eval** below.
-- **`--model muse|gpt|<openrouter-id>`**: Image model. Default `muse` (`meta/muse-image`). `gpt` (`openai/gpt-image-2.5-sunburst`) only for the jobs in the table above.
+- **`--model muse|muse2|gpt|<openrouter-id>`**: Image model. Default `muse` (`meta/muse-image`). `gpt` (`openai/gpt-image-2.5-sunburst`) only for the jobs in the table above.
 - **`--no-eval`**: Skip the alpha-mask eval pass that looks for interior holes and edge fringe (needs numpy/pillow/scipy — the `uv run --script` shebang installs them automatically, but plain `python3` invocations without `uv` may need this flag). The alpha-mean signal still runs.
 - **`--eval-strict`**: Exit nonzero when any alpha-mask eval threshold trips. Useful when a calling agent wants to retry or fail loudly instead of silently shipping a broken alpha mask.
 

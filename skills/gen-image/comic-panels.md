@@ -6,9 +6,10 @@ A style study rendered two panels of a four-panel strip three times each under s
 
 ## Shape of a strip
 
-1. **One Muse call per panel**, 1:1, `2K`. Never ask Muse for the whole page.
-2. **Composite the page with `magick`** (see below). Geometry passes by construction, and each panel gets the model's whole attention.
-3. GPT Image draws only the things Muse can't: see [When GPT Image](#when-gpt-image).
+1. **Brainstorm what to draw before drawing it.** For each panel that carries the joke, list about eight ways to show the idea: props, poses, staging. Score each: is it funny, does it read at thumbnail size with no words, can Muse draw it? Draw the top one or two.
+2. **One Muse call per panel**, 1:1, `2K`. Never ask Muse for the whole page.
+3. **Composite the page with `magick`** (see below). Geometry passes by construction, and each panel gets the model's whole attention.
+4. GPT Image draws only the things Muse can't: see [When GPT Image](#when-gpt-image).
 
 ```bash
 GEN=~/.claude/skills/gen-image/openrouter-image.py   # or the chop-conventions checkout
@@ -78,8 +79,19 @@ The panel geometry here (2x2, 32 px gutters on a 1600 px cream page) is one blog
 - **New character designs and anchor sheets**, where a look is set for the first time.
 - **One-shot pages**: a whole four-panel grid in one call. GPT holds the grid; Muse was not tested on whole pages.
 
+## Muse Image 2 (`--model muse2`)
+
+From one full strip, 66 calls, 2026-12-21:
+
+- **Match the set with a finished panel.** Attach one finished panel as the last reference and say what to match (colour, light, felt, faces, lettering) and what not to copy (pose, props, words). This is what most likely fixed the short brown beard.
+- **Fix by editing, one change per call.** Send the panel back, name the one change, and list what stays the same, balloon text included. It works for props, hands and balloons. A colour or beard edit shifted the whole panel, so respin those instead.
+- **Keep "Reference 1 is…" on OpenRouter.** Meta documents `@Image1` tags for its own API, but through OpenRouter a tag alone picked the right character in 1 of 8 takes, against 4 of 4 for "Reference 1".
+- **A new prop: draw it alone first**, then attach that picture as a reference.
+- **It letters small.** Check the cap height, and ask for larger lettering.
+
 ## Known traps
 
+- **If a few takes don't draw it well, change the thing, not the prompt.** Swap it for something easier to draw that conveys the idea better. Muse is weak at slack or two-handed objects; it does better with one rigid object in one hand. Example: a tape measure stretched across a grin never came out clean with both ends held, in 14 takes. Ask what the prop has to say ("he is measuring the smile"), then pick the simplest object that says it.
 - **Claw chirality is random** on every model and no reference fixes it (wrong arm 8/8 across three reference strategies, including sheets that show it correctly). Don't name a side and don't respin for it. Respinning for the side is what grows a second claw. Score the count (one claw, one paw), never the side.
 - **An armed character sheet trips the content filter** on every panel it's attached to. With the weapon in prose only there were 0 refusals in 3; with the armed sheet attached, 1 pass in 6. Keep sheets empty-pawed and put the weapon in the panel text. A refusal is a reference-set problem before it's a wording problem.
 - **Refusals are stochastic and tighten with reference count.** Retry once identically, then drop a reference, then reword. A beat that one Muse endpoint refuses, the other refuses too.

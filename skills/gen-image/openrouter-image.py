@@ -7,7 +7,7 @@
 # ABOUTME: Default model is Muse Image; GPT Image is the opt-in for the jobs Muse can't do.
 #
 # Usage:
-#   openrouter-image.py <prompt | @prompt.txt> <output.{png,webp}> [--model muse|gpt|<id>]
+#   openrouter-image.py <prompt | @prompt.txt> <output.{png,webp}> [--model muse|muse2|gpt|<id>]
 #                       [--ref PATH]... [--aspect 1:1] [--resolution 2K] [--retries 1]
 #
 # References ride as `input_references` in the order given. The model cannot
@@ -35,6 +35,7 @@ from pathlib import Path
 API_URL = "https://openrouter.ai/api/v1/images"
 MODELS = {
     "muse": "meta/muse-image",
+    "muse2": "meta/muse-image-2",
     "gpt": "openai/gpt-image-2.5-sunburst",
 }
 MIME = {
@@ -49,15 +50,15 @@ def resolve_model(name: str) -> str:
     return MODELS.get(name, name)
 
 
-def gpt_size(aspect: str) -> str:
-    """GPT Image ignores `resolution`; it wants an explicit size. Long side 2048.
+def explicit_size(aspect: str, long_side: int) -> str:
+    """GPT Image and Muse Image 2 ignore `resolution`; they want an explicit size.
 
-    Only 2048x2048 (1:1) has been verified; other ratios are derived.
+    Verified at 1:1 only for GPT (2048); other GPT ratios are derived.
     """
     w, h = (int(x) for x in aspect.split(":"))
     if w >= h:
-        return f"2048x{round(2048 * h / w / 16) * 16}"
-    return f"{round(2048 * w / h / 16) * 16}x2048"
+        return f"{long_side}x{round(long_side * h / w / 16) * 16}"
+    return f"{round(long_side * w / h / 16) * 16}x{long_side}"
 
 
 def build_body(
@@ -72,7 +73,9 @@ def build_body(
         "stream": False,
     }
     if model.startswith("openai/gpt-image"):
-        body["size"] = gpt_size(aspect)
+        body["size"] = explicit_size(aspect, 2048)
+    elif model.startswith("meta/muse-image-2"):
+        body["size"] = explicit_size(aspect, 1600)
     else:
         body["resolution"] = resolution
     if refs:
@@ -148,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--model",
         default="muse",
-        help="muse (default), gpt, or a full OpenRouter model id",
+        help="muse (default), muse2, gpt, or a full OpenRouter model id",
     )
     ap.add_argument(
         "--ref",
@@ -160,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--resolution",
         default="2K",
-        help="Muse only; GPT gets an explicit size instead",
+        help="Muse Image 1 only; Muse 2 and GPT get an explicit size instead",
     )
     ap.add_argument(
         "--retries",
