@@ -35,9 +35,6 @@ cd ~/gits/chop-conventions
 uv tool install --force --reinstall ./skills/bulk/
 ```
 
-Once PR #169 (packaged skill CLIs) lands, `install-tools.py` will pick
-up `chop-bulk` from its REGISTRY and install it alongside the others.
-
 After install, five binaries land on `$PATH`:
 
 - `bulk-gh-pr-details`
@@ -137,7 +134,7 @@ Input: absolute repo paths. Output per repo:
  "diagnose_json": { ... full diagnose.py output ... }}
 ```
 
-Invokes `up-to-date-diag` if packaged (PR #169) else the script at
+Invokes `up-to-date-diag` if it is on `$PATH`, else the script at
 `~/.claude/skills/up-to-date/diagnose.py`. `cwd` is set to the target
 repo so diagnose introspects the right directory.
 
@@ -150,9 +147,8 @@ accidental big-file globs.
 
 ## Design
 
-- **One `pyproject.toml`, five entry points.** Matches the per-skill
-  package pattern from PR #169 (gen-tts, harden-telegram,
-  up-to-date each bundle their own tools).
+- **One `pyproject.toml`, five entry points.** The skill bundles its own
+  tools, like the other skills here.
 - **`_build_app()` lazy-import of Typer.** Tests and pre-commit hooks
   import the pure-function layer (`fetch_pr`, `fetch_bead`,
   `diagnose_repo`, `_read_one`) in system Python without

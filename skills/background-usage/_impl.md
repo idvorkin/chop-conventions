@@ -7,9 +7,7 @@ subcommand — so the only way to read it is to drive a throwaway Claude session
 in a second terminal and scrape the rendered dialog. Which multiplexer does the
 driving depends on where this session is running.
 
-**This skill parses nothing.** Igor on PR #212: "No — drop the python
-processing and just return raw and then the calling agent can process the
-raw." Its whole job is to drive `/usage` in a throwaway session, capture the
+**This skill parses nothing.** Its whole job is to drive `/usage` in a throwaway session, capture the
 pane verbatim, and hand the text back. No percentages are extracted, no pacing
 is judged, no `last.json` is written. The caller does all of that.
 
@@ -117,8 +115,8 @@ herdr pane read <pane_id> --source visible | grep -c 'Resets'   # want >= 3
 herdr pane send-keys <pane_id> down
 ```
 
-**The stop condition is those lines, not the `↓` marker.** Measured on a real
-run 2026-08-28: the marker is still there once both weekly blocks are up,
+**The stop condition is those lines, not the `↓` marker.** The marker is still
+there once both weekly blocks are up,
 because a "What's contributing to your limits usage?" section sits below them
 and never has to be captured. Looping until the arrow disappears scrolls
 straight past the numbers. Cap it at ~6 downs and capture what you have.
@@ -266,7 +264,7 @@ Three rules about that block:
   in advance, and a "cleaned" capture is no longer evidence of anything.
 - **Do not summarise it, and do not lead with a number.** No "Usage: 56% used",
   no pacing verdict, no "you are ahead of schedule". Extracting one figure and
-  putting it at the top is exactly the interpretation this skill no longer does
+  putting it at the top is exactly the interpretation this skill leaves out
   — and the figure you chose would quietly become the answer.
 - **Say nothing the screen did not.** If the dialog rendered no model-specific
   block, that absence is part of the capture; do not remark on it, explain it,
