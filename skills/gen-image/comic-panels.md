@@ -80,6 +80,7 @@ The panel geometry here (2x2, 32 px gutters on a 1600 px cream page) is one blog
 
 ## Known traps
 
+- **If a few takes don't draw it well, change the thing, not the prompt.** Swap it for something easier to draw that conveys the idea better. Muse is weak at slack or two-handed objects; it does better with one rigid object in one hand. Example: a tape measure stretched across a grin never came out clean with both ends held, in 14 takes. Ask what the prop has to say ("he is measuring the smile"), then pick the simplest object that says it.
 - **Claw chirality is random** on every model and no reference fixes it (wrong arm 8/8 across three reference strategies, including sheets that show it correctly). Don't name a side and don't respin for it. Respinning for the side is what grows a second claw. Score the count (one claw, one paw), never the side.
 - **An armed character sheet trips the content filter** on every panel it's attached to. With the weapon in prose only there were 0 refusals in 3; with the armed sheet attached, 1 pass in 6. Keep sheets empty-pawed and put the weapon in the panel text. A refusal is a reference-set problem before it's a wording problem.
 - **Refusals are stochastic and tighten with reference count.** Retry once identically, then drop a reference, then reword. A beat that one Muse endpoint refuses, the other refuses too.
