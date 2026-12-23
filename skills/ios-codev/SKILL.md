@@ -59,6 +59,11 @@ with the most free slots. On top of that:
   The hub does not compute this threshold, so the head applies it.
 - **Pool slots, not only build lanes.** A lane needs a free pool slot (treehouse) as well as a build lane, and
   slots run out first when lanes wait on review. Dispatch on free slots.
+- **Lanes share a machine.** Process names, the git stash list, simulators, an app's single running copy, and any
+  scratch folder are shared by every lane on it. A lane stops only PIDs it started (never `pkill` or `killall` by
+  name), never uses `git stash`, names its scratch files by its bead, and resets only a simulator its own lane
+  holds. A run killed by a signal (exit 143 or 137) is another lane's or a timeout's doing until shown otherwise:
+  find the sender before calling it flaky, and don't blame load, which sends no signals.
 
 A machine in state `unknown` is asleep or offline, not dead: don't dispatch to it and don't act on it.
 
@@ -91,6 +96,9 @@ stream wakes the session when an answer lands.
    install. Before telling anyone which build a device runs, `pull-logs`, then run the build check: it reads the
    newest **pulled** session log and answers MATCH, MISMATCH (exit 1), NO SESSION YET or UNKNOWN. `just deploy`
    pulls and polls up to 120 s itself. Never answer from memory.
+   A shared-package feature that only a device can show (an install prompt, a system sheet, audio routing, a
+   notification) is adopted by one app first and seen working on a device. Only then do the other apps take that
+   version: host tests and builds stay green while a button that does nothing on the device ships everywhere.
 6. **Bugs.** BugKit's listener files shake reports and crashes as GitHub issues. The head finds or writes the
    story, hands the fix out as one work lane, and closes the issue once the build is on the device, saying what was
    verified where. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
