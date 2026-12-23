@@ -113,7 +113,7 @@ def test_handler_group_gate_and_permission_classification(
         )
         return insert.args[1]
 
-    assert asyncio.run(exercise("group", "yes abcde"))[-1] == "drop"
+    assert asyncio.run(exercise("group", "yes abcde"))[7] == "drop"
     values = asyncio.run(exercise("private", "yes abcde"))
     assert values[5] == "permission_reply"
     # An explicitly unrestricted group may deliver chat, but never permissions.
@@ -121,13 +121,13 @@ def test_handler_group_gate_and_permission_classification(
     access["groups"]["-1"]["requireMention"] = False
     bot.save_access(access)
     values = asyncio.run(exercise("group", "yes abcde"))
-    assert values[5] == "message" and values[-1] == "allow"
+    assert values[5] == "message" and values[7] == "allow"
     access["groups"]["-1"]["requireMention"] = True
     bot.save_access(access)
     values = asyncio.run(
         exercise("group", "@testbot hello", [NS(type="mention", offset=0, length=8)])
     )
-    assert values[-1] == "allow"
+    assert values[7] == "allow"
 
 
 def test_mentions_accept_reply_and_utf16_caption() -> None:

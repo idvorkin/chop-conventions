@@ -5,6 +5,9 @@ and logs. `TELEGRAM_STATE_DIR` remains the credential directory. With
 `TELEGRAM_ACCESS_MODE=static`, access policy is frozen at startup and pairing
 is disabled until the process restarts.
 
+An `access.json` that can't be read or parsed is left alone: both processes keep
+the last policy that loaded, and pairing pauses until the file is good again.
+
 Permission decisions are accepted only from allowlisted private-chat senders.
 Groups with `requireMention` accept Telegram mention entities naming this bot
 or replies to this bot; ordinary group conversation is dropped.

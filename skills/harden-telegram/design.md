@@ -44,13 +44,13 @@ Telegram API
 
 **At-least-once delivery.** If `server.ts` crashes after sending the MCP notification but before committing `delivered=1`, the row is re-delivered on the next catch-up pass. A duplicate beats a lost message, and `message_id` in the meta lets Claude dedupe. Exactly-once would need a transaction spanning the SQLite write and Telegram's cursor, which the Bot API doesn't offer.
 
-**`telegram_bot.py` advances the Telegram cursor only after the row is committed to the WAL.** A crash mid-`INSERT` means Telegram sends the same update again on the next `getUpdates`.
+**The Telegram cursor can run ahead of SQLite.** python-telegram-bot queues updates in memory and confirms them on its next `getUpdates`, while the handlers work through the queue one at a time. So the bot retries a failed INSERT until it lands, and on SIGTERM it drops the current download and saves what is queued. Only a SIGKILL or a crash with updates still queued loses them.
 
 | Event                                     | Messages in flight                                | Recovery                                                                                                                 |
 | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Claude restart, MCP disconnect            | Queued in `inbound.db` with `delivered=0`         | `server.ts` catches up on reconnect via `SELECT WHERE delivered=0`                                                       |
 | `server.ts` crash                         | Same                                              | Same                                                                                                                     |
-| `telegram_bot.py` crash                   | At most the single write in flight                | Telegram re-sends once polling resumes, since the cursor isn't advanced until the write commits                          |
+| `telegram_bot.py` crash                   | Updates queued in memory                          | SIGTERM: saved before exit. SIGKILL or crash: lost if already confirmed, re-sent otherwise                               |
 | OS crash, power loss                      | Rows in the WAL but not checkpointed              | SQLite replays the WAL on next open. Writes that hadn't synced are lost; `PRAGMA synchronous=FULL` would cost throughput |
 | Plugin auto-update overwrites `server.ts` | Queue keeps filling; Claude stops seeing messages | The doctor flags the source/plugin hash drift; redeploy per SKILL.md Tier 2a                                             |
 
@@ -84,7 +84,7 @@ Two processes calling `getUpdates` on one token is a 409 loop, so:
 
 ## 409 Conflict retry
 
-On a 409 the bot backs off (1, 2, 4, 8, 16, 30, 30, … s) and retries forever. Telegram drops the stale poller on its own, usually within 60 seconds. SKILL.md lists what a persistent second poller can be.
+On a 409, or when polling cannot start at all, the bot backs off (1, 2, 4, 8, 16, 30, 30, … s) and retries forever. Five healthy minutes reset the backoff. Telegram drops the stale poller on its own, usually within 60 seconds. SKILL.md lists what a persistent second poller can be.
 
 **The retry loop must never kill by process name.** Every session's bridge is a `bun … server.ts` with the same name and cwd, so a name-based kill takes down Claude's live MCP bridge. Let Telegram's timeout resolve the conflict.
 
@@ -108,10 +108,10 @@ Only 👀 means `server.ts` never picked it up. Only 🫡 shouldn't happen.
 
 - Exactly one `telegram_bot.py` per bot token per host (`flock` enforces it per base dir).
 - `inbound.db.delivered` is monotonic: once 1, never back to 0.
-- `telegram_bot.py` only writes `delivered=0` on INSERT; it never reads the column.
+- `telegram_bot.py` only writes `delivered=0` on INSERT. It reads the column once, at startup, to release rows whose download was cut off.
 - `server.ts` never inserts rows; it reads them and UPDATEs `delivered=1` and `delivered_to`.
-- The Telegram cursor advances _after_ the SQLite commit.
-- The bot notifies the socket only after every column of a row is written, attachments included. `server.ts` never re-reads a delivered row.
+- `server.ts` delivers nothing until the client has sent `initialized` and had a few seconds to register its channel handler. Earlier notifications are dropped by the client but marked delivered here.
+- A row with a file id but neither a path nor an error is still downloading. `server.ts` skips it (for at most 10 minutes), because it never re-reads a delivered row.
 - `assertSendable` runs before any file upload. `ATTACHMENTS_DIR` is in its allowlist; `STATE_DIR` (the credential store) is not. `download_attachment` therefore writes under `ATTACHMENTS_DIR/inbox/`, so `reply(files=…)` can send the file back.
 - A wakeup that arrives during `catchup()` sets `pendingCatchup`, and the running pass queries again before returning. Without it, a row inserted mid-pass waits for the next wakeup.
 - A permission reply that `server.ts`'s regex doesn't re-match is delivered as a regular message with a hex-dump log, never dropped. Storing the parsed groups in their own columns would remove the double match.

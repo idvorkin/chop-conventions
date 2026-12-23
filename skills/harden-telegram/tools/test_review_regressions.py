@@ -1,7 +1,10 @@
 """Hermetic diagnostic and recovery regressions."""
 
+import datetime as dt
 import importlib.util
+import os
 import sys
+import time
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -146,3 +149,31 @@ def test_24h_count_normalizes_iso_timestamps(
     monkeypatch.setattr(debug, "LOG_DB", db)
     result = debug.check_telegram_db()
     assert result["recent_24h"] == 1
+
+
+@pytest.mark.parametrize(("age", "failures"), [(20, 0), (600, 1)])
+def test_doctor_fails_when_polling_has_stopped(
+    tmp_path: Path, age: int, failures: int
+) -> None:
+    stamp = tmp_path / "poll.ok"
+    stamp.touch()
+    then = time.time() - age
+    os.utime(stamp, (then, then))
+    report = debug.DoctorReport()
+    debug._doctor_check_polling(report, tmp_path)
+    assert report.failures == failures
+
+
+@pytest.mark.parametrize(
+    ("minutes_ago", "count", "failures"), [(10, 5, 1), (10, 2, 0), (120, 50, 0)]
+)
+def test_doctor_fails_on_repeated_recent_conflicts(
+    tmp_path: Path, minutes_ago: int, count: int, failures: int
+) -> None:
+    (tmp_path / "poll.ok").touch()
+    ts = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=minutes_ago)
+    line = f"[{ts.isoformat()}] [bot] 409 Conflict from getUpdates: Conflict: x\n"
+    (tmp_path / "server.log").write_text(line * count)
+    report = debug.DoctorReport()
+    debug._doctor_check_polling(report, tmp_path)
+    assert report.failures == failures

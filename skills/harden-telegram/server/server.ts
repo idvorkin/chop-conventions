@@ -226,9 +226,20 @@ const ATTACHMENTS_DIR = join(BASE_DIR, 'attachments')
 const LOG_FILE = join(BASE_DIR, 'server.log')
 const LOG_MAX_BYTES = 5 * 1024 * 1024 // 5MB
 
+// Whoever reads our stderr can go away. Without a listener each write then
+// raises EPIPE into the uncaughtException handler, which logs, which writes to
+// stderr again: an endless loop that rotates the shared log away.
+process.stderr.on('error', () => {})
+
 function log(msg: string): void {
   const line = `[${new Date().toISOString()}] [mcp] ${msg}\n`
-  process.stderr.write(line)
+  try {
+    process.stderr.write(line)
+  } catch {}
+  logToFile(line)
+}
+
+function logToFile(line: string): void {
   try {
     // Rotate log if over 5MB
     try {
@@ -267,12 +278,15 @@ if (!TOKEN) {
 mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 })
 
 // Last-resort safety net — without these the process dies silently on any
-// unhandled promise rejection.
+// unhandled promise rejection. File only: the error may be stderr itself.
+function logCrash(msg: string): void {
+  logToFile(`[${new Date().toISOString()}] [mcp] telegram channel: ${msg}\n`)
+}
 process.on('unhandledRejection', err => {
-  log(`telegram channel: unhandled rejection: ${err}`)
+  logCrash(`unhandled rejection: ${err}`)
 })
 process.on('uncaughtException', err => {
-  log(`telegram channel: uncaught exception: ${err}`)
+  logCrash(`uncaught exception: ${err}`)
 })
 
 // grammY Bot instance kept only for outbound `bot.api.*` calls. We never
@@ -355,11 +369,16 @@ function assertSendable(f: string): void {
   // this tool isn't a new exfiltration channel for them.
 }
 
+// The file may be read while another tool is part-way through writing it, so an
+// unreadable file never costs the allowlist: keep the last good policy and
+// leave the file alone.
+let lastGoodAccess: Access | null = null
+
 function readAccessFile(): Access {
   try {
     const raw = readFileSync(ACCESS_FILE, 'utf8')
     const parsed = JSON.parse(raw) as Partial<Access>
-    return {
+    lastGoodAccess = {
       dmPolicy: parsed.dmPolicy ?? 'pairing',
       allowFrom: parsed.allowFrom ?? [],
       groups: parsed.groups ?? {},
@@ -367,13 +386,11 @@ function readAccessFile(): Access {
       textChunkLimit: parsed.textChunkLimit,
       chunkMode: parsed.chunkMode,
     }
+    return lastGoodAccess
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return defaultAccess()
-    try {
-      renameSync(ACCESS_FILE, `${ACCESS_FILE}.corrupt-${Date.now()}`)
-    } catch {}
-    log(`telegram channel: access.json is corrupt, moved aside. Starting fresh.`)
-    return defaultAccess()
+    log(`telegram channel: access.json unreadable, keeping the last good policy: ${err}`)
+    return lastGoodAccess ?? defaultAccess()
   }
 }
 
@@ -426,6 +443,43 @@ function chunk(text: string, limit: number, mode: 'length' | 'newline'): string[
 // .jpg/.jpeg/.png/.gif/.webp go as photos (Telegram compresses + shows inline);
 // everything else goes as documents (raw file, no compression).
 const PHOTO_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp'])
+
+// --- BEGIN send-files logic (extracted verbatim by tests/test_send_files.ts) ---
+
+type FileSender = {
+  photo: (path: string) => Promise<{ message_id: number }>
+  document: (path: string) => Promise<{ message_id: number }>
+}
+
+/** Send each file after the text, adding every message id to `sentIds`.
+ *
+ * Telegram refuses some images as photos (over 10 MB, odd dimensions) that it
+ * takes as documents. If a file still fails, the error names what already went
+ * out, so the caller doesn't send the text twice.
+ */
+export async function sendFiles(files: string[], sentIds: number[], send: FileSender): Promise<void> {
+  for (const f of files) {
+    try {
+      const isPhoto = PHOTO_EXTS.has(extname(f).toLowerCase())
+      const sent = isPhoto
+        ? await send.photo(f).catch(err => {
+            // Only a refusal is safe to retry: after a timeout the photo may be there.
+            if (err?.error_code !== 400 && err?.error_code !== 413) throw err
+            return send.document(f)
+          })
+        : await send.document(f)
+      sentIds.push(sent.message_id)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      throw new Error(
+        `the text was already sent (ids: ${sentIds.join(', ')}); do not send it again. ` +
+        `File ${f} failed: ${msg}`,
+      )
+    }
+  }
+}
+
+// --- END send-files logic ---
 
 // ---------------------------------------------------------------------------
 // MCP server
@@ -623,20 +677,13 @@ mcp.setRequestHandler(CallToolRequestSchema, async req => {
 
         // Files go as separate messages (Telegram doesn't mix text+file in one
         // sendMessage call). Thread under reply_to if present.
-        for (const f of files) {
-          const ext = extname(f).toLowerCase()
-          const input = new InputFile(f)
-          const opts = reply_to != null && replyMode !== 'off'
-            ? { reply_parameters: { message_id: reply_to } }
-            : undefined
-          if (PHOTO_EXTS.has(ext)) {
-            const sent = await bot.api.sendPhoto(chat_id, input, opts)
-            sentIds.push(sent.message_id)
-          } else {
-            const sent = await bot.api.sendDocument(chat_id, input, opts)
-            sentIds.push(sent.message_id)
-          }
-        }
+        const opts = reply_to != null && replyMode !== 'off'
+          ? { reply_parameters: { message_id: reply_to } }
+          : undefined
+        await sendFiles(files, sentIds, {
+          photo: f => bot.api.sendPhoto(chat_id, new InputFile(f), opts),
+          document: f => bot.api.sendDocument(chat_id, new InputFile(f), opts),
+        })
 
         const result =
           sentIds.length === 1
@@ -695,6 +742,17 @@ mcp.setRequestHandler(CallToolRequestSchema, async req => {
       isError: true,
     }
   }
+})
+
+// The client drops channel notifications that arrive before it is listening,
+// and we would mark those rows delivered. Its `initialized` message comes
+// first, its channel handler a moment later: backlogs sent within 0.9 s of
+// connect were lost, one sent at 1.4 s was not.
+// ponytail: a fixed wait. If it still loses messages, mark a row delivered only
+// once the inbound prompt hook has logged it.
+const CLIENT_SETTLE_MS = 5_000
+const clientReady = new Promise<void>(resolve => {
+  mcp.oninitialized = () => { setTimeout(resolve, CLIENT_SETTLE_MS) }
 })
 
 try {
@@ -817,12 +875,20 @@ try {
 
 // Prepared statements. bun:sqlite caches + reuses the underlying sqlite3_stmt
 // so calling these in the catchup loop is efficient.
+//
+// A file id with neither a path nor an error means telegram_bot.py is still
+// downloading: hold the row, or it goes out without its file. The bot wakes us
+// when it is done. The age limit covers a bot that died and stayed down.
 const selectUndelivered = inboundDb.query<InboundRow, []>(
   `SELECT id, ts, chat_id, message_id, user_id, username, message_type, text,
           attachment_kind, attachment_path, attachment_file_id, attachment_size,
           attachment_mime, attachment_name, callback_data, gate_action, delivered, error
    FROM inbound
    WHERE delivered = 0 AND gate_action = 'allow'
+     AND NOT (attachment_file_id IS NOT NULL
+              AND attachment_path IS NULL
+              AND error IS NULL
+              AND julianday(ts) > julianday('now', '-10 minutes'))
    ORDER BY id`,
 )
 
@@ -1129,6 +1195,7 @@ function connectSocket(): void {
 let fallbackPollTimer: ReturnType<typeof setInterval> | null = null
 
 async function waitForSocketOrFallback(): Promise<void> {
+  if (shuttingDown) return
   const deadline = Date.now() + SOCK_WAIT_MS
   while (Date.now() < deadline) {
     if (existsSync(BOT_SOCK_PATH)) {
@@ -1151,7 +1218,7 @@ async function waitForSocketOrFallback(): Promise<void> {
 
 // Kick off the socket subscription. Wait-for-socket runs async so mcp.connect
 // can complete without blocking on telegram_bot.py.
-void waitForSocketOrFallback()
+void clientReady.then(waitForSocketOrFallback)
 
 // ---------------------------------------------------------------------------
 // Shutdown + orphan guards

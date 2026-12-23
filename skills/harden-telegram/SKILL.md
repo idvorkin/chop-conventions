@@ -102,6 +102,11 @@ New checks go in `telegram_debug.py doctor`, not in this file: this file says wh
 
 Each bridge stamps `inbound.delivered_to` with its `CLAUDE_CODE_SESSION_ID`, or `hostname:pid:starttime` when that is missing.
 
+**POLLING: is the bot hearing Telegram?** A live pid and socket don't prove it. The bot stamps `poll.ok` after every successful `getUpdates`.
+
+- ❌ `last successful getUpdates … ago`: nothing for 5 minutes. Restart the bot (see [409 Conflict](#409-conflict) for how to stop it).
+- ❌ `N 409 Conflicts in the last hour`: another program is polling with this token. Find it, same section.
+
 **CHANNEL GATE: which sessions may start a bridge?** The plugin is enabled user-wide, so every `claude` process on the box tries to spawn one, including `claude -p` one-liners and agent role sessions; `enabledPlugins: false` in a session's `--settings` does not stop it. `server.ts` therefore exits before touching the token or `inbound.db` unless its nearest `claude` ancestor was launched with a `--channels` value containing `telegram`.
 
 - ❌ `gate MISSING from <plugin path>`: the deployed copy is upstream's, usually after a plugin auto-update. Redeploy (Tier 2a).
@@ -206,6 +211,7 @@ Read `CHANNEL GATE`. `gate MISSING`: redeploy (2a). `ungated bridge pid=N`: `kil
 
 - a `telegram_bot.py` started with a different `--base-dir` / `LARRY_TELEGRAM_DIR`, which has its own lock;
 - an upstream `server.ts` that polls Telegram itself (`gate MISSING`; redeploy, 2a);
+- another agent CLI that loads Claude Code's plugins and starts the marketplace copy, which has no gate and polls Telegram itself. Look for `bun` with a cwd under `plugins/marketplaces/`, then stop the agent that owns it;
 - another machine using the same token.
 
 Stop this chain's bot by its lock-file pid, then start it again (2d):
@@ -215,6 +221,9 @@ BASE="${LARRY_TELEGRAM_DIR:-$HOME/larry-telegram}"
 PID="$(cat "$BASE/bot.pid")"
 # Only signal it if that pid really is the bot (guards against pid reuse):
 /bin/ps -ww -o command= -p "$PID" | grep -q 'telegram_bot\.py' && kill -TERM "$PID"
+# It saves the messages it already took from Telegram before exiting (up to ~30 s).
+# Starting the new one sooner fails on the lock:
+while kill -0 "$PID" 2>/dev/null; do sleep 1; done
 # List — do not kill — any other poller; inspect each line before acting:
 pgrep -fl 'telegram_bot\.py'
 ```
