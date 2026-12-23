@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     import typer
 
 GH_PR_LIST_FIELDS = "number,title,headRefName"
+GH_PR_LIST_LIMIT = 1000  # gh's own default is 30, and it cuts the list silently
 
 
 def validate_slug(slug: str) -> str:
@@ -54,6 +55,8 @@ def fetch_open_prs(
         repo,
         "--state",
         "open",
+        "--limit",
+        str(GH_PR_LIST_LIMIT),
         "--json",
         GH_PR_LIST_FIELDS,
     ]
@@ -76,6 +79,12 @@ def fetch_open_prs(
             "repo": repo,
             "open_prs": [],
             "error": f"gh returned non-list JSON: {type(payload).__name__}",
+        }
+    if len(payload) >= GH_PR_LIST_LIMIT:
+        return {
+            "repo": repo,
+            "open_prs": [],
+            "error": f"{GH_PR_LIST_LIMIT}+ open PRs, list truncated",
         }
     open_prs = [
         {

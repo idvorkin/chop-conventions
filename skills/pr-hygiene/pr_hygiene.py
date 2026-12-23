@@ -74,7 +74,8 @@ AUTHORS_ENV = "PR_HYGIENE_AUTHORS"
 DEFAULT_MAX_WORKERS = 8
 # Safety cap on reviewThreads pagination (100 threads/page). Hitting it raises,
 # so the PR lands in the error tier rather than being judged on partial data.
-MAX_THREAD_PAGES = 20
+MAX_PAGES = 20
+SEARCH_LIMIT = 1000  # the most `gh search` returns
 
 EXIT_OK = 0
 EXIT_RED = 1
@@ -375,46 +376,51 @@ def classify(pr: dict, author_login: str | None) -> dict:
 # --------------------------------------------------------------------------- #
 # gh shell-outs (thin, injectable for tests)                                  #
 # --------------------------------------------------------------------------- #
-_GRAPHQL = """
-query($owner:String!,$repo:String!,$number:Int!){
-  repository(owner:$owner,name:$repo){
-    pullRequest(number:$number){
-      author{login __typename}
+_COMMENT_NODES = "nodes{ author{login __typename} body createdAt }"
+_CONNECTION_FIELDS = {
+    "reviewThreads": (
+        "{ pageInfo{hasNextPage endCursor} nodes{ isResolved isOutdated "
+        f"comments(first:100){{ pageInfo{{hasNextPage}} {_COMMENT_NODES} }} }} }}"
+    ),
+    "reviews": (
+        "{ pageInfo{hasPreviousPage startCursor} "
+        "nodes{ author{login __typename} state submittedAt } }"
+    ),
+    "comments": f"{{ pageInfo{{hasPreviousPage startCursor}} {_COMMENT_NODES} }}",
+}
+
+_GRAPHQL = f"""
+query($owner:String!,$repo:String!,$number:Int!){{
+  repository(owner:$owner,name:$repo){{
+    pullRequest(number:$number){{
+      author{{login __typename}}
       reviewDecision
       updatedAt
-      commits(last:1){nodes{commit{committedDate pushedDate}}}
-      reviewThreads(first:100){
-        pageInfo{hasNextPage endCursor}
-        nodes{
-          isResolved
-          isOutdated
-          comments(first:20){ nodes{ author{login __typename} body createdAt } }
-        }
-      }
-      reviews(last:30){ nodes{ author{login __typename} state submittedAt } }
-      comments(last:30){ nodes{ author{login __typename} body createdAt } }
-    }
-  }
-}
+      commits(last:1){{nodes{{commit{{committedDate pushedDate}}}}}}
+      reviewThreads(first:100){_CONNECTION_FIELDS["reviewThreads"]}
+      reviews(last:100){_CONNECTION_FIELDS["reviews"]}
+      comments(last:100){_CONNECTION_FIELDS["comments"]}
+    }}
+  }}
+}}
 """
 
-# Follow-up pages of reviewThreads only (the rest came with the first page).
-_GRAPHQL_THREADS_PAGE = """
-query($owner:String!,$repo:String!,$number:Int!,$cursor:String!){
-  repository(owner:$owner,name:$repo){
-    pullRequest(number:$number){
-      reviewThreads(first:100, after:$cursor){
-        pageInfo{hasNextPage endCursor}
-        nodes{
-          isResolved
-          isOutdated
-          comments(first:20){ nodes{ author{login __typename} body createdAt } }
-        }
-      }
-    }
-  }
+# Follow-up pages of one connection (the rest came with the first page). Threads
+# page forward; reviews and comments page back from the newest.
+_PAGE_ARGS = {
+    "reviewThreads": "first:100, after:$cursor",
+    "reviews": "last:100, before:$cursor",
+    "comments": "last:100, before:$cursor",
 }
-"""
+
+
+def _page_query(connection: str) -> str:
+    return (
+        "query($owner:String!,$repo:String!,$number:Int!,$cursor:String!){"
+        "repository(owner:$owner,name:$repo){pullRequest(number:$number){"
+        f"{connection}({_PAGE_ARGS[connection]}){_CONNECTION_FIELDS[connection]}"
+        "}}}"
+    )
 
 
 def current_gh_login(*, run: Callable | None = None) -> str:
@@ -473,7 +479,7 @@ def search_open_prs(author: str, *, run: Callable | None = None) -> list[dict]:
         f"--author={author}",
         "--state=open",
         "--limit",
-        "200",
+        str(SEARCH_LIMIT),
         "--json",
         "repository,number,title,url,updatedAt",
     ]
@@ -483,6 +489,8 @@ def search_open_prs(author: str, *, run: Callable | None = None) -> list[dict]:
             (result.stderr or "").strip() or f"gh exited {result.returncode}"
         )
     rows = json.loads(result.stdout or "[]")
+    if len(rows) >= SEARCH_LIMIT:
+        raise RuntimeError(f"{author} has {SEARCH_LIMIT}+ open PRs — list truncated")
     out = []
     for r in rows:
         repo = (r.get("repository") or {}).get("nameWithOwner")
@@ -500,16 +508,18 @@ def search_open_prs(author: str, *, run: Callable | None = None) -> list[dict]:
     return out
 
 
-def _graphql_pr_page(repo: str, number: int, cursor: str | None, run: Callable) -> dict:
-    """One GraphQL round-trip: the full PR (cursor None) or a follow-up page of
-    reviewThreads. Returns the pullRequest dict; raises RuntimeError on failure."""
+def _graphql_pr_page(
+    repo: str, number: int, connection: str | None, cursor: str | None, run: Callable
+) -> dict:
+    """One GraphQL round-trip: the full PR (connection None) or a follow-up page
+    of one connection. Returns the pullRequest dict; raises RuntimeError on failure."""
     owner, name = repo.split("/", 1)
     cmd = [
         "gh",
         "api",
         "graphql",
         "-f",
-        f"query={_GRAPHQL if cursor is None else _GRAPHQL_THREADS_PAGE}",
+        f"query={_GRAPHQL if connection is None else _page_query(connection)}",
         "-f",
         f"owner={owner}",
         "-f",
@@ -533,30 +543,46 @@ def _graphql_pr_page(repo: str, number: int, cursor: str | None, run: Callable) 
     return pr
 
 
-def graphql_pr(repo: str, number: int, *, run: Callable | None = None) -> dict:
-    """Fetch one PR's review state via GraphQL, following reviewThreads
-    pagination so a PR with >100 threads isn't judged on its first page.
-    Returns the pullRequest dict. Raises RuntimeError on gh/GraphQL failure or
-    when the thread count exceeds the pagination cap."""
-    if run is None:
-        run = subprocess.run
-    pr = _graphql_pr_page(repo, number, None, run)
-    threads = pr.get("reviewThreads") or {}
-    nodes = list(threads.get("nodes") or [])
-    page_info = threads.get("pageInfo") or {}
+def _all_nodes(
+    pr: dict, connection: str, repo: str, number: int, run: Callable
+) -> list[dict]:
+    """Every node of one connection, fetching the pages after the first. Raises
+    RuntimeError past the pagination cap."""
+    page = pr.get(connection) or {}
+    nodes = list(page.get("nodes") or [])
     pages = 1
-    while page_info.get("hasNextPage"):
-        cursor = page_info.get("endCursor")
-        if pages >= MAX_THREAD_PAGES or not cursor:
+    while True:
+        info = page.get("pageInfo") or {}
+        if not (info.get("hasNextPage") or info.get("hasPreviousPage")):
+            return nodes
+        cursor = info.get("endCursor") or info.get("startCursor")
+        if pages >= MAX_PAGES or not cursor:
             raise RuntimeError(
-                f"review threads truncated after {len(nodes)} "
+                f"{connection} truncated after {len(nodes)} "
                 f"({pages} page(s)) — cannot classify on partial data"
             )
-        more = _graphql_pr_page(repo, number, cursor, run).get("reviewThreads") or {}
-        nodes.extend(more.get("nodes") or [])
-        page_info = more.get("pageInfo") or {}
+        page = (
+            _graphql_pr_page(repo, number, connection, cursor, run).get(connection)
+            or {}
+        )
+        nodes.extend(page.get("nodes") or [])
         pages += 1
-    pr["reviewThreads"] = {"nodes": nodes}
+
+
+def graphql_pr(repo: str, number: int, *, run: Callable | None = None) -> dict:
+    """Fetch one PR's review state via GraphQL, following pagination so a busy
+    PR isn't judged on its first page. Returns the pullRequest dict. Raises
+    RuntimeError on gh/GraphQL failure or when there is more than it will page."""
+    if run is None:
+        run = subprocess.run
+    pr = _graphql_pr_page(repo, number, None, None, run)
+    for connection in _PAGE_ARGS:
+        pr[connection] = {"nodes": _all_nodes(pr, connection, repo, number, run)}
+    for thread in pr["reviewThreads"]["nodes"]:
+        if ((thread.get("comments") or {}).get("pageInfo") or {}).get("hasNextPage"):
+            raise RuntimeError(
+                "a review thread has over 100 comments — cannot classify on partial data"
+            )
     return pr
 
 
@@ -601,7 +627,8 @@ def gather_prs(
             errors.append(f"search --author={author}: {type(exc).__name__}: {exc}")
     prs = list(seen.values())
     if repo_filter:
-        prs = [p for p in prs if p["repo"] == repo_filter]
+        # GitHub names are case-insensitive
+        prs = [p for p in prs if p["repo"].casefold() == repo_filter.casefold()]
     prs.sort(key=lambda p: (p["repo"], p["number"]))
     return prs, errors
 

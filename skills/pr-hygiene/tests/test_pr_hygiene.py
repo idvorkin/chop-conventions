@@ -15,6 +15,7 @@ Covers the tier boundaries that are the whole point of the tool:
     - self-authored threads don't count as asks
 """
 
+import json
 import sys
 import unittest
 from collections.abc import Callable
@@ -495,15 +496,48 @@ class TestThreadPagination(unittest.TestCase):
         page = _pr()
         page["reviewThreads"] = _threads_page(1, True)
         run = MagicMock(return_value=_gql(page))
-        with patch.object(pr_hygiene, "MAX_THREAD_PAGES", 3):
+        with patch.object(pr_hygiene, "MAX_PAGES", 3):
             with self.assertRaises(RuntimeError):
                 graphql_pr("o/r", 1, run=run)
         self.assertEqual(run.call_count, 3)
+
+    def test_human_ask_behind_a_page_of_bot_comments_is_seen(self) -> None:
+        bots = [_comment("ci", "CI green", typename="Bot") for _ in range(100)]
+        first = _pr(author="me", push_days=5, comments=bots)
+        first["comments"]["pageInfo"] = {"hasPreviousPage": True, "startCursor": "OLD"}
+        older = {"comments": {"nodes": [_comment("alice", "please fix", days_ago=1)]}}
+        run = MagicMock(side_effect=[_gql(first), _gql(older)])
+        self.assertEqual(classify(graphql_pr("o/r", 1, run=run), "me")["tier"], "red")
+        self.assertIn("cursor=OLD", run.call_args_list[1].args[0])
+
+    def test_thread_too_long_to_read_raises(self) -> None:
+        pr = _pr(threads=[_thread([_comment("alice", "ask")])])
+        pr["reviewThreads"]["nodes"][0]["comments"]["pageInfo"] = {"hasNextPage": True}
+        with self.assertRaises(RuntimeError):
+            graphql_pr("o/r", 1, run=MagicMock(return_value=_gql(pr)))
 
     def test_missing_page_info_is_single_page(self) -> None:
         # Older/synthetic payloads without pageInfo must still work.
         run = MagicMock(return_value=_gql(_pr()))
         self.assertEqual(graphql_pr("o/r", 1, run=run)["reviewThreads"]["nodes"], [])
+
+
+class TestSearch(unittest.TestCase):
+    ROW = {"repository": {"nameWithOwner": "Owner/Repo"}, "number": 5}
+
+    def _run(self, rows: list[dict[str, Any]]) -> MagicMock:
+        return MagicMock(
+            return_value=MagicMock(returncode=0, stdout=json.dumps(rows), stderr="")
+        )
+
+    def test_repo_filter_ignores_case(self) -> None:
+        prs, errors = gather_prs(["me"], "owner/repo", run=self._run([self.ROW]))
+        self.assertEqual((len(prs), errors), (1, []))
+
+    def test_truncated_search_is_an_error(self) -> None:
+        with patch.object(pr_hygiene, "SEARCH_LIMIT", 2):
+            _, errors = gather_prs(["me"], None, run=self._run([self.ROW] * 2))
+        self.assertEqual(len(errors), 1)
 
 
 class TestResolveAuthors(unittest.TestCase):
