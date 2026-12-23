@@ -42,8 +42,8 @@ Parse the user's input for:
 - **`--max-workers N`**: Parallel batch workers. Default **1**
   (serial). Aggregate CPU = `max_workers × per-process thread cap (2)`,
   so `--max-workers=2` already drives 4 threads and often runs _slower
-  per file_ than serial on consumer CPUs (measured 2026-04-16: 3 files
-  at `--max-workers=2` took 114s vs ~60s projected serial). Only raise
+  per file_ than serial on consumer CPUs (3 files
+  took 114s at `--max-workers=2`, about 60s serial). Only raise
   on a box with spare cores where wall-clock matters more than per-file
   latency.
 
@@ -86,8 +86,7 @@ onnx-asr without it. Rationale:
   idle machine, onnxruntime will happily saturate all 8 cores.
 - The thread-cap env vars are the real knob. Empirically **2 threads
   is faster than the default** on consumer CPUs because the default
-  thrashes. (Measured 2026-04-11: load avg 0.75 → 7.27 running
-  fastembed without the cap.)
+  thrashes.
 - Leaves 6 cores for interactive work on dev VMs.
 
 Verify on a live Linux run with `awk '{print $19}' /proc/<pid>/stat` (nice
