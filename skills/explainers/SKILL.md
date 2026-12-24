@@ -57,8 +57,8 @@ the reader press Next through it: one event per step, 4 to 8 steps, something in
 says what happened and **because** of what. Read without the drawing, the captions still tell the story. Start from
 [`templates/step-through.html`](templates/step-through.html). It never plays by itself.
 
-**The analogy.** Use one, drawn from the subject, and carry it down the page. Say out loud whose it is (yours or the source's)
-and where it stops being true.
+**The analogy.** Use one, drawn from the subject, and carry it down the page. Say once whose it is, yours or the source's. Don't
+add a passage on where it breaks down: if it would mislead a reader, choose a better one.
 
 **The source's words.** Quote exactly, briefly, and link each quotation to its place, as
 `<a href="source#place"><q>the words</q></a>`. The rest is your own explanation, never a close paraphrase.
