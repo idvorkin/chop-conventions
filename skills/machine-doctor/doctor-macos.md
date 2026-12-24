@@ -332,3 +332,37 @@ Grep automation configs for the calls that do: `pmset sleepnow`,
 it to a Monitor for the session; it prints only on transitions. On macOS a
 spike also fires on **critical** memory pressure; warn-level pressure alone does
 not (it can last for hours and would bury real spikes).
+
+---
+
+## 7. Leftovers of deleted apps
+
+```bash
+~/.claude/skills/machine-doctor/tools/machine_doctor.py stale
+```
+
+Lists login items, launch agents/daemons and privacy grants whose program is gone.
+A grant left behind is worth removing: anything that later installs under the same
+bundle ID may inherit it. `snapshot` warns about the same items, except denials.
+
+It also lists **rogue** background programs: launchd starts them, they still exist, but
+no app in Applications and no Homebrew package owns them. That is what a `curl | sh`
+installer leaves (example: `lume`, a VM server nobody had used for nine months). To
+keep one, add its vendor to `KNOWN_VENDORS` in `tools/md_stale.py`. Before removing
+one, look for its data too: VM images can be tens of GB. Cron jobs are checked the same
+way: `lume` had one, and neither Login Items nor `launchctl` shows them.
+
+**Ask first, and check that the item is really dead.** A missing program can also
+mean a script that moved or a branch that was never merged; then restore it instead.
+
+| Leftover              | Remove with                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| Login item            | `osascript -e 'tell application "System Events" to delete login item "X"'`                 |
+| Launch agent          | `launchctl bootout gui/$(id -u)/<label>`, then move the plist to the Trash                 |
+| Launch daemon         | the same with `sudo` and `system/<label>`                                                  |
+| Grant, app gone       | System Settings → Privacy & Security → the category → select it → `−`                      |
+| Grant, app still here | `tccutil reset <service> <bundle-id>`; it fails with "No such bundle identifier" once gone |
+
+`tccutil` only works while the app is installed, so **reset an app's grants before
+deleting it**. `sudo sfltool dumpbtm` prints macOS's own record of background items;
+it shows home folders as `/Users/<uid>/…`, which does not mean the path is missing.

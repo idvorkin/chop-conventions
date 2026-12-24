@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import md_sims
+import md_stale
 import md_store as store
 from md_probe import (
     CpuTotals,
@@ -700,6 +701,7 @@ def collect_facts(
             for d in md_sims.read_devices()
             if d.poster_kb
         }
+        facts.stale_items, _ = md_stale.read_stale(_run)
         facts.sim_mem_kb = sum(p.rss_kb for p in procs if p.app == "iOS Simulator")
 
     facts.cmdlines = {pid: _cmdline(pid) for pid in _pids_named("gc")}
@@ -1265,6 +1267,27 @@ def _build_app() -> "typer.Typer":
         finally:
             if held:
                 held.close()
+
+    @app.command()
+    def stale() -> None:
+        """macOS: leftovers of deleted apps, and rogue background programs.
+        Read-only. Exit 1 if there are any."""
+        import typer as t
+
+        if not IS_DARWIN:
+            print("stale: macOS only", file=sys.stderr)
+            raise t.Exit(2)
+        items, skipped = md_stale.read_stale(_run)
+        for i in items:
+            mark = NOTE if i.kind == "privacy denial" else WARN
+            print(f"{mark} {i.kind:<15} {i.name} — {i.detail}")
+        for name in skipped:
+            print(f"{NOTE} {name}: not checked, no permission to read them")
+        if any(i.kind != "privacy denial" for i in items):
+            print("\nfixes: doctor-macos.md §7")
+            raise t.Exit(1)
+        if not skipped:
+            print(f"{OK} no leftovers and no rogue background programs")
 
     @app.command()
     def snapshot(

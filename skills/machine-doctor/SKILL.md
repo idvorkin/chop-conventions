@@ -45,14 +45,15 @@ column is where the fix lives.
 
 **macOS only** (read [`doctor-macos.md`](./doctor-macos.md)):
 
-| Area                 | Healthy                                               | Usual culprit                                            | Fix in        |
-| -------------------- | ----------------------------------------------------- | -------------------------------------------------------- | ------------- |
-| Memory pressure      | `normal`; rank by footprint, not RSS                  | the compressor holding a VM's guest memory               | §1            |
-| VM memory cap        | ≤ half of host RAM                                    | OrbStack/Docker defaults                                 | §2            |
-| Simulators           | only sims a running build uses; under 6 GB footprint  | test pipelines that boot a device per run, never shut it | §2            |
-| Sim wallpaper caches | under 5 GB across devices                             | iOS 27 keeps ~300 MB of snapshots per boot, never evicts | §2, `sims`    |
-| Thermal              | no CPU speed limit or thermal pressure                | sustained load                                           | find the load |
-| Sleep / wake         | no thermal sleeps; forced ones named (often the user) | heat; a script calling `pmset sleepnow`                  | §5, `sleeps`  |
+| Area                  | Healthy                                                     | Usual culprit                                            | Fix in        |
+| --------------------- | ----------------------------------------------------------- | -------------------------------------------------------- | ------------- |
+| Memory pressure       | `normal`; rank by footprint, not RSS                        | the compressor holding a VM's guest memory               | §1            |
+| VM memory cap         | ≤ half of host RAM                                          | OrbStack/Docker defaults                                 | §2            |
+| Simulators            | only sims a running build uses; under 6 GB footprint        | test pipelines that boot a device per run, never shut it | §2            |
+| Deleted-app leftovers | no login item, launch item or privacy grant without its app | apps dragged to the Trash                                | §7, `stale`   |
+| Sim wallpaper caches  | under 5 GB across devices                                   | iOS 27 keeps ~300 MB of snapshots per boot, never evicts | §2, `sims`    |
+| Thermal               | no CPU speed limit or thermal pressure                      | sustained load                                           | find the load |
+| Sleep / wake          | no thermal sleeps; forced ones named (often the user)       | heat; a script calling `pmset sleepnow`                  | §5, `sleeps`  |
 
 ---
 
@@ -351,6 +352,7 @@ while it runs (SQLite samples + full-tree spike dumps under
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py servers               # dev servers: port, age, RSS+swap, branch served
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sleeps --since 24h    # macOS: why it slept, who asked for it
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sims [--prune]        # macOS: simulator wallpaper caches (doctor-macos.md §2)
+~/.claude/skills/machine-doctor/tools/machine_doctor.py stale                 # macOS: login/launch items and privacy grants of deleted apps (doctor-macos.md §7)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py watch --prune-sims 10m  # also clear shut-down sims' wallpaper caches every 10 min
 ```
 
