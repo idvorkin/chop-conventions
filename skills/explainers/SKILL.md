@@ -69,7 +69,7 @@ is the reference: prose + diagrams + embedded shell transcripts +
   scripts/               reproducible scenarios if the topic has runnable demos
   diagrams/              *.puml source + *.svg rendered output
   .github/workflows/     only if Tier 2 or using Surge; Tier 1 + legacy Pages needs none
-  justfile               serve, build-diagrams, deploy-check, open-live
+  justfile               serve, build-diagrams, rebuild-transcripts, open-live
   .nojekyll              (Tier 1 only — disables Pages' Jekyll pass)
   .gitignore             runs/, _*, anything per-run
 ```
@@ -110,7 +110,7 @@ High-level checklist:
 - **Plain HTML unless proven otherwise.** Ship something static before
   reaching for a build step.
 - **One page, one URL, one repo.** No npm unless you need it.
-- **Scenarios are runnable.** If you can't `./run-all.sh` the demos, the
+- **Scenarios are runnable.** If you can't `just rebuild-transcripts`, the
   explainer isn't self-sufficient.
 - **Shared footer.** Every explainer ends with a footer linking back to
   the source repo, this skill, and `idvork.in/explainers`. Baked into
