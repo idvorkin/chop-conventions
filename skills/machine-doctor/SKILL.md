@@ -147,7 +147,7 @@ sysctl vm.swapusage
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py report --mem --since 6h
 ```
 
-Flag Linux if available memory is under 500MB; flag macOS on pressure warn or
+Flag Linux if MemAvailable is under 10% of RAM; flag macOS on pressure warn or
 critical. On macOS rank by footprint (`top`'s MEM), not RSS — RSS hides
 compressed memory, which is exactly where a VM's guest memory ends up. If the
 top footprint is a VM (OrbStack Helper, Docker), go to
@@ -193,7 +193,7 @@ nproc  # cores allocated to the VM
 **Layer 2 — In-VM watchdog:** `~/bin/cpu-watchdog.sh` polls `top` and attaches `cpulimit` to runaway processes.
 
 ```bash
-pgrep -af 'bin/cpu-watchdog.sh$' >/dev/null && echo ok || echo MISSING
+pgrep -f 'bin/cpu-watchdog.sh$' >/dev/null && echo ok || echo MISSING
 tail -1 /tmp/cpu-watchdog.log 2>/dev/null
 ```
 

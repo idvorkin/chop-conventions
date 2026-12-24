@@ -238,7 +238,7 @@ done | sort -nr | head -20 | awk -F'\t' '{printf "%6.1f GB  %s\n", $1/1048576, $
 
 Before deleting:
 
-- **Skip worktrees with a build in progress.** Check `pgrep -af xcodebuild` and
+- **Skip worktrees with a build in progress.** Check `pgrep -x xcodebuild` and
   `lsof +D <dir>`; deleting a live build's folder breaks the build.
 - **Then remove the worktrees themselves.** Worktrees on branches that are
   fully merged into main are the real hog, and pruning them takes their build
