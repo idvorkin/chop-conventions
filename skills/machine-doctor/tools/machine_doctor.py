@@ -701,7 +701,7 @@ def collect_facts(
             for d in md_sims.read_devices()
             if d.poster_kb
         }
-        facts.stale_items, _ = md_stale.read_stale(_run)
+        facts.stale_items, facts.stale_unchecked = md_stale.read_stale(_run)
         facts.sim_mem_kb = sum(p.rss_kb for p in procs if p.app == "iOS Simulator")
 
     facts.cmdlines = {pid: _cmdline(pid) for pid in _pids_named("gc")}

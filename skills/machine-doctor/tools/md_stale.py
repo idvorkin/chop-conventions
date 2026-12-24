@@ -24,10 +24,36 @@ LAUNCH_DIRS = (
 TCC_DB = Path("/Library/Application Support/com.apple.TCC/TCC.db")
 APP_DIRS = (Path("/Applications"), Path("~/Applications").expanduser())
 # A program under one of these came from an app or package the user can see.
-OWNED_ROOTS = (*APP_DIRS, Path("/opt/homebrew"), Path("/System"))
+OWNED_ROOTS = (
+    *APP_DIRS,
+    *map(
+        Path,
+        (
+            "/opt/homebrew",
+            "/usr/local/Cellar",  # Homebrew on Intel
+            "/usr/local/opt",
+            "/System",
+            "/bin",
+            "/sbin",
+            "/usr/bin",
+            "/usr/sbin",
+            "/usr/libexec",
+        ),
+    ),
+)
+# These run something else, which is what matters: `/bin/sh -c /x/job` is /x/job.
+INTERPRETERS = frozenset(
+    "bash dash env node osascript perl python python3 ruby sh zsh".split()
+)
 # Installed on purpose, but not as an app or a Homebrew package.
 KNOWN_VENDORS = frozenset(
-    {"com.idvorkin", "local.machine-doctor", "com.kunchenguid", "dev.orbstack"}
+    {
+        "com.cockpit",
+        "com.idvorkin",
+        "com.kunchenguid",
+        "dev.orbstack",
+        "local.machine-doctor",
+    }
 )
 TCC_BUNDLE_ID, TCC_PATH = 0, 1  # access.client_type
 TCC_DENIED = 0  # access.auth_value
@@ -67,11 +93,15 @@ Run = Callable[[list[str]], str]
 
 @dataclass(frozen=True)
 class StaleItem:
-    kind: (
-        str  # login item, launch item, cron job, rogue, files, privacy grant or denial
-    )
+    # login item, launch item, cron job, rogue, files, privacy grant or denial
+    kind: str
     name: str
     detail: str
+    short: str = ""  # for one-line summaries; "" means the end of `name`
+
+    @property
+    def label(self) -> str:
+        return self.short or Path(self.name).name
 
 
 def path_gone(path: str) -> bool:
@@ -88,6 +118,30 @@ def path_gone(path: str) -> bool:
         return False
 
 
+def real_program(args: list[str]) -> str:
+    """What a command line really runs: the script, not the shell or Python that
+    runs it. The interpreter itself when the script can't be made out."""
+    if not args:
+        return ""
+    if Path(args[0]).name in INTERPRETERS:
+        for arg in args[1:]:
+            if arg.startswith("-"):
+                continue
+            try:
+                word = next(iter(shlex.split(arg)), "")
+            except ValueError:
+                word = ""
+            return word if word.startswith("/") else args[0]
+    return args[0]
+
+
+def owned(program: str) -> bool:
+    """An app, a Homebrew package or macOS has it. A bare interpreter is not
+    owned: nobody could say what it runs."""
+    p = Path(program)
+    return p.name not in INTERPRETERS and any(p.is_relative_to(r) for r in OWNED_ROOTS)
+
+
 def _launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
     """(plist path, label, program or "") of each launch item that can be read."""
     for path in (p for d in dirs if d.is_dir() for p in sorted(d.glob("*.plist"))):
@@ -98,10 +152,11 @@ def _launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
             continue  # unreadable is not evidence that it is stale
         if not isinstance(plist, dict) or "BundleProgram" in plist:
             continue
-        program = plist.get("Program") or next(
-            iter(plist.get("ProgramArguments") or []), ""
-        )
-        yield path, str(plist.get("Label") or path.stem), program
+        raw = plist.get("ProgramArguments")
+        args = [str(a) for a in raw] if isinstance(raw, list) else []
+        if plist.get("Program"):
+            args = [str(plist["Program"]), *args[1:]]
+        yield path, str(plist.get("Label") or path.stem), real_program(args)
 
 
 def stale_launch_items(dirs: tuple[Path, ...] = LAUNCH_DIRS) -> list[StaleItem]:
@@ -141,32 +196,31 @@ def rogue_launch_items(
         for path, label, program in _launch_programs(dirs)
         if Path(program).is_absolute()
         and not path_gone(program)
-        and not any(Path(program).is_relative_to(r) for r in OWNED_ROOTS)
+        and not owned(program)
         and vendor(label) not in owners
     ]
 
 
 def cron_items(crontab: str) -> list[StaleItem]:
     """The user's cron jobs that run a program nobody owns, or one that is gone.
-    Installers add these too, and neither Login Items nor launchctl shows them."""
+    Installers add these too, and neither Login Items nor launchctl shows them.
+    A line that starts with a relative command (`cd /x && ./y`) is not judged."""
     out = []
     for line in crontab.splitlines():
         if line.lstrip().startswith("#"):
             continue
         fields = line.split(None, 1 if line.lstrip().startswith("@") else 5)
         try:
-            program = shlex.split(fields[-1])[0]
+            program = real_program(shlex.split(fields[-1]))
         except (IndexError, ValueError):
             continue
+        short = f"cron: {Path(program).name}"
         if not Path(program).is_absolute():
             continue  # also skips NAME=value lines
         if path_gone(program):
-            out.append(StaleItem("cron job", line.strip(), f"missing {program}"))
-        elif not any(
-            Path(program).is_relative_to(r)
-            for r in (*OWNED_ROOTS, Path("/usr/bin"), Path("/bin"))
-        ):
-            out.append(StaleItem("rogue", line.strip(), f"cron runs {program}"))
+            out.append(StaleItem("cron job", line.strip(), f"missing {program}", short))
+        elif not owned(program):
+            out.append(StaleItem("rogue", line.strip(), f"cron runs {program}", short))
     return out
 
 

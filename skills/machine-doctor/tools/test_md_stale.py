@@ -112,6 +112,55 @@ PATH=/usr/bin
             ["Caches/com.dead", "Caches/com.dead.ShipIt", "Preferences/com.dead.plist"],
         )
 
+    def test_real_program_looks_through_interpreters(self) -> None:
+        for args, expected in (
+            ([], ""),
+            (["/x/job", "-c"], "/x/job"),
+            (["/bin/sh", "-c", "/x/job --now"], "/x/job"),
+            (["/opt/homebrew/bin/python3", "-u", "/x/job.py"], "/x/job.py"),
+            (["/bin/sh", "-c", "cd /x && ./job"], "/bin/sh"),
+            (["/bin/sh", "-c", "echo it's"], "/bin/sh"),
+        ):
+            self.assertEqual(md_stale.real_program(args), expected, args)
+
+    def test_a_script_behind_a_shell_is_judged_as_the_script(self) -> None:
+        shell = ["/bin/sh", "-c"]
+        gone = self.plist("a-gone", {"ProgramArguments": [*shell, "/no/such/job"]})
+        self.plist("b-live", {"ProgramArguments": [*shell, str(self.live)]})
+        vague = self.plist("c-vague", {"ProgramArguments": [*shell, "cd /x && ./y"]})
+        self.assertEqual(
+            [(i.name, i.detail) for i in md_stale.stale_launch_items((self.dir,))],
+            [(gone, "missing /no/such/job")],
+        )
+        self.assertEqual(
+            [i.detail for i in md_stale.rogue_launch_items((self.dir,), ())],
+            [f"runs {self.live}", "runs /bin/sh"],
+        )
+        self.assertTrue(vague)
+
+    def test_odd_plist_values_do_not_crash_the_check(self) -> None:
+        self.plist("a-number", {"ProgramArguments": [5]})
+        self.plist("b-string", {"ProgramArguments": "/bin/ls"})
+        found = md_stale.stale_launch_items((self.dir,))
+        self.assertEqual([i.detail for i in found], ["names no program"])
+        self.assertEqual(md_stale.rogue_launch_items((self.dir,), ()), [])
+
+    def test_homebrew_on_intel_is_owned_but_not_all_of_usr_local(self) -> None:
+        self.assertTrue(md_stale.owned("/usr/local/opt/borders/bin/borders"))
+        self.assertFalse(md_stale.owned("/usr/local/podman/helper"))
+
+    def test_a_cron_job_is_named_by_its_program(self) -> None:
+        jobs = f"0 10 * * * {self.live} >/tmp/x.log 2>&1"
+        [finding] = stale_item_findings(
+            HostFacts(stale_items=md_stale.cron_items(jobs))
+        )
+        self.assertIn("(cron: live)", finding.message)
+
+    def test_a_check_that_could_not_run_is_a_note(self) -> None:
+        [finding] = stale_item_findings(HostFacts(stale_unchecked=["privacy grants"]))
+        self.assertEqual(finding.severity, "note")
+        self.assertIn("privacy grants not checked", finding.message)
+
     def test_trash_counts_as_gone(self) -> None:
         trashed = self.dir / ".Trash" / "Old.app"
         trashed.mkdir(parents=True)

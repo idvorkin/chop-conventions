@@ -97,6 +97,9 @@ class HostFacts:
     sim_posters_kb: dict[str, int] = field(default_factory=dict)  # sim name -> KB
     sim_mem_kb: int = 0  # macOS: footprint of everything under CoreSimulator
     stale_items: list[StaleItem] = field(default_factory=list)  # macOS
+    stale_unchecked: list[str] = field(
+        default_factory=list
+    )  # checks that could not run
 
 
 def classify_dolt(cwd: str) -> str:
@@ -400,12 +403,20 @@ def stale_item_findings(facts: HostFacts) -> list[Finding]:
     """Leftovers of deleted apps. A denial gives nothing access and files only
     take space, so neither is counted; `stale` still lists them."""
     out: list[Finding] = []
-    rogue = [os.path.basename(i.name) for i in facts.stale_items if i.kind == "rogue"]
+    if facts.stale_unchecked:
+        out.append(
+            Finding(
+                "note",
+                f"leftovers of deleted apps: {' and '.join(facts.stale_unchecked)} "
+                "not checked, no permission to read them",
+            )
+        )
+    rogue = [i.label for i in facts.stale_items if i.kind == "rogue"]
     if rogue:
         out.append(
             Finding(
                 "warn",
-                f"{len(rogue)} background programs that no installed app or Homebrew "
+                f"{len(rogue)} background program{'s' * (len(rogue) > 1)} that no installed app or Homebrew "
                 f"package owns ({', '.join(rogue)}) — `machine_doctor.py stale`",
             )
         )
@@ -416,7 +427,7 @@ def stale_item_findings(facts: HostFacts) -> list[Finding]:
     ]
     if not items:
         return out
-    names = list(dict.fromkeys(os.path.basename(i.name) for i in items))
+    names = list(dict.fromkeys(i.label for i in items))
     shown = ", ".join(names[:5]) + (", …" if len(names) > 5 else "")
     s = "" if len(items) == 1 else "s"
     return [
@@ -424,7 +435,7 @@ def stale_item_findings(facts: HostFacts) -> list[Finding]:
         Finding(
             "warn",
             f"{len(items)} leftover{s} of deleted apps in login items, launch "
-            f"items or privacy grants ({shown}) — `machine_doctor.py stale` lists them",
+            f"items, cron jobs or privacy grants ({shown}) — `machine_doctor.py stale` lists them",
         ),
     ]
 

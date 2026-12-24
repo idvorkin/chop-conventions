@@ -352,6 +352,10 @@ keep one, add its vendor to `KNOWN_VENDORS` in `tools/md_stale.py`. Before remov
 one, look for its data too: VM images can be tens of GB. Cron jobs are checked the same
 way: `lume` had one, and neither Login Items nor `launchctl` shows them.
 
+Ownership is judged by name: a background program whose label shares its first two parts with
+an installed app (`com.google.…`) counts as that app's. Something hiding on purpose can pick such
+a label, so this is a tidiness check, not a malware scan.
+
 **Ask first, and check that the item is really dead.** A missing program can also
 mean a script that moved or a branch that was never merged; then restore it instead.
 
@@ -375,6 +379,6 @@ open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Pri
 folders named after the app (`Application Support/Arc`); only bundle IDs are matched.
 
 `tccutil` only works while the app is installed, so **reset an app's grants before
-deleting it**. Registering an empty stand-in app with
-the same bundle ID does not help `tccutil` either (tried on macOS 27). `sudo sfltool dumpbtm` prints macOS's own record of background items;
-it shows home folders as `/Users/<uid>/…`, which does not mean the path is missing.
+deleting it**. Registering an empty stand-in app with the same bundle ID does not help
+`tccutil` either (tried on macOS 27). `sudo sfltool dumpbtm` prints macOS's own record of
+background items; it shows home folders as `/Users/<uid>/…`, which does not mean the path is missing.
