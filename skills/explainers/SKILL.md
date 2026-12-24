@@ -107,8 +107,10 @@ Then look at pictures of the whole page at 390 and at 1280, screen by screen, an
 - **Private first.** Show it on a local or private address. A public repo or GitHub Pages waits for a yes.
 - Start from [`templates/plain-html/`](templates/plain-html/) for the folders, `justfile` and footer, not for its look. GitHub
   Pages serves `main` as it is. Move to Vite and React only when plain JavaScript can't hold the interaction.
-- **Readers can comment.** Every public explainer loads
-  `<script src="https://idvorkin-ai-tools.github.io/assets/annotate.js" defer></script>`. Check that its buttons cover nothing at 390.
+- **Readers can comment, and the owner can talk to it.** Every explainer, private ones too, loads
+  `<script src="https://idvorkin-ai-tools.github.io/assets/annotate.js" defer></script>`. Readers get comments. Send the owner
+  the https address with `?annotate=1`: that adds Chat and Talk to Larry (plain http gets no microphone). Check that the buttons
+  cover nothing at 390.
 - The footer names the sources and the date they were checked, says the page is unofficial if it explains somebody else's work,
   and links the repo and [idvork.in/explainers](https://idvork.in/explainers). Add the page to that list.
 
