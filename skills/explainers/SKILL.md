@@ -68,7 +68,8 @@ add a passage on where it breaks down: if it would mislead a reader, choose a be
 - **From the subject.** Take the palette, the lead picture and the typeface from its real materials and places. Look at the last
   two or three explainers you or the repo made, and share neither palette nor lead picture with them. Avoid the two reflexes:
   cream with rust, and near-black with neon.
-- **The first screen makes one point, in one look,** at 390 wide too. Four things on it and no more: the headline across the
+- **The first screen makes one point, in one look,** at 390 wide too, and at 390 × 664 with the comment bar
+  on. Four things on it and no more: the headline across the
   full width, one or two short lines under it (25 words), one picture, one control.
   - **The headline uses the subject's own name** and says what is happening to it. A stranger should know what the page is
     about before reading the second line. "Why the world is retiring the leap second" does that; "The planet runs late" has to be
