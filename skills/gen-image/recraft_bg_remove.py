@@ -50,8 +50,6 @@ USER_PATH = "/users/me"
 # These are pre-flight checks so we fail fast with a clear error rather
 # than waiting for the API to reject and burning a round-trip.
 MAX_FILE_BYTES = 5 * 1024 * 1024
-MIN_DIM_PX = 256
-MAX_DIM_PX = 4096
 SUPPORTED_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 # Output sanity threshold. Recraft sometimes returns a tiny payload on
