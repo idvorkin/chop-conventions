@@ -73,6 +73,16 @@ On iOS the system colours are for icons, outlines, tints and stock controls. As 
 - **Chips:** a chip is a button (a filter, a choice), 32 tall with a 44 tap area, tinted when on. Keep chips
   in one row that scrolls inside its own box, so their tap areas don't overlap. A topic, type or priority you can't
   tap is plain grey text on the second line.
+- **A box shows its result.** A card, tile or closed fold says its answer ("3 waiting, oldest 2 days"), not just a name
+  and a button to go and find out. Zero is an answer too, and a count says what period it covers. A tap is for the
+  detail.
+- **Numbers don't mix.** What needs the person and what is already done are two counts: "1 open, 4 merged", never "5".
+- **Titles get two lines** before they are cut, never one.
+- **Failure looks like failure.** A list that couldn't load says so in red, in place. It never looks empty, and old data
+  never looks fresh.
+- **Missing is left out; doubtful is marked.** No dash or blank chip for a value nobody has. An estimate shows as `~9.3`.
+- **Only real links look tappable,** and a control the device can't deliver isn't drawn.
+- **The person's place survives a refresh:** open folds, choices and half-typed words stay.
 - **Private things:** a lock beside the title, with the word "Private" for screen readers.
 
 ## Taste
@@ -114,4 +124,5 @@ picture.
 | Chips act                | [Material, Chips](https://m3.material.io/components/chips/guidelines)                                                                                                                                                                                                                   |
 
 House choices, with no outside source: the corner sizes, 24 between groups, the colour jobs, the one-line header, five
-tabs, 32-tall chips, the lock, and everything under Taste.
+tabs, 32-tall chips, the lock, the rules from "A box shows its result" to "The person's place survives", and
+everything under Taste.
