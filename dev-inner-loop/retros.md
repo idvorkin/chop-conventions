@@ -44,7 +44,7 @@ git log --since="1 week ago" --oneline | wc -l
 The goal is to understand what went wrong and find **improvements**, not just count issues. Use subagents to read the raw logs and examine actual user-agent interactions.
 
 ```text
-Use the Task tool with subagent_type="general-purpose" to analyze ~/.claude/history.jsonl:
+Use the Agent tool with subagent_type="general-purpose" to analyze ~/.claude/history.jsonl:
 - Read raw conversation logs to understand what actually happened
 - Find friction moments: where did the user correct the agent? What did Claude do wrong?
 - Look at Claude's actual responses before corrections to understand root causes

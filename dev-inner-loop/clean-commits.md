@@ -12,10 +12,9 @@ If something is changed, propose committing it by itself.
 E.g.
 
 ```
-git stash # store other changes
-git add file_to_change
+# start with no uncommitted edits to file_to_change
 prek run --files file_to_change
-git add file_to_change  # if it was changed
+git add file_to_change  # if the hooks changed it
 git commit -m "chore: apply formatting to file_to_change"
 ```
 
