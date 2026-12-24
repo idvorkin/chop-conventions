@@ -25,7 +25,7 @@ The page keeps the kinds apart in plain words beside the claim, and never lets t
 
 ## 2. Write it before you design it
 
-**One leading idea, as a sentence.** It is the headline: something a reader could repeat or argue with. "Being right is not
+**One leading idea, as a sentence.** It is what the page argues, and the headline if a stranger would understand it cold: something a reader could repeat or argue with. "Being right is not
 enough", not "Claude's constitution, explained". The subject's name goes in the line under it.
 
 **Then the headings, before any text.** Each says what its section shows. Read alone and in order, they tell the whole story. If
@@ -67,9 +67,16 @@ and where it stops being true.
 - **From the subject.** Take the palette, the lead picture and the typeface from its real materials and places. Look at the last
   two or three explainers you or the repo made, and share neither palette nor lead picture with them. Avoid the two reflexes:
   cream with rust, and near-black with neon.
-- **Something to play with above the fold,** at 390 wide too: a headline that fills the width, one or two short lines under it (25 words), and
-  one control that shows the leading idea. A stranger gets it in five seconds with no legend to decode. It starts at the
-  surprising moment, with room to move, works by touch and keyboard, and says what changed in words.
+- **The first screen makes one point, in one look,** at 390 wide too. Four things on it and no more: the headline across the
+  full width, one or two short lines under it (25 words), one picture, one control.
+  - **The headline uses the subject's own name** and says what is happening to it. A stranger should know what the page is
+    about before reading the second line. "Why the world is retiring the leap second" does that; "The planet runs late" has to be
+    explained. If the leading idea only makes sense after the page, keep it for the line below or for the end.
+  - **Show the strange thing itself, large,** not a picture that stands for it: a clock that reads 23:59:60, not the Earth
+    inside a pocket watch. If it needs labels or a legend, it is the wrong picture for this screen.
+  - **The control does one thing in one touch** and shows the surprise at once: a button, or a choice of two or three. A slider
+    that first has to be explained goes further down the page.
+  - It works by touch and keyboard, and says what changed in words.
 - **Colour all the way down.** Give each section its own full-width ground from the palette, light and dark in turn, and at most
   two in a row alike. Vary the layout as well: full-width stage, off-centre pair, list, quiet page of text. At 1280 no
   section leaves half its width empty, and the last screen looks as cared-for as the first.
