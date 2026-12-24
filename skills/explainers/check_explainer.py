@@ -3,7 +3,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["playwright==1.58.0", "pillow"]
 # ///
-"""Check what reading an explainer page can't: quotations, links, text over pictures.
+"""Check what reading an explainer page can't: quotations, links, text over pictures, pictures over text.
 
     check_explainer.py <site>/index.html [--source URL=FILE]... [--no-look]
 
@@ -236,6 +236,15 @@ LINES_JS = r"""
   return out;
 }
 """
+# Pictures lying across a line of text. Meant that way? Put data-with-text on the picture.
+COVERED_JS = r"""
+(lines) => [...document.querySelectorAll('img:not([data-with-text]), video:not([data-with-text])')].flatMap((el) => {
+  if (!el.checkVisibility({opacityProperty: true, visibilityProperty: true})) return [];
+  const r = el.getBoundingClientRect(), box = [r.left + scrollX, r.top + scrollY, r.right + scrollX, r.bottom + scrollY];
+  const hit = lines.find(({box: b}) => Math.min(b[2], box[2]) - Math.max(b[0], box[0]) > 2 && Math.min(b[3], box[3]) - Math.max(b[1], box[1]) > 2);
+  return hit ? [`${(el.currentSrc || el.src).split('/').pop().slice(0, 40)} is on "${hit.text}"`] : [];
+})
+"""
 HIDE_TEXT = """*, *::before, *::after { color: transparent !important; text-shadow: none !important;
   -webkit-text-fill-color: transparent !important; -webkit-text-stroke: 0 !important;
   text-decoration-color: transparent !important; caret-color: transparent !important; transition: none !important }
@@ -280,6 +289,10 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+# Phone, iPad upright, iPad on its side, computer.
+WIDTHS = ((390, 844), (834, 1194), (1024, 768), (1280, 800))
+
+
 def look(file: Path) -> list[str]:
     from PIL import Image
     from playwright.sync_api import sync_playwright
@@ -293,7 +306,7 @@ def look(file: Path) -> list[str]:
     url = f"http://127.0.0.1:{server.server_port}/{file.name}"
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for width, height in ((390, 844), (1280, 800)):
+        for width, height in WIDTHS:
             page = browser.new_page(
                 viewport={"width": width, "height": height}, reduced_motion="reduce"
             )
@@ -310,6 +323,7 @@ def look(file: Path) -> list[str]:
             if wide > width:
                 bad.append(f"{width}: scrolls sideways, {wide} px wide")
             lines = page.evaluate(LINES_JS)
+            bad += [f"{width}: {c}" for c in page.evaluate(COVERED_JS, lines)]
             page.add_style_tag(content=HIDE_TEXT)
             page.wait_for_timeout(200)
             shot = Image.open(io.BytesIO(page.screenshot(full_page=True))).convert(

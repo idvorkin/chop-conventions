@@ -95,7 +95,24 @@ def test_look_sees_text_over_a_neighbouring_picture(tmp_path: Path) -> None:
     file = tmp_path / "index.html"
     file.write_text(PICTURE)
     bad = check_explainer.look(file)
-    assert len(bad) == 2  # one per width
+    assert len(bad) == len(check_explainer.WIDTHS)
     assert all("Dark on a dark" in b for b in bad)
     file.write_text(PICTURE + '<div style="width: 900px">wide</div>')
     assert "390: scrolls sideways, 900 px wide" in check_explainer.look(file)
+
+
+@pytest.mark.slow
+def test_look_sees_a_picture_on_top_of_text(tmp_path: Path) -> None:
+    file = tmp_path / "index.html"
+    # Clear of the text on a phone and a computer, across it on an iPad.
+    markup = """<!doctype html><meta name="viewport" content="width=device-width"><style>
+body { margin: 0; color: #000 } p { width: 700px; max-width: 100% }
+img { display: block; width: 90px; height: 90px }
+@media (min-width: 801px) { img { position: absolute; top: 0; right: 200px } }</style>
+<p>A line of words long enough to reach well across the page on a wide screen, and then on to the next line.</p>
+<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="">"""
+    file.write_text(markup)
+    covered = [b for b in check_explainer.look(file) if " is on " in b]
+    assert [b.split(":")[0] for b in covered] == ["834"]
+    file.write_text(markup.replace("<img", "<img data-with-text"))
+    assert not [b for b in check_explainer.look(file) if " is on " in b]
