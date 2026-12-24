@@ -108,6 +108,7 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | `outline-editor`         | machine | Drag-and-drop outline page for restructuring posts/docs (contents tree + cards, sends the arrangement back)          |
 | `pr-hygiene`             | machine | Surface open PRs with unaddressed review feedback (filters CodeRabbit/CI noise)                                      |
 | `showboat`               | machine | Create executable demo documents with screenshots                                                                    |
+| `ui-design`              | machine | Shared UI rules as numbers for web and iOS, plus a phone-width page checker                                          |
 | `up-to-date`             | machine | Sync git repo with upstream                                                                                          |
 | `walk-the-store`         | machine | Test every implemented story in `docs/stories` (nightly or on demand): per-story green/red/untestable, diff, beads   |
 | `yolo`                   | machine | What `--dangerously-skip-permissions` does and does not bypass                                                       |
