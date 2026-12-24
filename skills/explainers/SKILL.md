@@ -25,8 +25,9 @@ The page keeps the kinds apart in plain words beside the claim, and never lets t
 
 ## 2. Write it before you design it
 
-**One leading idea, as a sentence.** It is what the page argues, and the headline if a stranger would understand it cold: something a reader could repeat or argue with. "Being right is not
-enough", not "Claude's constitution, explained". The subject's name goes in the line under it.
+**One leading idea, as a sentence** a reader could repeat or argue with: "Being right is not enough", not "Claude's
+constitution, explained". It is what the whole page argues. It is also the headline if a stranger would understand it cold; if
+not, the headline says plainly what is happening to the subject, and the idea goes in the line under it.
 
 **Then the headings, before any text.** Each says what its section shows. Read alone and in order, they tell the whole story. If
 they don't, the text can't save it. Open from what the reader already knows, and back up further than feels necessary.
