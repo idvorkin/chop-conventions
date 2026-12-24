@@ -17,3 +17,7 @@ Copyright Google LLC. Licensed under the Apache License 2.0; the full text is in
   the white ground for every figure, the picture script (`gen-image` does that), and the ban on dashes.
 - **Added:** everything about long text, the leading idea, notes with measured, claimed and disputed kept apart, quotations and
   their checker, the analogy's limits, labels on AI-made pictures, comments, and showing the page privately first.
+
+The step-through (`templates/step-through.html` and its paragraph in `SKILL.md`) takes its idea, one event per step with the
+reason in the caption, from [nicobailon/visual-explainer](https://github.com/nicobailon/visual-explainer) (MIT). The code and the
+words are our own.

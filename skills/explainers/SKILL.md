@@ -51,6 +51,11 @@ they don't, the text can't save it. Open from what the reader already knows, and
 If you were given a length, that replaces the last row. Over it, cut the weakest section, or put the detail in a `<details>` whose summary says what is inside. Explain a new
 word in the sentence that first uses it, and use one word for one thing all the way through.
 
+**A process gets a step-through.** When the subject happens in an order (a request, a law being passed, a cell dividing), let
+the reader press Next through it: one event per step, 4 to 8 steps, something in the drawing changes at each, and the caption
+says what happened and **because** of what. Read without the drawing, the captions still tell the story. Start from
+[`templates/step-through.html`](templates/step-through.html). It never plays by itself.
+
 **The analogy.** Use one, drawn from the subject, and carry it down the page. Say out loud whose it is (yours or the source's)
 and where it stops being true.
 
@@ -106,6 +111,9 @@ Then look at pictures of the whole page at 390 and at 1280, screen by screen, an
   `<script src="https://idvorkin-ai-tools.github.io/assets/annotate.js" defer></script>`. Check that its buttons cover nothing at 390.
 - The footer names the sources and the date they were checked, says the page is unofficial if it explains somebody else's work,
   and links the repo and [idvork.in/explainers](https://idvork.in/explainers). Add the page to that list.
+
+What this skill rests on, and when each source was last checked: [`references.md`](references.md). Before a big change here, or
+when a row's date has passed, check it again.
 
 Kinds of explainer with a repo to look at for each, runnable demos, hosting: [`methodology.md`](methodology.md).
 
