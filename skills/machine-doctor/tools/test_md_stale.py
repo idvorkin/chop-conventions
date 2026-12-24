@@ -92,6 +92,26 @@ PATH=/usr/bin
         )
         self.assertEqual(md_stale.cron_items(""), [])
 
+    def test_leftover_files_match_the_bundle_id_only(self) -> None:
+        for name in (
+            "Caches/com.dead",
+            "Caches/com.dead.ShipIt",
+            "Caches/com.deadline",
+            "Preferences/com.dead.plist",
+        ):
+            (self.dir / name).mkdir(parents=True)
+        grants = [
+            StaleItem("privacy grant", "com.dead", "Accessibility"),
+            StaleItem("privacy grant", "/no/such/bin", "ListenEvent"),
+        ]
+        self.assertEqual(
+            [
+                str(Path(i.name).relative_to(self.dir))
+                for i in md_stale.leftover_files(grants, self.dir)
+            ],
+            ["Caches/com.dead", "Caches/com.dead.ShipIt", "Preferences/com.dead.plist"],
+        )
+
     def test_trash_counts_as_gone(self) -> None:
         trashed = self.dir / ".Trash" / "Old.app"
         trashed.mkdir(parents=True)

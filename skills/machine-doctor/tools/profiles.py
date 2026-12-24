@@ -397,8 +397,8 @@ def sim_findings(facts: HostFacts) -> list[Finding]:
 
 
 def stale_item_findings(facts: HostFacts) -> list[Finding]:
-    """Leftovers of deleted apps. A denial gives nothing access, so it is not
-    counted; `stale` still lists it."""
+    """Leftovers of deleted apps. A denial gives nothing access and files only
+    take space, so neither is counted; `stale` still lists them."""
     out: list[Finding] = []
     rogue = [os.path.basename(i.name) for i in facts.stale_items if i.kind == "rogue"]
     if rogue:
@@ -409,7 +409,11 @@ def stale_item_findings(facts: HostFacts) -> list[Finding]:
                 f"package owns ({', '.join(rogue)}) — `machine_doctor.py stale`",
             )
         )
-    items = [i for i in facts.stale_items if i.kind not in ("privacy denial", "rogue")]
+    items = [
+        i
+        for i in facts.stale_items
+        if i.kind not in ("privacy denial", "rogue", "files")
+    ]
     if not items:
         return out
     names = list(dict.fromkeys(os.path.basename(i.name) for i in items))

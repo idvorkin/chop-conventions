@@ -1279,11 +1279,11 @@ def _build_app() -> "typer.Typer":
             raise t.Exit(2)
         items, skipped = md_stale.read_stale(_run)
         for i in items:
-            mark = NOTE if i.kind == "privacy denial" else WARN
+            mark = NOTE if i.kind in ("privacy denial", "files") else WARN
             print(f"{mark} {i.kind:<15} {i.name} — {i.detail}")
         for name in skipped:
             print(f"{NOTE} {name}: not checked, no permission to read them")
-        if any(i.kind != "privacy denial" for i in items):
+        if any(i.kind not in ("privacy denial", "files") for i in items):
             print("\nfixes: doctor-macos.md §7")
             raise t.Exit(1)
         if not skipped:

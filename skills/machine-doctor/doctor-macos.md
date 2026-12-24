@@ -363,6 +363,18 @@ mean a script that moved or a branch that was never merged; then restore it inst
 | Grant, app gone       | System Settings → Privacy & Security → the category → select it → `−`                      |
 | Grant, app still here | `tccutil reset <service> <bundle-id>`; it fails with "No such bundle identifier" once gone |
 
+**macOS 27 has no page called Accessibility**: it is now _Device Control and Data Access_.
+Open it directly, since it is hard to find:
+
+```bash
+open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+```
+
+**Files** the app left in `~/Library` are listed too. Move them to a dated folder in
+`~/.Trash` rather than deleting: browsers keep logins and history there. Look by hand for
+folders named after the app (`Application Support/Arc`); only bundle IDs are matched.
+
 `tccutil` only works while the app is installed, so **reset an app's grants before
-deleting it**. `sudo sfltool dumpbtm` prints macOS's own record of background items;
+deleting it**. Registering an empty stand-in app with
+the same bundle ID does not help `tccutil` either (tried on macOS 27). `sudo sfltool dumpbtm` prints macOS's own record of background items;
 it shows home folders as `/Users/<uid>/…`, which does not mean the path is missing.

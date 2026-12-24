@@ -32,6 +32,18 @@ KNOWN_VENDORS = frozenset(
 TCC_BUNDLE_ID, TCC_PATH = 0, 1  # access.client_type
 TCC_DENIED = 0  # access.auth_value
 
+LIBRARY = Path("~/Library").expanduser()
+LIBRARY_DIRS = (
+    "Application Support",
+    "Caches",
+    "Containers",
+    "HTTPStorages",
+    "Logs",
+    "Preferences",
+    "Saved Application State",
+    "WebKit",
+)
+
 LOGIN_ITEMS_JXA = """
 JSON.stringify(Application("System Events").loginItems().map(i => {
   let p = null; try { p = i.path() } catch (e) {}
@@ -55,7 +67,9 @@ Run = Callable[[list[str]], str]
 
 @dataclass(frozen=True)
 class StaleItem:
-    kind: str  # login item, launch item, cron job, rogue, privacy grant or denial
+    kind: (
+        str  # login item, launch item, cron job, rogue, files, privacy grant or denial
+    )
     name: str
     detail: str
 
@@ -203,6 +217,20 @@ def stale_grants(run: Run, db: Path = TCC_DB) -> list[StaleItem] | None:
     return out
 
 
+def leftover_files(grants: list[StaleItem], library: Path = LIBRARY) -> list[StaleItem]:
+    """What the apps behind dead privacy entries left in ~/Library. Only names
+    that start with the bundle ID: folders named after the app (`Arc`, `Kap`)
+    could be anyone's, so those are left to a person."""
+    ids = {g.name for g in grants if not g.name.startswith("/")}
+    return [
+        StaleItem("files", str(path), f"left by {bundle_id}")
+        for bundle_id in sorted(ids)
+        for sub in LIBRARY_DIRS
+        for path in sorted((library / sub).glob(f"{bundle_id}*"))
+        if path.name == bundle_id or path.name.startswith(f"{bundle_id}.")
+    ]
+
+
 def read_stale(run: Run) -> tuple[list[StaleItem], list[str]]:
     """(stale items, names of the checks that could not run)."""
     items, skipped = stale_launch_items() + rogue_launch_items(), []
@@ -215,4 +243,5 @@ def read_stale(run: Run) -> tuple[list[StaleItem], list[str]]:
             skipped.append(name)
         else:
             items += found
+    items += leftover_files([i for i in items if i.kind.startswith("privacy")])
     return items, skipped
