@@ -269,5 +269,5 @@ Auto-prime beads context on session start and before compaction:
 ## Resources
 
 - [GitHub: gastownhall/beads](https://github.com/gastownhall/beads)
-- [Beads FAQ](https://github.com/gastownhall/beads/blob/main/docs/FAQ.md)
+- [Beads docs](https://github.com/gastownhall/beads/tree/main/docs)
 - [Steve Yegge's Beads for Blobfish](https://steve-yegge.medium.com/beads-for-blobfish-80c7a2977ffa)

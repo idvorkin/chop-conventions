@@ -109,7 +109,7 @@ To gate anyway: repo `Settings → Actions → General → Fork pull request wor
 
 ## 7. JavaScript actions run on Node 24
 
-GitHub Actions has run all JavaScript actions on Node 24 since **June 2, 2026** and removes Node 20 in fall 2026. Source: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/.
+GitHub Actions has run all JavaScript actions on Node 24 since **June 2, 2026**, with Node 20 scheduled for removal in fall 2026. Source: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/.
 
 A "Node.js 20 actions are deprecated" annotation names actions still built for Node 20. Update the ones your workflow pins. `anthropics/claude-code-action` bundles its own pinned `oven-sh/setup-bun`, which only Anthropic can update.
 
