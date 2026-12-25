@@ -129,9 +129,10 @@
         font-weight: 600;
         letter-spacing: 0;
       }
-      .filter {
+      .top {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 0.4rem;
         padding: 0.3rem 0;
       }
@@ -214,8 +215,11 @@
         element.ariaLabel = name.join(" ");
       };
       let look = null;
-      // Whose finished work is shown; "" is everyone's. Kept when the page reloads itself.
-      let doneBy = sessionStorage.getItem("doneBy") ?? "";
+      // Whose work each list shows; "" is everyone's. Kept when the page reloads itself.
+      const only = {
+        running: sessionStorage.getItem("only-running") ?? "",
+        done: sessionStorage.getItem("only-done") ?? "",
+      };
       let latest = null;
       const DONE_SHOWN = 5;
       // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
@@ -252,7 +256,7 @@
         // A new version of this page replaces the open one, so nobody has to open it again.
         if (look !== null && data.look !== look) return location.reload();
         look = data.look;
-        const text = JSON.stringify([data, doneBy]);
+        const text = JSON.stringify([data, only]);
         if (text === shown) return;
         shown = text;
         latest = data;
@@ -281,16 +285,14 @@
           heading.textContent = title;
           const list = document.createElement("ol");
           const machines =
-            id === "done"
-              ? [...new Set(data.done.map((item) => item.on).filter(Boolean))]
-              : [];
-          const by = machines.includes(doneBy) ? doneBy : "";
-          const items = by
-            ? data[id].filter((item) => item.on === by)
-            : data[id];
-          for (const item of items) {
+            id === "you"
+              ? []
+              : [...new Set(data[id].map((item) => item.on).filter(Boolean))];
+          const by = machines.includes(only[id]) ? only[id] : "";
+          for (const item of data[id]) {
             const row = document.createElement("li");
             const mark = document.createElement("b");
+            // A hidden item keeps its number, so "three" means the same with any filter.
             mark.textContent = id === "done" ? "✓" : ++number;
             const words = document.createElement(item.url ? "a" : "span");
             words.textContent = item.text;
@@ -301,6 +303,7 @@
             // An item slides in when it first appears in its part, not each time the page is written.
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
+            if (by && item.on !== by) continue;
             const line = document.createElement("div");
             line.append(words);
             if (item.on) {
@@ -319,10 +322,11 @@
             }
             list.append(row);
           }
-          section.append(heading);
+          const top = document.createElement("div");
+          top.className = "top";
+          top.append(heading);
+          section.append(top);
           if (machines.length > 1) {
-            const filter = document.createElement("div");
-            filter.className = "filter";
             for (const machine of ["", ...machines]) {
               const button = document.createElement("button");
               button.className = "machine";
@@ -330,13 +334,12 @@
               else button.textContent = "All";
               button.ariaPressed = String(machine === by);
               button.onclick = () => {
-                doneBy = machine;
-                sessionStorage.setItem("doneBy", machine);
+                only[id] = machine;
+                sessionStorage.setItem(`only-${id}`, machine);
                 window.board(latest);
               };
-              filter.append(button);
+              top.append(button);
             }
-            section.append(filter);
           }
           section.append(list);
           // The newest finished items stay in view; the older ones wait behind a click.
