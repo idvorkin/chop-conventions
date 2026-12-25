@@ -8,7 +8,7 @@
     {"now": "one short line", "you": [{"text": "…", "url": "https://…"}], "running": […], "done": […]}
 
 An item can also have `"image": "/path/to/a/picture.png"`, shown under its text.
-`"on"` says which machine works on it, with a small icon: `larry`, `mbp` (the MacBook Pro) or `mba` (the MacBook Air).
+`"on"` says which machine works on it, with a small icon: `larry`, `mbp` (the MacBook Pro) or `here` (the Mac the call is on).
 `you` and `running` are numbered in one series, so the caller can answer by number. `--open` opens the page.
 """
 
@@ -24,7 +24,7 @@ from typing import Any
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
-MACHINES = {"larry": "🦝 Larry", "mbp": "💻 MBP", "mba": "💻 MBA"}
+MACHINES = {"larry": "🦝 Larry", "mbp": "💻 MBP", "here": "💻 This one"}
 
 
 def shown_picture(picture: Path) -> str:
