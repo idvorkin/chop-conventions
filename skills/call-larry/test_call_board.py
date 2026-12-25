@@ -19,7 +19,9 @@ def test_the_page_gets_the_board_and_only_web_links(
         "done": [{"text": "Mic", "url": "https://example.com/1"}],
     }
     monkeypatch.setattr(call_board, "FOLDER", tmp_path / "board")
-    monkeypatch.setattr(call_board, "call_started", lambda: 1000.0)
+    call = tmp_path / "2026-12-25-102237"
+    call.mkdir()
+    monkeypatch.setattr(call_board, "call_under_way", lambda: (call, 1000.0))
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(board)))
     monkeypatch.setattr("sys.argv", ["call_board.py"])
     before = time.time()
@@ -35,3 +37,14 @@ def test_the_page_gets_the_board_and_only_web_links(
     assert (tmp_path / "board" / camera["image"]).read_bytes() == b"picture"
     assert shown["done"] == [{"text": "Mic", "url": "https://example.com/1"}]
     assert (tmp_path / "board" / "index.html").is_file()
+    kept = json.loads((call / "board.json").read_text())
+    assert call_board.as_text(kept, call.name).splitlines()[2:] == [
+        "**Needs the user: 1**",
+        "- Merge it?",
+        "",
+        "**Still running: 1**",
+        "- Camera (MBP)",
+        "",
+        "**Done on this call: 1**",
+        "- Mic https://example.com/1",
+    ]
