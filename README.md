@@ -101,7 +101,7 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | `image-explore`          | machine | Brainstorm and compare visual directions                                                                             |
 | `image-read`             | machine | Describe inbound images via a Haiku subagent, keeping pixel payload out of context                                   |
 | `ios-codev`              | machine | One head session per iOS repo plus builder Macs and a Linux VM: roles, dispatch, merges, joining                     |
-| `call-larry`             | machine | Get ready for a voice call: external mic, Larry reachable, a new thread for the call                                 |
+| `call-larry`             | machine | Get ready for a voice call: mic, a second listener, screen, Larry told on a new thread                               |
 | `larry-voice`            | machine | Speak text in Larry's voice via ElevenLabs → a Telegram voice note (opus/ogg)                                        |
 | `learn-from-session`     | machine | Extract durable lessons from a session into the right CLAUDE.md files                                                |
 | `machine-doctor`         | machine | Diagnose system health, kill rogue processes                                                                         |

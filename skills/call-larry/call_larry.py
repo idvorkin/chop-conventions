@@ -3,7 +3,7 @@
 # requires-python = ">=3.13"
 # dependencies = []
 # ///
-"""Get ready for a voice call: the right mic, Larry reachable, and a new thread that tells Larry a call is starting.
+"""Get ready for a voice call: the right mic, a second listener, the screen shared, and Larry told on a new thread.
 
 Prints one JSON object. Exit 0 when ready, 1 when Larry can't be reached or told (`ready` is false).
 Every call gets a thread of its own, as a call placed from Context Grabber does: the last call's is never reused.
@@ -37,15 +37,19 @@ def thread_of(reply: str) -> str | None:
     return thread if isinstance(thread, str) and thread else None
 
 
+EAR = str(Path(__file__).resolve().parent / "call_ear.py")
+LIVE_CONTROL = "/Applications/Live Control.app/Contents/Helpers/live-control"
+
+
 def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
     if shutil.which(args[0]) is None:
         return False, f"{args[0]} is not installed"
     try:
         done = subprocess.run(
-            args, input=text, capture_output=True, text=True, timeout=20
+            args, input=text, capture_output=True, text=True, timeout=90, check=False
         )
     except subprocess.TimeoutExpired:
-        return False, f"{args[0]} did not answer in 20 seconds"
+        return False, f"{args[0]} did not answer in 90 seconds"
     return done.returncode == 0, (
         done.stdout if done.returncode == 0 else done.stderr or done.stdout
     ).strip()
@@ -53,9 +57,11 @@ def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
 
 def main() -> int:
     result: dict[str, object] = {"ready": False}
-    # A wrong mic is worth saying but doesn't stop a call.
+    # A problem with the mic, the listener or the screen is worth saying but doesn't stop a call.
     mic_ok, result["mic"] = run(["mic"])
     result["mic_ok"] = mic_ok
+    result["listener_ok"], result["listener"] = run([EAR, "start"])
+    result["screen_ok"], result["screen"] = run([LIVE_CONTROL, "on", "--as", "Claude"])
     reached, answer = run(["larry", "threads", "--limit", "1"])
     result["larry"] = "reachable" if reached else answer
     if reached:

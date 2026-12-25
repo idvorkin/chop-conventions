@@ -9,6 +9,7 @@ dev = [
     "numpy",
     "pillow",
     "scipy",
+    "sherpa-onnx>=1.10",
     "python-telegram-bot>=20.7",
     "aiosqlite>=0.19",
     "playwright==1.58.0",
@@ -21,7 +22,7 @@ package = false
 python-version = "3.13"
 # Directories whose scripts import their siblings (Python puts a script's own directory on
 # sys.path; ty does not).
-extra-paths = ["skills/machine-doctor/tools", "skills/harden-telegram/tools"]
+extra-paths = ["skills/machine-doctor/tools", "skills/harden-telegram/tools", "skills/call-larry"]
 
 [tool.ruff.lint]
 # Every function carries parameter and return types (Any stays allowed).

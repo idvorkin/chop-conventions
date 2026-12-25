@@ -12,6 +12,8 @@ def calls(
 
     def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
         seen.append((args, text))
+        if args[0] in (call_larry.EAR, call_larry.LIVE_CONTROL):
+            return False, "not here"
         return answers[" ".join(args[:2])]
 
     monkeypatch.setattr(call_larry, "run", run)
@@ -47,7 +49,7 @@ def test_larry_unreachable_is_not_ready_and_posts_nothing(
     assert call_larry.main() == 1
     out = json.loads(capsys.readouterr().out)
     assert not out["ready"] and out["larry"] == "no answer"
-    assert len(seen) == 2
+    assert not any("post" in args for args, _ in seen)
 
 
 def test_a_mic_problem_does_not_stop_the_call(
