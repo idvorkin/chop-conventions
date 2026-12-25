@@ -362,7 +362,9 @@
           if (id !== "you") {
             const fold = document.createElement("button");
             fold.className = "fold";
-            fold.textContent = `${folded[id] ? "▶" : "▼"} ${title} ${data[id].length}`;
+            fold.textContent = folded[id]
+              ? `▶ ${title} ${data[id].length}`
+              : `▼ ${title}`;
             fold.ariaExpanded = String(!folded[id]);
             fold.onclick = () => {
               folded[id] = !folded[id];
@@ -378,8 +380,13 @@
             for (const machine of ["", ...machines]) {
               const button = document.createElement("button");
               button.className = "machine";
+              const count = data[id].filter(
+                (item) => !machine || item.on === machine,
+              ).length;
               if (machine) showMachine(button, machine);
               else button.textContent = "All";
+              button.append(` ${count}`);
+              button.ariaLabel = `${button.title || "All"}: ${count}`;
               button.ariaPressed = String(machine === by);
               button.onclick = () => {
                 only[id] = machine;
