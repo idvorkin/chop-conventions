@@ -31,7 +31,7 @@
           system-ui;
       }
       #you {
-        padding: 5vh 4vw;
+        padding: 1rem 1.5rem;
         background: var(--call);
         color: var(--on-call);
         transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -41,10 +41,10 @@
         color: #fff;
       }
       aside {
-        padding: 5vh 3vw;
+        padding: 1rem 1.5rem;
         display: flex;
         flex-direction: column;
-        gap: 4vh;
+        gap: 0.7rem;
       }
       h1,
       h2,
@@ -53,7 +53,7 @@
       }
       h1,
       h2,
-      #done {
+      #at {
         font-size: var(--small);
       }
       h2,
@@ -65,8 +65,14 @@
         font-size: var(--small);
         color: var(--soft);
       }
+      #times {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.2rem 1.2rem;
+      }
       #clock.long {
-        padding: 0.6em 0.8em;
+        padding: 0.2em 0.6em;
         background: var(--call);
         color: var(--on-call);
         font-weight: 700;
@@ -84,8 +90,8 @@
       }
       li {
         display: grid;
-        grid-template-columns: 1.5em 1fr;
-        padding: 0.35em 0;
+        grid-template-columns: 1.3em 1fr;
+        padding: 0.15em 0;
         overflow-wrap: anywhere;
       }
       b {
@@ -97,8 +103,8 @@
         font-weight: 700;
         line-height: 1.1;
         letter-spacing: -0.02em;
-        text-wrap: balance;
-        padding: 0.45em 0;
+        text-wrap: pretty;
+        padding: 0.2em 0;
       }
       #at {
         font-variant-numeric: tabular-nums;
@@ -109,7 +115,7 @@
         text-underline-offset: 0.15em;
       }
       summary {
-        padding: 0.35em 0;
+        padding: 0.15em 0;
         color: var(--soft);
         cursor: pointer;
       }
@@ -145,8 +151,10 @@
   <body>
     <main id="you" aria-live="polite"></main>
     <aside>
-      <p id="at"></p>
-      <p id="clock"></p>
+      <div id="times">
+        <p id="at"></p>
+        <p id="clock"></p>
+      </div>
       <p id="now"></p>
       <section id="running"></section>
       <section id="done"></section>
