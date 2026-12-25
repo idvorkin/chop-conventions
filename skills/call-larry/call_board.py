@@ -7,6 +7,7 @@
 
     {"now": "one short line", "you": [{"text": "…", "url": "https://…"}], "running": […], "done": […]}
 
+An item can also have `"image": "/path/to/a/picture.png"`, shown under its text.
 `you` and `running` are numbered in one series, so the caller can answer by number. `--open` opens the page.
 """
 
@@ -14,6 +15,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zlib
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,14 @@ from typing import Any
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
+
+
+def shown_picture(picture: Path) -> str:
+    """Copies a picture beside the page, named by its content so a changed one is loaded again. Returns the name."""
+    name = f"{zlib.crc32(picture.read_bytes()):08x}{picture.suffix}"
+    FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
+    shutil.copyfile(picture, FOLDER / name)
+    return name
 
 
 def cleaned(board: dict[str, Any]) -> dict[str, Any]:
@@ -35,6 +45,8 @@ def cleaned(board: dict[str, Any]) -> dict[str, Any]:
             url = "" if isinstance(item, str) else str(item.get("url", ""))
             if url.startswith(("https://", "http://")):
                 row["url"] = url
+            if not isinstance(item, str) and item.get("image"):
+                row["image"] = shown_picture(Path(item["image"]).expanduser())
             result[part].append(row)
     return result
 
@@ -49,8 +61,11 @@ def call_started() -> float | None:
 
 def main() -> int:
     board = cleaned(json.load(sys.stdin))
-    board["at"] = datetime.now().strftime("%-I:%M %p")
+    now = datetime.now()
+    board["at"] = now.strftime("%-I:%M %p")
+    board["updated"] = now.timestamp()
     board["started"] = call_started()
+    board["look"] = zlib.crc32(PAGE.read_bytes())
     FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
     shutil.copyfile(PAGE, FOLDER / "index.html")
     fresh = FOLDER / "board.js.new"

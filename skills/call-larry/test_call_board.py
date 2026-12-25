@@ -1,5 +1,6 @@
 import io
 import json
+import time
 from pathlib import Path
 
 import call_board
@@ -9,21 +10,27 @@ import pytest
 def test_the_page_gets_the_board_and_only_web_links(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    picture = tmp_path / "choices.png"
+    picture.write_bytes(b"picture")
     board = {
         "now": "Merging",
         "you": [{"text": "Merge it?", "url": "javascript:alert(1)"}],
-        "running": ["Camera"],
+        "running": [{"text": "Camera", "image": str(picture)}],
         "done": [{"text": "Mic", "url": "https://example.com/1"}],
     }
     monkeypatch.setattr(call_board, "FOLDER", tmp_path / "board")
     monkeypatch.setattr(call_board, "call_started", lambda: 1000.0)
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(board)))
     monkeypatch.setattr("sys.argv", ["call_board.py"])
+    before = time.time()
     assert call_board.main() == 0
     sent = (tmp_path / "board" / "board.js").read_text().strip()
     shown = json.loads(sent.removeprefix("board(").removesuffix(");"))
     assert shown["started"] == 1000.0
+    assert before <= shown["updated"] <= time.time()
     assert shown["you"] == [{"text": "Merge it?"}]
-    assert shown["running"] == [{"text": "Camera"}]
+    (camera,) = shown["running"]
+    assert camera["text"] == "Camera"
+    assert (tmp_path / "board" / camera["image"]).read_bytes() == b"picture"
     assert shown["done"] == [{"text": "Mic", "url": "https://example.com/1"}]
     assert (tmp_path / "board" / "index.html").is_file()

@@ -31,7 +31,7 @@
           system-ui;
       }
       #you {
-        padding: 5vh 4vw;
+        padding: 1rem 1.5rem;
         background: var(--call);
         color: var(--on-call);
         transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -41,10 +41,10 @@
         color: #fff;
       }
       aside {
-        padding: 5vh 3vw;
+        padding: 1rem 1.5rem;
         display: flex;
         flex-direction: column;
-        gap: 4vh;
+        gap: 0.7rem;
       }
       h1,
       h2,
@@ -53,8 +53,7 @@
       }
       h1,
       h2,
-      #at,
-      #done {
+      #at {
         font-size: var(--small);
       }
       h2,
@@ -66,8 +65,14 @@
         font-size: var(--small);
         color: var(--soft);
       }
+      #times {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.2rem 1.2rem;
+      }
       #clock.long {
-        padding: 0.6em 0.8em;
+        padding: 0.2em 0.6em;
         background: var(--call);
         color: var(--on-call);
         font-weight: 700;
@@ -85,8 +90,8 @@
       }
       li {
         display: grid;
-        grid-template-columns: 1.5em 1fr;
-        padding: 0.35em 0;
+        grid-template-columns: 1.3em 1fr;
+        padding: 0.15em 0;
         overflow-wrap: anywhere;
       }
       b {
@@ -98,17 +103,30 @@
         font-weight: 700;
         line-height: 1.1;
         letter-spacing: -0.02em;
-        text-wrap: balance;
-        padding: 0.45em 0;
+        text-wrap: pretty;
+        padding: 0.2em 0;
       }
       #at {
-        margin-top: auto;
+        font-variant-numeric: tabular-nums;
       }
       a {
         color: inherit;
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
+      li img {
+        grid-column: 1 / -1;
+        max-width: 100%;
+        max-height: 60vh;
+        margin-top: 0.4rem;
+        border-radius: 0.5rem;
+      }
+      summary {
+        padding: 0.15em 0;
+        color: var(--soft);
+        cursor: pointer;
+      }
+      summary:focus-visible,
       a:focus-visible {
         outline: 3px solid currentColor;
         outline-offset: 4px;
@@ -140,20 +158,26 @@
   <body>
     <main id="you" aria-live="polite"></main>
     <aside>
-      <p id="clock"></p>
+      <div id="times">
+        <p id="at"></p>
+        <p id="clock"></p>
+      </div>
       <p id="now"></p>
       <section id="running"></section>
       <section id="done"></section>
-      <p id="at"></p>
     </aside>
     <script>
       const titles = { you: "Needs you", running: "Running", done: "Done" };
       let shown = "";
       let known = null;
+      let look = null;
+      const DONE_SHOWN = 5;
       // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
       const BREAK_EVERY_MIN = 20;
       const BREAK_SHOWN_MIN = 4;
       let started = null;
+      let updated = null;
+      let at = "";
       const tick = () => {
         const clock = document.getElementById("clock");
         const minutes = started
@@ -168,21 +192,33 @@
             ? ""
             : `${minutes} min on this call${long ? ". Time for a break" : ""}`;
         if (clock.textContent !== words) clock.textContent = words;
+        // First on the page, so a long list can't push it out of sight; the age shows when the page has gone stale.
+        const age = updated
+          ? Math.floor((Date.now() / 1000 - updated) / 60)
+          : 0;
+        const when = at && `Updated ${at}${age > 0 ? `, ${age} min ago` : ""}`;
+        const stamp = document.getElementById("at");
+        if (stamp.textContent !== when) stamp.textContent = when;
       };
       setInterval(tick, 5000);
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
       window.board = (data) => {
+        // A new version of this page replaces the open one, so nobody has to open it again.
+        if (look !== null && data.look !== look) return location.reload();
+        look = data.look;
         const text = JSON.stringify(data);
         if (text === shown) return;
         shown = text;
         started = data.started;
+        updated = data.updated;
+        at = data.at;
         tick();
         document.getElementById("now").textContent = data.now;
-        document.getElementById("at").textContent = `Updated ${data.at}`;
         let number = 0;
         const seen = new Set();
         for (const [id, title] of Object.entries(titles)) {
           const section = document.getElementById(id);
+          const wasOpen = section.querySelector("details")?.open ?? false;
           section.replaceChildren();
           if (id === "you")
             section.classList.toggle("clear", !data.you?.length);
@@ -211,9 +247,28 @@
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
             row.append(mark, words);
+            if (item.image) {
+              const picture = document.createElement("img");
+              picture.src = item.image;
+              picture.alt = item.text;
+              row.append(picture);
+            }
             list.append(row);
           }
           section.append(heading, list);
+          // The newest finished items stay in view; the older ones wait behind a click.
+          const older =
+            id === "done" ? [...list.children].slice(DONE_SHOWN) : [];
+          if (older.length) {
+            const more = document.createElement("details");
+            const label = document.createElement("summary");
+            const rest = document.createElement("ol");
+            label.textContent = `${older.length} more`;
+            rest.append(...older);
+            more.open = wasOpen;
+            more.append(label, rest);
+            section.append(more);
+          }
         }
         known = seen;
       };
