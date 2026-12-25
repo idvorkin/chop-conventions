@@ -4,12 +4,15 @@ The Gemini call and ffmpeg are always patched: no network, no paid request.
 """
 
 import importlib.util
+import json
 import os
 import sys
 import wave
 from pathlib import Path
+from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
 _SPEC = importlib.util.spec_from_file_location(
     "generate_tts", Path(__file__).resolve().parent / "generate-tts.py"
@@ -111,3 +114,32 @@ def test_generate_one_reports_duration_after_speed_change(
     assert result.success is True
     assert tts.wav_duration_s(out) == 1.0
     assert "~1.0s" in capsys.readouterr().err
+
+
+def test_batch_voice_is_the_default_for_jobs_without_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_generate(job: Any, api_url: str, api_key: str) -> Any:
+        seen[Path(job.output).name] = job.voice
+        return tts.TTSResult(
+            output=job.output, success=True, error=None, duration_s=0.0
+        )
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "unused")
+    monkeypatch.setattr(tts, "generate_one", fake_generate)
+    jobs = tmp_path / "lines.json"
+    jobs.write_text(
+        json.dumps(
+            [
+                {"text": "a", "output": str(tmp_path / "plain.wav")},
+                {"text": "b", "output": str(tmp_path / "own.wav"), "voice": "Puck"},
+            ]
+        )
+    )
+    result = CliRunner().invoke(
+        tts._build_app(), ["batch", str(jobs), "--voice", "Kore"]
+    )
+    assert result.exit_code == 0, result.output
+    assert seen == {"plain.wav": "Kore", "own.wav": "Puck"}
