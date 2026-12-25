@@ -93,7 +93,7 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | `cost-per-task`          | machine | Median API-equivalent $ per task (bead) from transcripts; 7-day sliding trend                                        |
 | `delegate-to-other-repo` | machine | Delegate cross-repo work to a subagent with an isolated context; ends with a PR                                      |
 | `docs`                   | machine | Fetch fresh library/framework docs via Context7 (`ctx7`)                                                             |
-| `explainers`             | machine | Build an interactive explainer page that teaches one concept by play                                                 |
+| `explainers`             | machine | Make a one-page explainer people read to the end; checks quotations, links and text over pictures                    |
 | `gen-image`              | machine | Generate illustrations via OpenRouter (Muse Image default, GPT Image opt-in) + per-panel comic recipe                |
 | `gen-stt`                | machine | Transcribe audio locally via Parakeet TDT ONNX (single or batch)                                                     |
 | `gen-tts`                | machine | Synthesize speech via Gemini Flash TTS with voice and style presets                                                  |

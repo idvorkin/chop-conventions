@@ -1,7 +1,7 @@
 # Explainer methodology
 
-The full reasoning behind what `SKILL.md` summarizes. Read this when
-building a new explainer and the one-liner principles need unpacking.
+Kinds of explainer, runnable demos, scaffolding and hosting. How a page
+is written and what it looks like is in [`SKILL.md`](SKILL.md).
 
 ## The core claim
 
@@ -157,7 +157,9 @@ the need is concrete).
 
 ## Diagrams
 
-Every explainer ships at least one diagram. PlantUML is the default:
+Draw one-off figures as SVG or HTML in the page's own look. When a
+technical explainer has several box-and-arrow diagrams, PlantUML keeps
+them easy to change:
 
 - Source (`diagrams/*.puml`) is committed alongside the rendered SVG
   (`diagrams/*.svg`), so someone without PlantUML installed can still
@@ -168,11 +170,6 @@ Every explainer ships at least one diagram. PlantUML is the default:
   the content of the diagram, not "diagram showing X." Someone reading
   the page via screen reader or in a text client needs the argument to
   still land.
-
-Pictures should appear at the top of the page, alongside each argument
-they support. "More pictures at the top" is a design brief — the
-reader decides whether to keep reading in the first screen, and
-diagrams are what compress an argument enough to keep them there.
 
 ## Scenarios
 
@@ -195,12 +192,13 @@ default to offline.
   authoritative — edit the script, rebuild transcripts, commit; the
   page updates automatically.
 
-See [`dolt-explainer`](https://github.com/idvorkin-ai-tools/dolt-explainer)
-for the full pattern.
+[`dolt-explainer`](https://github.com/idvorkin-ai-tools/dolt-explainer)
+is the reference for the full pattern.
 
 ## Hosting
 
-**GitHub Pages legacy (default).** Enable with:
+**GitHub Pages legacy (default).** It makes the page public, so show the
+page privately first. Enable with:
 
 ```bash
 gh api --method POST "repos/<owner>/<repo>/pages" \
