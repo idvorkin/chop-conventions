@@ -114,6 +114,42 @@
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
+      /* The phone and laptop are dark drawings, so every icon sits on a light patch. */
+      span.machine {
+        padding: 0.05em 0.25em;
+        border-radius: 0.3em;
+        background: #dfe9e6;
+        font-size: 0.8em;
+      }
+      button.machine {
+        padding: 0.05em 0.5em;
+        border: 1.5px solid currentColor;
+        border-radius: 1em;
+        font-size: var(--small);
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+      .filter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        padding: 0.3rem 0;
+      }
+      button.machine {
+        background: #dfe9e6;
+        color: #0c2c30;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      button.machine[aria-pressed="true"] {
+        background: var(--call);
+        border-color: var(--call);
+        color: var(--on-call);
+      }
+      button.machine:focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 2px;
+      }
       li img {
         grid-column: 1 / -1;
         max-width: 100%;
@@ -170,7 +206,17 @@
       const titles = { you: "Needs you", running: "Running", done: "Done" };
       let shown = "";
       let known = null;
+      // "🦝 Larry" shows as the icon alone; the name is its tooltip and what a screen reader says.
+      const showMachine = (element, machine) => {
+        const [icon, ...name] = machine.split(" ");
+        element.textContent = icon;
+        element.title = name.join(" ");
+        element.ariaLabel = name.join(" ");
+      };
       let look = null;
+      // Whose finished work is shown; "" is everyone's. Kept when the page reloads itself.
+      let doneBy = sessionStorage.getItem("doneBy") ?? "";
+      let latest = null;
       const DONE_SHOWN = 5;
       // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
       const BREAK_EVERY_MIN = 20;
@@ -206,9 +252,10 @@
         // A new version of this page replaces the open one, so nobody has to open it again.
         if (look !== null && data.look !== look) return location.reload();
         look = data.look;
-        const text = JSON.stringify(data);
+        const text = JSON.stringify([data, doneBy]);
         if (text === shown) return;
         shown = text;
+        latest = data;
         started = data.started;
         updated = data.updated;
         at = data.at;
@@ -233,7 +280,15 @@
           const heading = document.createElement(id === "you" ? "h1" : "h2");
           heading.textContent = title;
           const list = document.createElement("ol");
-          for (const item of data[id]) {
+          const machines =
+            id === "done"
+              ? [...new Set(data.done.map((item) => item.on).filter(Boolean))]
+              : [];
+          const by = machines.includes(doneBy) ? doneBy : "";
+          const items = by
+            ? data[id].filter((item) => item.on === by)
+            : data[id];
+          for (const item of items) {
             const row = document.createElement("li");
             const mark = document.createElement("b");
             mark.textContent = id === "done" ? "✓" : ++number;
@@ -246,7 +301,16 @@
             // An item slides in when it first appears in its part, not each time the page is written.
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
-            row.append(mark, words);
+            const line = document.createElement("div");
+            line.append(words);
+            if (item.on) {
+              const machine = document.createElement("span");
+              machine.className = "machine";
+              machine.role = "img";
+              showMachine(machine, item.on);
+              line.append(" ", machine);
+            }
+            row.append(mark, line);
             if (item.image) {
               const picture = document.createElement("img");
               picture.src = item.image;
@@ -255,7 +319,26 @@
             }
             list.append(row);
           }
-          section.append(heading, list);
+          section.append(heading);
+          if (machines.length > 1) {
+            const filter = document.createElement("div");
+            filter.className = "filter";
+            for (const machine of ["", ...machines]) {
+              const button = document.createElement("button");
+              button.className = "machine";
+              if (machine) showMachine(button, machine);
+              else button.textContent = "All";
+              button.ariaPressed = String(machine === by);
+              button.onclick = () => {
+                doneBy = machine;
+                sessionStorage.setItem("doneBy", machine);
+                window.board(latest);
+              };
+              filter.append(button);
+            }
+            section.append(filter);
+          }
+          section.append(list);
           // The newest finished items stay in view; the older ones wait behind a click.
           const older =
             id === "done" ? [...list.children].slice(DONE_SHOWN) : [];
