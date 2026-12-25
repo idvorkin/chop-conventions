@@ -15,6 +15,9 @@ dev = [
     "playwright==1.58.0",
 ]
 
+[tool.pytest.ini_options]
+markers = ["slow: real processes or a browser; `just fast-test` leaves these out"]
+
 [tool.uv]
 package = false
 

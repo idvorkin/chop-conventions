@@ -38,7 +38,6 @@ PID_FILE = os.path.join(
     os.environ.get("HOME", "/tmp"), ".claude", "channels", "telegram", "watchdog.pid"
 )
 POLL_INTERVAL = 5  # seconds between liveness checks
-SETTLE_DELAY = 2  # seconds to wait after bun death before recovery
 NEW_BUN_TIMEOUT = 60  # seconds to wait for new bun to appear
 
 
