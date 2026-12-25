@@ -12,8 +12,8 @@ Run this skill's script, before the call or during it:
 ~/.claude/skills/call-larry/call_larry.py
 ```
 
-It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. Each part needs its own tool: `mic` (the
-settings repo), `larry` (the Cockpit), Live Control, and a Mac with macOS 14.4 or later for the listener.
+It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a Mac with macOS 14.4 or later, `larry`
+(the Cockpit) and Live Control; it builds the mic switcher and the listener the first time.
 
 - **Ready:** say in one sentence which mic is in use, that the call is being recorded and that the screen is shared,
   then ask the user to type `/voice call`. A skill can't start the call itself.
@@ -51,6 +51,13 @@ changes it:
 - **Another machine, through Larry:** a phone or tablet build that belongs to another machine's session.
 
 Give a job to one place only: when it moves, stop the work here first and say what was already done.
+
+## The mic switcher
+
+`mic` uses an external microphone (USB, Thunderbolt, HDMI) as the Mac's default input whenever one is connected, and
+leaves out Bluetooth, phone and virtual ones. The script runs it. `~/.local/bin/mic install` also runs it at login and
+each time a mic is plugged in; `mic list` shows every input, `mic uninstall` undoes the install. A call may keep the
+mic it started with, so run it before the call.
 
 ## The second listener
 

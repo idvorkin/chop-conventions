@@ -17,6 +17,7 @@ def calls(
         return answers[" ".join(args[:2])]
 
     monkeypatch.setattr(call_larry, "run", run)
+    monkeypatch.setattr(call_larry, "switch_mic", lambda: run(["mic"]))
     return seen
 
 

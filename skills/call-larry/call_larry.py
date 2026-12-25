@@ -37,6 +37,7 @@ def thread_of(reply: str) -> str | None:
     return thread if isinstance(thread, str) and thread else None
 
 
+MIC = Path.home() / ".local" / "bin" / "mic"
 EAR = str(Path(__file__).resolve().parent / "call_ear.py")
 LIVE_CONTROL = "/Applications/Live Control.app/Contents/Helpers/live-control"
 
@@ -55,10 +56,21 @@ def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
     ).strip()
 
 
+def switch_mic() -> tuple[bool, str]:
+    """Use an external mic if there is one, building the switcher the first time."""
+    if not MIC.is_file():
+        MIC.parent.mkdir(parents=True, exist_ok=True)
+        source = str(Path(__file__).resolve().parent / "mic.swift")
+        built, why = run(["swiftc", "-O", source, "-o", str(MIC)])
+        if not built:
+            return False, why
+    return run([str(MIC)])
+
+
 def main() -> int:
     result: dict[str, object] = {"ready": False}
     # A problem with the mic, the listener or the screen is worth saying but doesn't stop a call.
-    mic_ok, result["mic"] = run(["mic"])
+    mic_ok, result["mic"] = switch_mic()
     result["mic_ok"] = mic_ok
     result["listener_ok"], result["listener"] = run([EAR, "start"])
     result["screen_ok"], result["screen"] = run([LIVE_CONTROL, "on", "--as", "Claude"])
