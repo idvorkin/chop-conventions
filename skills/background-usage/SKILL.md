@@ -17,12 +17,12 @@ Spawn a background Agent that reads and executes `_impl.md` in this skill's dire
 ```
 Agent(
   description: "Check usage",
-  prompt: "Read and execute ~/.claude/skills/background-usage/_impl.md — follow all steps and return the one-line summary.",
+  prompt: "Read and execute ~/.claude/skills/background-usage/_impl.md — follow all steps and return the pane verbatim.",
   run_in_background: true
 )
 ```
 
-When the agent completes, relay its one-line summary to the user.
+When the agent completes, read the numbers out of the pane it returned and tell the user.
 
 ## What comes back
 

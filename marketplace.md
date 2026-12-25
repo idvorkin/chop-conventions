@@ -24,7 +24,7 @@ The machine-readable list of marketplaces and plugins is [`claude-plugins.json`]
 Claude Code has three plugin marketplaces. Add them all:
 
 ```bash
-claude plugin marketplace add anthropics/claude-code-plugins
+claude plugin marketplace add anthropics/claude-code   # serves `claude-code-plugins`
 claude plugin marketplace add anthropics/claude-plugins-official
 claude plugin marketplace add steveyegge/beads
 ```
@@ -70,22 +70,5 @@ claude plugin install pr-review-toolkit@claude-code-plugins
 | `beads` | Git-backed issue tracking for AI agents (see [beads.md](dev-setup/beads.md)) |
 
 ```bash
-claude plugin install beads@beads-marketplace
-```
-
-## One-Liner Install
-
-```bash
-claude plugin marketplace add anthropics/claude-code-plugins && \
-claude plugin marketplace add anthropics/claude-plugins-official && \
-claude plugin marketplace add steveyegge/beads && \
-claude plugin install superpowers@claude-plugins-official && \
-claude plugin install pyright-lsp@claude-plugins-official && \
-claude plugin install typescript-lsp@claude-plugins-official && \
-claude plugin install rust-analyzer-lsp@claude-plugins-official && \
-claude plugin install code-review@claude-code-plugins && \
-claude plugin install feature-dev@claude-code-plugins && \
-claude plugin install frontend-design@claude-code-plugins && \
-claude plugin install pr-review-toolkit@claude-code-plugins && \
 claude plugin install beads@beads-marketplace
 ```
