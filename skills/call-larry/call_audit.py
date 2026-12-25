@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 """How much the voice said on the newest call, so the next one can be shorter. Prints JSON: how many replies, their
-words, how many were over the limit, the longest ones, and the ones that mostly repeat an earlier reply.
+words, how many were over the limit, the habits that make them long, the longest ones, and the ones that mostly repeat an earlier reply.
 
 It reads this session's own transcript, where Claude Code keeps what both sides said. Nothing leaves this Mac.
 """
@@ -20,6 +20,11 @@ from typing import Any
 PROJECTS = Path.home() / ".claude" / "projects"
 SPOKEN = "Claude (voice):"
 LIMIT = 20  # words in one reply: a short sentence and a question
+HABITS = {  # what made replies long when 963 of them were scored
+    "bundles news": r"\b(also|meanwhile|(two|three|four) (things|updates)|one more thing)\b",
+    "says it's under way": r"\b(under way|still (being|checking|looking|pending|working))\b",
+    "long acknowledgement": r"^(i'll (take care|add|check|ask)|let me|got it|sure|okay|understood)\b",
+}
 REPEAT = 0.6  # the share of a reply's longer words that one earlier reply already had
 
 
@@ -68,6 +73,10 @@ def audit(said: list[tuple[float, str]]) -> dict[str, Any]:
         "words": total,
         "average": round(total / len(rows)) if rows else 0,
         "over_limit": sum(row["words"] > LIMIT for row in rows),
+        "habits": {
+            habit: sum(bool(re.search(found, row["text"], re.I)) for row in rows)
+            for habit, found in HABITS.items()
+        },
         "repeated": repeated,
         "longest": sorted(rows, key=lambda row: -row["words"])[:5],
     }

@@ -39,6 +39,8 @@ def test_long_and_repeated_replies_are_found() -> None:
     result = call_audit.audit([(0.0, "On it."), (60.0, long), (120.0, "Also: " + long)])
     assert result["replies"] == 3
     assert result["over_limit"] == 2
+    assert result["habits"]["bundles news"] == 1
+    assert result["habits"]["says it's under way"] == 0
     assert len(result["repeated"]) == 1
     assert result["longest"][0]["words"] == 27
 
