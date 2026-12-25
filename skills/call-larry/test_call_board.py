@@ -1,0 +1,27 @@
+import io
+import json
+from pathlib import Path
+
+import call_board
+import pytest
+
+
+def test_the_page_gets_the_board_and_only_web_links(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    board = {
+        "now": "Merging",
+        "you": [{"text": "Merge it?", "url": "javascript:alert(1)"}],
+        "running": ["Camera"],
+        "done": [{"text": "Mic", "url": "https://example.com/1"}],
+    }
+    monkeypatch.setattr(call_board, "FOLDER", tmp_path / "board")
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(board)))
+    monkeypatch.setattr("sys.argv", ["call_board.py"])
+    assert call_board.main() == 0
+    sent = (tmp_path / "board" / "board.js").read_text().strip()
+    shown = json.loads(sent.removeprefix("board(").removesuffix(");"))
+    assert shown["you"] == [{"text": "Merge it?"}]
+    assert shown["running"] == [{"text": "Camera"}]
+    assert shown["done"] == [{"text": "Mic", "url": "https://example.com/1"}]
+    assert (tmp_path / "board" / "index.html").is_file()

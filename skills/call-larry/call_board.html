@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>On the call</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --back: light-dark(#f6f4ef, #16181d);
+        --ink: light-dark(#1d1f24, #f1efe9);
+        --soft: light-dark(#5d6068, #a4a8b3);
+        --line: light-dark(#d9d5ca, #333741);
+        --you: light-dark(#b4470b, #ffa45c);
+      }
+      body {
+        margin: 0;
+        padding: 4vh 5vw;
+        background: var(--back);
+        color: var(--ink);
+        font: 500 clamp(1.4rem, 2.4vw, 2.2rem) / 1.35 system-ui;
+      }
+      h2 {
+        margin: 1.6em 0 0.3em;
+        font-size: 0.7em;
+        font-weight: 600;
+        color: var(--soft);
+      }
+      #now {
+        margin: 0;
+        font-size: 1.5em;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: grid;
+        grid-template-columns: 1.8em 1fr;
+        padding: 0.45em 0;
+        border-top: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      b {
+        font-variant-numeric: tabular-nums;
+        color: var(--soft);
+      }
+      #you b,
+      #you h2 {
+        color: var(--you);
+      }
+      #done {
+        color: var(--soft);
+        font-size: 0.8em;
+      }
+      a {
+        color: inherit;
+      }
+      #at {
+        margin-top: 2em;
+        font-size: 0.55em;
+        color: var(--soft);
+      }
+    </style>
+  </head>
+  <body>
+    <p id="now" aria-live="polite"></p>
+    <section id="you"></section>
+    <section id="running"></section>
+    <section id="done"></section>
+    <p id="at"></p>
+    <script>
+      const titles = { you: "Needs you", running: "Running", done: "Done" };
+      let shown = "";
+      // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
+      window.board = (data) => {
+        const text = JSON.stringify(data);
+        if (text === shown) return;
+        shown = text;
+        document.getElementById("now").textContent = data.now;
+        document.getElementById("at").textContent = `Updated ${data.at}`;
+        let number = 0;
+        for (const [id, title] of Object.entries(titles)) {
+          const section = document.getElementById(id);
+          section.replaceChildren();
+          if (!data[id]?.length) continue;
+          const heading = document.createElement("h2");
+          heading.textContent = title;
+          const list = document.createElement("ol");
+          for (const item of data[id]) {
+            const row = document.createElement("li");
+            const mark = document.createElement("b");
+            mark.textContent = id === "done" ? "✓" : ++number;
+            const words = document.createElement(item.url ? "a" : "span");
+            words.textContent = item.text;
+            if (item.url) {
+              words.href = item.url;
+              words.target = "_blank";
+            }
+            row.append(mark, words);
+            list.append(row);
+          }
+          section.append(heading, list);
+        }
+      };
+      const load = () => {
+        const script = document.createElement("script");
+        script.src = `board.js?${Date.now()}`;
+        script.onload = script.onerror = () => script.remove();
+        document.head.append(script);
+      };
+      load();
+      setInterval(load, 1500);
+    </script>
+  </body>
+</html>

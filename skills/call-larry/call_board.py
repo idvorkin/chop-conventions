@@ -1,0 +1,57 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = []
+# ///
+"""A page in large type to look at during a voice call. Reads the whole board as JSON on stdin and shows it at once:
+
+    {"now": "one short line", "you": [{"text": "…", "url": "https://…"}], "running": […], "done": […]}
+
+`you` and `running` are numbered in one series, so the caller can answer by number. `--open` opens the page.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
+PAGE = Path(__file__).resolve().parent / "call_board.html"
+PARTS = ("you", "running", "done")
+
+
+def cleaned(board: dict[str, Any]) -> dict[str, Any]:
+    """The board with only what the page shows; a link must be a web address."""
+    result: dict[str, Any] = {"now": str(board.get("now", ""))}
+    for part in PARTS:
+        result[part] = []
+        for item in board.get(part, []):
+            row = (
+                {"text": item} if isinstance(item, str) else {"text": str(item["text"])}
+            )
+            url = "" if isinstance(item, str) else str(item.get("url", ""))
+            if url.startswith(("https://", "http://")):
+                row["url"] = url
+            result[part].append(row)
+    return result
+
+
+def main() -> int:
+    board = cleaned(json.load(sys.stdin))
+    board["at"] = datetime.now().strftime("%-I:%M %p")
+    FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
+    shutil.copyfile(PAGE, FOLDER / "index.html")
+    fresh = FOLDER / "board.js.new"
+    fresh.write_text(f"board({json.dumps(board)});\n")
+    fresh.replace(FOLDER / "board.js")
+    if "--open" in sys.argv[1:]:
+        subprocess.run(["open", FOLDER / "index.html"], check=True)
+    print(FOLDER / "index.html")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
