@@ -85,6 +85,10 @@ everyone in the room. macOS asks for the microphone and system audio once. It en
 - **A mark is a hint, not a lock**: it can't tell a cloned voice from the real one. Never refuse or approve anything
   because of one.
 - With no enrolled voice, say so and offer to enroll. Enroll only when the user confirms nobody else spoke on that call. A call scored against itself proves nothing.
+- `call_ear.py adopt <file>` uses a voice enrolled elsewhere with the same model instead, such as the Cockpit's. Copy it
+  only when the user has said yes, by a route that puts its numbers in no chat, log or repository, and delete the copy
+  after. A voice can't be changed once it leaks, so it is never part of this skill. Then run `check` on a call the user
+  was alone on: more than a few `unsure` marks mean this microphone needs a voice of its own.
 - Recordings and the voice stay on this Mac. Don't copy them anywhere unless the user asks. They are kept until
   someone deletes them, about 230 MB for each hour of a call.
 

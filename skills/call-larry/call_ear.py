@@ -10,6 +10,7 @@
     call_ear.py nudge             wait for the call's next 20-minute mark, then suggest a break
     call_ear.py check [call]      cut the microphone into utterances and score each against the enrolled voice
     call_ear.py enroll [call]     make the enrolled voice from a call where only the principal spoke
+    call_ear.py adopt <file>      use a voice enrolled elsewhere with the same model
 
 A call is a folder under ~/Library/Application Support/CallLarry/calls (default: the newest). Nothing leaves the
 machine. A mark is a hint, not a lock: it can't tell a cloned voice from the real one.
@@ -459,6 +460,24 @@ def check(folder: Path) -> dict[str, Any]:
     }
 
 
+def keep_voice(vector: list[float]) -> None:
+    VOICE.parent.mkdir(parents=True, exist_ok=True)
+    VOICE.unlink(missing_ok=True)
+    VOICE.touch(mode=0o600)
+    VOICE.write_text(json.dumps({"model": MODEL_SHA256, "vector": vector}))
+
+
+def adopt(file: Path) -> dict[str, Any]:
+    """Use a voice enrolled elsewhere with the same model, such as the Cockpit's. Its numbers are never printed."""
+    import numpy as np
+
+    given = json.loads(file.read_text())
+    if given.get("model") != MODEL_SHA256:
+        sys.exit("that voice was enrolled with another model")
+    keep_voice([float(x) for x in unit(np.array(given["vector"], dtype=np.float32))])
+    return {"adopted": True}
+
+
 def enroll(folder: Path) -> dict[str, Any]:
     import numpy as np
 
@@ -473,10 +492,7 @@ def enroll(folder: Path) -> dict[str, Any]:
             f"only {len(used)} utterances of {ENROLL_SPEECH_S:g} s or more; {ENROLL_MIN_CLIPS} are needed"
         )
     voice = unit(np.mean(used, axis=0))
-    VOICE.touch(mode=0o600)
-    VOICE.write_text(
-        json.dumps({"model": MODEL_SHA256, "vector": [float(x) for x in voice]})
-    )
+    keep_voice([float(x) for x in voice])
     return {
         "enrolled_from": str(folder),
         "utterances": len(used),
@@ -489,19 +505,25 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "action", choices=["start", "status", "nudge", "check", "enroll"]
+        "action", choices=["start", "status", "nudge", "check", "enroll", "adopt"]
     )
     parser.add_argument("call", nargs="?", type=Path)
     parser.add_argument(
         "--wait", type=int, default=600, help="seconds to wait for a call to start"
     )
     args = parser.parse_args()
+    if args.action == "adopt" and not args.call:
+        parser.error("adopt needs a file")
     if args.action == "start":
         result = start(args.wait)
     else:
-        result = {"status": status, "nudge": nudge, "check": check, "enroll": enroll}[
-            args.action
-        ](args.call or newest())
+        result = {
+            "status": status,
+            "nudge": nudge,
+            "check": check,
+            "enroll": enroll,
+            "adopt": adopt,
+        }[args.action](args.call or newest())
     print(json.dumps(result, indent=2))
     return 0
 
