@@ -36,7 +36,9 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 - **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
   when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
-- Keep spoken answers to a sentence or two, and do long work in the background.
+- **Say as little as you can.** One short sentence, the answer first; a second only when it is needed. Ask one question
+  at a time. Leave out what the call page shows, what is still running and what the user just said. Do long work in the
+  background.
 - **Keep the call page current.** The terminal scrolls by in small type, so show the state on a page in large type:
   what needs the user, what is running, what is done. Keep everything finished on this call under done, newest first. Send the whole board each time something changes, and pass
   `--open` the first time. `you` and `running` are numbered in one series; "one, yes" answers the first item, but

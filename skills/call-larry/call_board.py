@@ -49,7 +49,9 @@ def call_started() -> float | None:
 
 def main() -> int:
     board = cleaned(json.load(sys.stdin))
-    board["at"] = datetime.now().strftime("%-I:%M %p")
+    now = datetime.now()
+    board["at"] = now.strftime("%-I:%M %p")
+    board["updated"] = now.timestamp()
     board["started"] = call_started()
     FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
     shutil.copyfile(PAGE, FOLDER / "index.html")

@@ -53,7 +53,6 @@
       }
       h1,
       h2,
-      #at,
       #done {
         font-size: var(--small);
       }
@@ -102,7 +101,7 @@
         padding: 0.45em 0;
       }
       #at {
-        margin-top: auto;
+        font-variant-numeric: tabular-nums;
       }
       a {
         color: inherit;
@@ -140,11 +139,11 @@
   <body>
     <main id="you" aria-live="polite"></main>
     <aside>
+      <p id="at"></p>
       <p id="clock"></p>
       <p id="now"></p>
       <section id="running"></section>
       <section id="done"></section>
-      <p id="at"></p>
     </aside>
     <script>
       const titles = { you: "Needs you", running: "Running", done: "Done" };
@@ -154,6 +153,8 @@
       const BREAK_EVERY_MIN = 20;
       const BREAK_SHOWN_MIN = 4;
       let started = null;
+      let updated = null;
+      let at = "";
       const tick = () => {
         const clock = document.getElementById("clock");
         const minutes = started
@@ -168,6 +169,13 @@
             ? ""
             : `${minutes} min on this call${long ? ". Time for a break" : ""}`;
         if (clock.textContent !== words) clock.textContent = words;
+        // First on the page, so a long list can't push it out of sight; the age shows when the page has gone stale.
+        const age = updated
+          ? Math.floor((Date.now() / 1000 - updated) / 60)
+          : 0;
+        const when = at && `Updated ${at}${age > 0 ? `, ${age} min ago` : ""}`;
+        const stamp = document.getElementById("at");
+        if (stamp.textContent !== when) stamp.textContent = when;
       };
       setInterval(tick, 5000);
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
@@ -176,9 +184,10 @@
         if (text === shown) return;
         shown = text;
         started = data.started;
+        updated = data.updated;
+        at = data.at;
         tick();
         document.getElementById("now").textContent = data.now;
-        document.getElementById("at").textContent = `Updated ${data.at}`;
         let number = 0;
         const seen = new Set();
         for (const [id, title] of Object.entries(titles)) {
