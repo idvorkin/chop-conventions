@@ -108,6 +108,12 @@
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
+      summary {
+        padding: 0.35em 0;
+        color: var(--soft);
+        cursor: pointer;
+      }
+      summary:focus-visible,
       a:focus-visible {
         outline: 3px solid currentColor;
         outline-offset: 4px;
@@ -149,6 +155,7 @@
       const titles = { you: "Needs you", running: "Running", done: "Done" };
       let shown = "";
       let known = null;
+      const DONE_SHOWN = 5;
       // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
       const BREAK_EVERY_MIN = 20;
       const BREAK_SHOWN_MIN = 4;
@@ -192,6 +199,7 @@
         const seen = new Set();
         for (const [id, title] of Object.entries(titles)) {
           const section = document.getElementById(id);
+          const wasOpen = section.querySelector("details")?.open ?? false;
           section.replaceChildren();
           if (id === "you")
             section.classList.toggle("clear", !data.you?.length);
@@ -223,6 +231,19 @@
             list.append(row);
           }
           section.append(heading, list);
+          // The newest finished items stay in view; the older ones wait behind a click.
+          const older =
+            id === "done" ? [...list.children].slice(DONE_SHOWN) : [];
+          if (older.length) {
+            const more = document.createElement("details");
+            const label = document.createElement("summary");
+            const rest = document.createElement("ol");
+            label.textContent = `${older.length} more`;
+            rest.append(...older);
+            more.open = wasOpen;
+            more.append(label, rest);
+            section.append(more);
+          }
         }
         known = seen;
       };
