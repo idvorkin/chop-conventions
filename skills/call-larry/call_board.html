@@ -163,6 +163,7 @@
       const titles = { you: "Needs you", running: "Running", done: "Done" };
       let shown = "";
       let known = null;
+      let look = null;
       const DONE_SHOWN = 5;
       // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
       const BREAK_EVERY_MIN = 20;
@@ -195,6 +196,9 @@
       setInterval(tick, 5000);
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
       window.board = (data) => {
+        // A new version of this page replaces the open one, so nobody has to open it again.
+        if (look !== null && data.look !== look) return location.reload();
+        look = data.look;
         const text = JSON.stringify(data);
         if (text === shown) return;
         shown = text;

@@ -14,6 +14,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zlib
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,7 @@ def main() -> int:
     board["at"] = now.strftime("%-I:%M %p")
     board["updated"] = now.timestamp()
     board["started"] = call_started()
+    board["look"] = zlib.crc32(PAGE.read_bytes())
     FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
     shutil.copyfile(PAGE, FOLDER / "index.html")
     fresh = FOLDER / "board.js.new"
