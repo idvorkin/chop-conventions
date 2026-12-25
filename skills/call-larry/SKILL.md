@@ -42,6 +42,11 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   at a time. Leave out what the call page shows and what is still running.
   Don't repeat a request back unless it was unclear or it approves something. Do long work in the
   background.
+  - **At most 20 words a reply**, the question included. A list goes on the call page: say that it's there.
+  - Acknowledge with "On it", nothing longer.
+  - Answers written while the user talks are read out together, as one long speech. So give one point per reply, and
+    write nothing when nothing changed for the user.
+  - Say each thing once. If the user missed it, they'll ask.
 - **Keep the call page current.** The terminal scrolls by in small type, so show the state on a page in large type:
   what needs the user, what is running, what is done. Keep everything finished on this call under done, newest first. Write each item in about six words; the details go behind its link. Put at most three items under `you`, the most urgent first, and hold the rest until one is answered. When you ask about a picture, show it: `"image": "/path/to/it.png"`. Say which machine runs or did each item under `running` and `done`: `"on": "larry"`, `"mbp"` or `"here"`; the page can then filter what is done by machine. Send the whole board each time something changes, and pass
   `--open` only the first time: the open page follows along, and opening it again adds a tab and brings another window forward. `you` and `running` are numbered in one series; "one, yes" answers the first item, but
@@ -123,6 +128,10 @@ everyone in the room. macOS asks for the microphone and system audio once. It en
   someone deletes them, about 230 MB for each hour of a call.
 
 ## When the call ends
+
+Run `call_audit.py`. It counts what the voice said: replies over 20 words, the longest, and the ones that repeat an
+earlier one. Tell the user the average and the worst one in a sentence. If the same habit shows up on two calls, change
+the rule above that should have stopped it.
 
 Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Then run
 `call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open. Add what the page doesn't say, such as a decision, in one short message. Turn
