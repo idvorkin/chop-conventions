@@ -38,7 +38,7 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
 - Keep spoken answers to a sentence or two, and do long work in the background.
 - **Keep the call page current.** The terminal scrolls by in small type, so show the state on a page in large type:
-  what needs the user, what is running, what is done. Send the whole board each time something changes, and pass
+  what needs the user, what is running, what is done. Keep everything finished on this call under done, newest first. Send the whole board each time something changes, and pass
   `--open` the first time. `you` and `running` are numbered in one series; "one, yes" answers the first item, but
   repeat an approval back by its name before acting on it.
 
