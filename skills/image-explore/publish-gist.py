@@ -64,6 +64,19 @@ def find_images_in_html(html_path: str | Path) -> list[str]:
     return re.findall(r'src="([^"]+\.(?:png|webp|jpg|jpeg))"', html)
 
 
+def resolve_page_images(srcs: list[str], html_dir: Path) -> list[Path]:
+    """Files for the page's image srcs, resolved as a browser would: against the
+    page's directory. The gist is public, so never guess from the current one."""
+    found = []
+    for src in srcs:
+        path = html_dir / src
+        if path.exists():
+            found.append(path.resolve())
+        else:
+            print(f"Warning: Image not found, skipping: {src}", file=sys.stderr)
+    return found
+
+
 def main() -> str:
     parser = argparse.ArgumentParser(
         description="Publish a showboat comparison page to gisthost"
@@ -88,17 +101,7 @@ def main() -> str:
     if args.images:
         image_files = [Path(img).resolve() for img in args.images]
     else:
-        img_srcs = find_images_in_html(html_path)
-        image_files = []
-        for src in img_srcs:
-            # Try as absolute, then relative to HTML dir
-            p = Path(src)
-            if p.exists():
-                image_files.append(p.resolve())
-            elif (html_dir / src).exists():
-                image_files.append((html_dir / src).resolve())
-            else:
-                print(f"Warning: Image not found, skipping: {src}", file=sys.stderr)
+        image_files = resolve_page_images(find_images_in_html(html_path), html_dir)
 
     if not image_files:
         print("Warning: No images found to include", file=sys.stderr)
