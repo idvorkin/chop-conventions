@@ -6,6 +6,8 @@ allowed-tools: Bash
 
 # Call Larry
 
+[VISION.md](VISION.md) says what a call is for; check a change to this skill against it.
+
 Run this skill's script, before the call or during it:
 
 ```bash
@@ -22,10 +24,16 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 ## During the call
 
-- **The call is with Larry; you are the line to him.** Unless the user says otherwise, pass what they ask to Larry on
-  `thread` in their own words (`larry post --thread <thread>`), and read his answer aloud in his name, shortened to
-  what is worth hearing. Answer yourself only what needs this Mac, and small talk about the call. Never reuse an
-  earlier call's thread.
+- **Answer at once what you can, and ask Larry in the background for the rest.**
+  - _Plain knowledge_ (how leather is sewn, what a card means): answer it yourself, looking it up when unsure. Don't
+    make the user wait for Larry.
+  - _The user's life, records, plans or Larry's own work:_ say "Checking with Larry", send it on `thread` in the user's
+    words (`larry post --thread <thread>`), and carry on talking. Never guess what Larry would say.
+  - _This Mac:_ do it yourself.
+  - If in doubt, do both: a first answer now, and Larry's when it comes, saying where it differs.
+
+  Read Larry's answers aloud in his name, shortened to what is worth hearing. Never reuse an earlier call's thread.
+
 - **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
   when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
 - Keep spoken answers to a sentence or two, and do long work in the background.
@@ -49,7 +57,7 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 ## Where the work goes
 
-Larry by default. Before starting anything longer than a few minutes, say in one sentence where it will go, and go on
+Work that isn't for this Mac goes to Larry. Before starting anything longer than a few minutes, say in one sentence where it will go, and go on
 unless the user changes it:
 
 - **Here:** it needs this Mac (its screen, apps, files, microphone) or an answer during the call. Use a background
