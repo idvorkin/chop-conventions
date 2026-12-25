@@ -8,6 +8,8 @@
     {"now": "one short line", "you": [{"text": "…", "url": "https://…"}], "running": […], "done": […]}
 
 An item can also have `"image": "/path/to/a/picture.png"`, shown under its text.
+`"steps": ["…"]` are for the user to do; they wait behind a click under the item.
+`"state"` splits `running`: `stuck` (say on whom in the text), `queued`, or `running` when left out.
 `"on"` says which machine works on it, with a small icon: `larry`, `mbp` (the MacBook Pro) or `here` (the Mac the call is on).
 `you` and `running` are numbered in one series, so the caller can answer by number. `--open` opens the page.
 The last board of each call is kept in the call's folder. `--send <thread>` posts the newest one to Larry; it reads nothing.
@@ -25,6 +27,11 @@ from typing import Any
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
+STATES = {
+    "stuck": "⛔ Stuck",
+    "running": "🏃 Running",
+    "queued": "⏳ Queued",
+}  # in the order they are shown
 MACHINES = {"here": "📞 This call", "larry": "🦝 Larry", "mbp": "💻 MBP"}
 
 
@@ -42,7 +49,7 @@ def cleaned(board: dict[str, Any]) -> dict[str, Any]:
     for part in PARTS:
         result[part] = []
         for item in board.get(part, []):
-            row = (
+            row: dict[str, Any] = (
                 {"text": item} if isinstance(item, str) else {"text": str(item["text"])}
             )
             url = "" if isinstance(item, str) else str(item.get("url", ""))
@@ -52,7 +59,14 @@ def cleaned(board: dict[str, Any]) -> dict[str, Any]:
                 row["image"] = shown_picture(Path(item["image"]).expanduser())
             if not isinstance(item, str) and item.get("on"):
                 row["on"] = MACHINES[item["on"]]
+            if not isinstance(item, str) and item.get("steps"):
+                row["steps"] = [str(step) for step in item["steps"]]
+            if part == "running":
+                state = "running" if isinstance(item, str) else item.get("state")
+                row["state"] = state or "running"
             result[part].append(row)
+    order = list(STATES)
+    result["running"].sort(key=lambda row: order.index(row["state"]))
     return result
 
 
@@ -87,6 +101,8 @@ def as_text(board: dict[str, Any], call: str) -> str:
         lines += ["", f"**{title}: {len(board[part])}**"]
         for item in board[part]:
             where = f" ({item['on'].split(' ', 1)[1]})" if "on" in item else ""
+            if item.get("state", "running") != "running":
+                where += f" [{item['state']}]"
             link = f" {item['url']}" if "url" in item else ""
             lines.append(f"- {item['text']}{where}{link}")
     return "\n".join(lines)
@@ -120,6 +136,7 @@ def main() -> int:
     board = cleaned(json.load(sys.stdin))
     now = datetime.now()
     board["machines"] = list(MACHINES.values())
+    board["states"] = STATES
     board["updated"] = now.timestamp()
     call = call_under_way()
     board["started"] = call[1] if call else None
