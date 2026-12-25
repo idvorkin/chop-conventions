@@ -15,7 +15,7 @@ def test_the_page_gets_the_board_and_only_web_links(
     board = {
         "now": "Merging",
         "you": [{"text": "Merge it?", "url": "javascript:alert(1)"}],
-        "running": [{"text": "Camera", "image": str(picture)}],
+        "running": [{"text": "Camera", "image": str(picture), "on": "mbp"}],
         "done": [{"text": "Mic", "url": "https://example.com/1"}],
     }
     monkeypatch.setattr(call_board, "FOLDER", tmp_path / "board")
@@ -31,6 +31,7 @@ def test_the_page_gets_the_board_and_only_web_links(
     assert shown["you"] == [{"text": "Merge it?"}]
     (camera,) = shown["running"]
     assert camera["text"] == "Camera"
+    assert "MBP" in camera["on"]
     assert (tmp_path / "board" / camera["image"]).read_bytes() == b"picture"
     assert shown["done"] == [{"text": "Mic", "url": "https://example.com/1"}]
     assert (tmp_path / "board" / "index.html").is_file()

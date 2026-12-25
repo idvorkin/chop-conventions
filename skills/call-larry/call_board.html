@@ -114,6 +114,17 @@
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
+      .machine {
+        display: inline-block;
+        padding: 0.05em 0.5em;
+        border: 1.5px solid currentColor;
+        border-radius: 1em;
+        font-size: var(--small);
+        font-weight: 600;
+        letter-spacing: 0;
+        white-space: nowrap;
+        vertical-align: middle;
+      }
       li img {
         grid-column: 1 / -1;
         max-width: 100%;
@@ -246,7 +257,15 @@
             // An item slides in when it first appears in its part, not each time the page is written.
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
-            row.append(mark, words);
+            const line = document.createElement("div");
+            line.append(words);
+            if (item.on) {
+              const machine = document.createElement("span");
+              machine.className = "machine";
+              machine.textContent = item.on;
+              line.append(" ", machine);
+            }
+            row.append(mark, line);
             if (item.image) {
               const picture = document.createElement("img");
               picture.src = item.image;
