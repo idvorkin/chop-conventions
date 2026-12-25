@@ -1,6 +1,6 @@
 # Beads: Issue Tracking for AI Agents
 
-> A lightweight, git-backed issue tracker designed for AI-assisted development workflows
+> A lightweight, local-first issue tracker designed for AI-assisted development workflows
 
 ## Why Beads?
 
@@ -8,17 +8,14 @@ Traditional issue trackers (GitHub Issues, Jira) weren't designed for AI agents.
 
 - **Dependency tracking** with 4 types: `blocks`, `related`, `parent-child`, `discovered-from`
 - **Ready work detection** - instantly find unblocked tasks with `bd ready`
-- **Git-native sync** - issues stored in JSONL, versioned with your code
+- **Sync through git remotes** - issues live in a local Dolt database and push to `refs/dolt/data` on your git remote
 - **Agent-friendly** - `--json` output for programmatic access
 - **Offline-first** - all queries run locally, sync when online
 
 ## Installation
 
 ```bash
-# Install beads
-brew install steveyegge/tap/beads
-# or
-go install github.com/steveyegge/beads@latest
+brew install beads
 ```
 
 ## Quick Start
@@ -38,13 +35,17 @@ bd dep add myproject-2 myproject-1  # myproject-2 blocked by myproject-1
 bd ready
 
 # Claim and work
-bd update myproject-1 --status in_progress --assignee claude
+bd update myproject-1 --claim
 # ... do the work ...
 bd close myproject-1 --reason "Implemented in commit abc123"
 
-# Sync with git
+# Pull and push issues through the Dolt remote
 bd sync
 ```
+
+**Before the first `bd sync` or `bd dolt push` in a public repo:** with no Dolt remote configured, both can
+adopt the git `origin`, which makes the issues public. `bd dolt remote list` shows where they go, and
+`BD_NO_REMOTE_ADOPT=1` turns the adoption off.
 
 ## Best Practices
 
@@ -70,8 +71,8 @@ bd dep add swing-new swing-48b --type discovered-from
 Prevent duplicate work in multi-agent setups:
 
 ```bash
-# Claim work
-bd update myproject-1 --status in_progress --assignee agent-name
+# Claim work: sets you as assignee and the status to in_progress in one step
+bd update myproject-1 --claim
 
 # Find only your work
 bd ready --assignee agent-name
@@ -88,7 +89,7 @@ bd ready
 bd show myproject-1
 
 # 3. Claim it
-bd update myproject-1 --status in_progress
+bd update myproject-1 --claim
 
 # 4. Check blocked issues (might be unblocked now)
 bd blocked
@@ -105,54 +106,35 @@ git status
 # 2. Stage code changes
 git add <files>
 
-# 3. Sync beads changes
-bd sync
-
-# 4. Commit code
+# 3. Commit and push code
 git commit -m "feat: implement feature X"
-
-# 5. Sync any new beads changes
-bd sync
-
-# 6. Push to remote
 git push
+
+# 4. Sync issues
+bd sync
 ```
 
-### 5. Install Git Hooks for Zero-Lag Sync
+### 5. Install Git Hooks
 
-Chain bd hooks on top of prek (see [githooks.md](./githooks.md)):
+With prek already installed, add the bd hooks next to it (see [githooks.md](./githooks.md)):
 
 ```bash
-prek install               # Install prek hook first
-bd hooks install --chain   # Chain bd hooks on top
+prek install
+bd hooks install
 ```
 
-This installs pre-commit, post-merge, and other hooks automatically. Do NOT use `core.hooksPath` — it conflicts with prek.
+Do NOT use `core.hooksPath` — it conflicts with prek.
 
-### 6. Use a Dedicated Sync Branch
-
-For team projects, configure a sync branch so beads changes don't pollute main:
-
-```yaml
-# .beads/config.yaml
-sync-branch: "beads-metadata"
-```
-
-This keeps beads commits separate from code commits.
-
-### 7. Periodic Compaction
-
-Clean old closed issues to keep the database lean:
+### 6. Trim Closed Issues
 
 ```bash
-# Preview what would be removed
-bd compact --days 30 --dry-run
-
-# Actually compact
-bd compact --days 30
+bd prune --older-than 90d           # preview: issues closed more than 90 days ago
+bd prune --older-than 90d --force   # delete them for good
 ```
 
-### 8. Hierarchical IDs for Epics
+`bd compact` squashes old Dolt commits; it does not remove issues.
+
+### 7. Hierarchical IDs for Epics
 
 Use dot notation for epic subtasks:
 
@@ -161,10 +143,10 @@ Use dot notation for epic subtasks:
 bd create --title="Auth System" --type=epic
 # Creates: myproject-a3f
 
-# Create subtasks
-bd create --title="Design login UI" --id=myproject-a3f.1
-bd create --title="Implement OAuth" --id=myproject-a3f.2
-bd create --title="Add tests" --id=myproject-a3f.3
+# Create subtasks: numbered myproject-a3f.1, .2, .3
+bd create --title="Design login UI" --parent=myproject-a3f
+bd create --title="Implement OAuth" --parent=myproject-a3f
+bd create --title="Add tests" --parent=myproject-a3f
 ```
 
 ## CLAUDE.md Integration
@@ -174,15 +156,15 @@ Add this to your project's CLAUDE.md:
 ```markdown
 ## Task Tracking (Beads)
 
-This project uses [beads](https://github.com/steveyegge/beads) for issue tracking.
+This project uses [beads](https://github.com/gastownhall/beads) for issue tracking.
 
 **Core workflow:**
 
 1. `bd ready` - Find unblocked work
-2. `bd update ID --status in_progress` - Claim task
+2. `bd update ID --claim` - Claim task
 3. Do the work
 4. `bd close ID --reason "why"` - Complete task
-5. `bd sync` - Sync with git
+5. `bd sync` - Pull and push issues
 
 **When discovering new work:**
 \`\`\`bash
@@ -194,9 +176,9 @@ bd dep add NEW-ID PARENT-ID --type discovered-from
 
 - [ ] `git status` - check changes
 - [ ] `git add <files>` - stage code
-- [ ] `bd sync` - sync beads
 - [ ] `git commit` - commit code
 - [ ] `git push` - push to remote
+- [ ] `bd sync` - sync issues
 ```
 
 ## Common Commands Reference
@@ -210,7 +192,7 @@ bd blocked                  # See what's stuck
 
 # Creating & updating
 bd create --title="..." --type=task|bug|feature|epic|chore
-bd update ID --status=in_progress
+bd update ID --claim
 bd update ID --assignee=name
 bd close ID --reason="explanation"
 bd close ID1 ID2 ID3       # Close multiple at once
@@ -226,37 +208,16 @@ bd show ID                  # Full issue details
 bd stats                    # Project health metrics
 
 # Sync
-bd sync                     # Bidirectional git sync
-bd sync --status            # Check sync status
+bd sync                     # Pull, check for conflicts, push
+bd dolt remote list         # Where issues sync to
 ```
 
 ## Troubleshooting
 
-**Worktree error: "branch is already checked out"**
-
-```
-Error pulling from sync branch: failed to create worktree: exit status 128
-fatal: 'main' is already checked out at '/path/to/repo'
-```
-
-Beads uses git worktrees for sync. If `sync.branch` equals your current branch, this fails. Fix:
-
-```bash
-git branch beads-sync main
-git push -u origin beads-sync
-bd config set sync.branch beads-sync
-```
-
-**"Blocked operation not yet supported via daemon"**
-
-- Some operations require direct database access
-- Use `bd --no-daemon <command>` as workaround
-
 **Issues not syncing**
 
-- Run `bd sync` manually
-- Check `.beads/config.yaml` for sync-branch setting
-- Ensure git hooks are installed
+- Run `bd sync` manually; exit code 2 means a conflict to resolve by hand
+- Check `bd dolt remote list` and `bd doctor`
 
 **Stale `in_progress` issues**
 
@@ -307,6 +268,6 @@ Auto-prime beads context on session start and before compaction:
 
 ## Resources
 
-- [GitHub: steveyegge/beads](https://github.com/steveyegge/beads)
-- [Beads FAQ](https://github.com/steveyegge/beads/blob/main/docs/FAQ.md)
+- [GitHub: gastownhall/beads](https://github.com/gastownhall/beads)
+- [Beads docs](https://github.com/gastownhall/beads/tree/main/docs)
 - [Steve Yegge's Beads for Blobfish](https://steve-yegge.medium.com/beads-for-blobfish-80c7a2977ffa)

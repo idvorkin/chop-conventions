@@ -83,13 +83,6 @@ def _read_one(
     return result
 
 
-def read_file_worker(path_str: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
-    """Top-level worker fn. `parallel_map` expects one positional arg, so the
-    `max_bytes` default is baked in here; the CLI passes it as a closure.
-    """
-    return _read_one(path_str, max_bytes)
-
-
 def run_cli(
     file_paths: list[str],
     *,

@@ -90,6 +90,10 @@ class KeyResolution(unittest.TestCase):
         self.assertEqual(parsed["ELEVEN_API_KEY"], "abc")
         self.assertEqual(parsed["GOOGLE_API_KEY"], "xyz")
 
+    def test_parse_env_lines_drops_export_and_quotes(self) -> None:
+        parsed = lv.parse_env_lines(['export ELEVEN_API_KEY="abc"', "OTHER='x y'"])
+        self.assertEqual(parsed, {"ELEVEN_API_KEY": "abc", "OTHER": "x y"})
+
     def test_key_fingerprint_never_leaks_full_key(self) -> None:
         fp = lv.key_fingerprint("sk_supersecretvalue12345")
         self.assertNotIn("supersecret", fp)

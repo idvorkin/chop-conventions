@@ -140,7 +140,10 @@ def resolve_chop_root() -> Path:
 
 
 def load_env(env_file: str = "~/.env") -> None:
-    """Load KEY=VALUE pairs from env file into os.environ."""
+    """Load KEY=VALUE pairs from env file into os.environ (never overrides).
+
+    Drops a leading "export " and surrounding quotes, as openrouter-image.py does.
+    """
     path = Path(env_file).expanduser()
     if not path.exists():
         return
@@ -149,8 +152,8 @@ def load_env(env_file: str = "~/.env") -> None:
             line = line.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
-            key, _, value = line.partition("=")
-            os.environ.setdefault(key.strip(), value.strip())
+            key, _, value = line.removeprefix("export ").partition("=")
+            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
 def resolve_ref_image() -> str | None:

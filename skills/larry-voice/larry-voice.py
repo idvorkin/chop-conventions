@@ -23,7 +23,6 @@ import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -38,7 +37,6 @@ type Opener = Callable[..., Any]
 # Charlie — the ElevenLabs premade voice approved for Larry (Igor, 2026-08-16).
 # Premade => works on the free tier (library/cloned voices are 400/402-blocked).
 DEFAULT_VOICE_ID = "IKne3meq5aSn9XLyUdCD"
-DEFAULT_VOICE_NAME = "Charlie"
 DEFAULT_MODEL = "eleven_flash_v2_5"
 
 # A short natural-language description of what Charlie SHOULD sound like, fed to
@@ -69,14 +67,17 @@ class VoiceError(Exception):
 
 
 def parse_env_lines(lines: Iterable[str]) -> dict[str, str]:
-    """Parse KEY=VALUE lines (an ~/.env file) into a dict. Pure/testable."""
+    """Parse KEY=VALUE lines (an ~/.env file) into a dict. Pure/testable.
+
+    Drops a leading "export " and surrounding quotes.
+    """
     out: dict[str, str] = {}
     for line in lines:
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
-        key, _, value = line.partition("=")
-        out[key.strip()] = value.strip()
+        key, _, value = line.removeprefix("export ").partition("=")
+        out[key.strip()] = value.strip().strip("'\"")
     return out
 
 
@@ -406,14 +407,6 @@ def verify_audio(
 
 
 # ----- End-to-end driver -------------------------------------------------
-
-
-@dataclass
-class SayResult:
-    output: str
-    bytes_written: int
-    verified: bool | None  # None = not checked, True/False = judge verdict
-    verify_reason: str | None
 
 
 def synth_to_ogg(

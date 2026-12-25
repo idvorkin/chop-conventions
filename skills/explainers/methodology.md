@@ -1,7 +1,7 @@
 # Explainer methodology
 
-The full reasoning behind what `SKILL.md` summarizes. Read this when
-building a new explainer and the one-liner principles need unpacking.
+Kinds of explainer, runnable demos, scaffolding and hosting. How a page
+is written and what it looks like is in [`SKILL.md`](SKILL.md).
 
 ## The core claim
 
@@ -101,7 +101,7 @@ time, a diagram or comparison is simpler.
 **Shape:** React PWA, data loaded from a JSON file or a feed, filter
 UI.
 
-**Reference:** [`how-long-since-ai`](https://github.com/idvorkin-ai-tools/how-long-since-ai)
+**Reference:** [`how-long-since-ai`](https://github.com/idvorkin/how-long-since-ai)
 — days since ChatGPT, GPT-4, Claude 3.5, Gemini 2. PWA, offline
 capable.
 
@@ -157,7 +157,9 @@ the need is concrete).
 
 ## Diagrams
 
-Every explainer ships at least one diagram. PlantUML is the default:
+Draw one-off figures as SVG or HTML in the page's own look. When a
+technical explainer has several box-and-arrow diagrams, PlantUML keeps
+them easy to change:
 
 - Source (`diagrams/*.puml`) is committed alongside the rendered SVG
   (`diagrams/*.svg`), so someone without PlantUML installed can still
@@ -168,11 +170,6 @@ Every explainer ships at least one diagram. PlantUML is the default:
   the content of the diagram, not "diagram showing X." Someone reading
   the page via screen reader or in a text client needs the argument to
   still land.
-
-Pictures should appear at the top of the page, alongside each argument
-they support. "More pictures at the top" is a design brief — the
-reader decides whether to keep reading in the first screen, and
-diagrams are what compress an argument enough to keep them there.
 
 ## Scenarios
 
@@ -189,21 +186,19 @@ default to offline.
 - Each script is standalone: sources a shared `lib.sh`, wipes its own
   run directory under `runs/`, sets up fresh state, runs the demo,
   leaves artifacts for the reader to poke at.
-- `scripts/run-all.sh` runs them all in order and tees a combined
-  transcript.
-- `scripts/clean.sh` wipes `runs/`.
 - `just rebuild-transcripts` runs every scenario, captures output with
   ANSI escapes stripped, writes to `transcripts/NN-scenario-name.txt`.
 - `index.html` embeds the transcripts with `fetch()` so they stay
   authoritative — edit the script, rebuild transcripts, commit; the
   page updates automatically.
 
-See [`../../skills/explainers/`](../explainers/) for the full pattern via
-`dolt-explainer` as the reference.
+[`dolt-explainer`](https://github.com/idvorkin-ai-tools/dolt-explainer)
+is the reference for the full pattern.
 
 ## Hosting
 
-**GitHub Pages legacy (default).** Enable with:
+**GitHub Pages legacy (default).** It makes the page public, so show the
+page privately first. Enable with:
 
 ```bash
 gh api --method POST "repos/<owner>/<repo>/pages" \
@@ -239,10 +234,9 @@ do without the explainer ("reading spec sheets", "staring at
 ## Respect the Wait-for-N=2 rule
 
 Four of the five archetypes have exactly one reference repo. Do not
-extract templates from a single instance — the N=2 rule in
-[`chop-conventions/CLAUDE.md`](../../CLAUDE.md) says "copy-paste bait —
-they fork on day one, rot, and rediscover the same bugs on every
-downstream consumer." Point at the reference repo and read it live.
+extract templates from a single instance (the Wait-for-N=2 rule in
+[`chop-conventions/CLAUDE.md`](../../CLAUDE.md)). Point at the reference
+repo and read it live.
 
 The plain-HTML archetype is the exception: it has two instances
 (`dolt-explainer` and `larry-voice-samples`), which is the threshold
