@@ -227,7 +227,6 @@
       const BREAK_SHOWN_MIN = 4;
       let started = null;
       let updated = null;
-      let at = "";
       const tick = () => {
         const clock = document.getElementById("clock");
         const minutes = started
@@ -246,9 +245,10 @@
         const age = updated
           ? Math.floor((Date.now() / 1000 - updated) / 60)
           : 0;
-        const when = at && `Updated ${at}${age > 0 ? `, ${age} min ago` : ""}`;
+        const when =
+          updated && (age > 0 ? `Updated ${age} min ago` : "Updated just now");
         const stamp = document.getElementById("at");
-        if (stamp.textContent !== when) stamp.textContent = when;
+        if (when && stamp.textContent !== when) stamp.textContent = when;
       };
       setInterval(tick, 5000);
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
@@ -262,7 +262,6 @@
         latest = data;
         started = data.started;
         updated = data.updated;
-        at = data.at;
         tick();
         document.getElementById("now").textContent = data.now;
         let number = 0;
@@ -284,10 +283,11 @@
           const heading = document.createElement(id === "you" ? "h1" : "h2");
           heading.textContent = title;
           const list = document.createElement("ol");
+          // Every machine keeps its button, even with nothing on it, so the buttons never move.
           const machines =
-            id === "you"
-              ? []
-              : [...new Set(data[id].map((item) => item.on).filter(Boolean))];
+            id !== "you" && data[id].some((item) => item.on)
+              ? data.machines
+              : [];
           const by = machines.includes(only[id]) ? only[id] : "";
           for (const item of data[id]) {
             const row = document.createElement("li");
@@ -326,7 +326,7 @@
           top.className = "top";
           top.append(heading);
           section.append(top);
-          if (machines.length > 1) {
+          if (machines.length) {
             for (const machine of ["", ...machines]) {
               const button = document.createElement("button");
               button.className = "machine";
@@ -340,6 +340,11 @@
               };
               top.append(button);
             }
+          }
+          if (!list.children.length) {
+            const none = document.createElement("li");
+            none.append(document.createElement("b"), "Nothing here");
+            list.append(none);
           }
           section.append(list);
           // The newest finished items stay in view; the older ones wait behind a click.
