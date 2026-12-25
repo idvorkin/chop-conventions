@@ -135,6 +135,25 @@ def start(wait_s: int) -> dict[str, Any]:
     return {"recording": recording(), **status(folder)}
 
 
+def call_started(folder: Path) -> float | None:
+    """When the call under way began, which can be before the listener did: its process runs only for the call."""
+    about = folder / "call.json"
+    if not about.is_file():
+        return None
+    call = json.loads(about.read_text())
+    found = subprocess.run(
+        ["/bin/ps", "-o", "lstart=", "-p", str(call["pid"])],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    if not found or not recording():
+        return None
+    return datetime.strptime(
+        " ".join(found.split()), "%a %b %d %H:%M:%S %Y"
+    ).timestamp()
+
+
 def newest() -> Path:
     calls = sorted(p for p in CALLS.glob("*") if p.is_dir())
     if not calls:
@@ -149,8 +168,10 @@ def status(folder: Path) -> dict[str, Any]:
         for name in ("you", "claude")
         if (folder / f"{name}.pcm").is_file()
     }
+    started = call_started(folder)
     return {
         "call": str(folder),
+        "call_minutes": round((time.time() - started) / 60) if started else None,
         "seconds": seconds,
         "log": log.read_text().splitlines()[-6:] if log.is_file() else [],
     }
