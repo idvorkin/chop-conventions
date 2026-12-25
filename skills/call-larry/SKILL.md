@@ -58,6 +58,10 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   `live-control camera look --out <file.jpg>` for one picture, and read the file. macOS asks for permission the first
   time. "Snapshot" means take a picture now; take it before anything else, then say "got it" so the user can put the
   thing down.
+  - While the camera is in use, run `<this skill>/call_snap.py` in the background: it hears "snapshot" in the listener's
+    recording, takes the picture at once with a shutter sound, and never turns the camera on. When the user has said
+    it, read `call_snap.py --latest` instead of taking a second picture; if that one is older than the word, take one
+    yourself.
   - Name each picture by when it was taken, so an old one is never taken for a new one:
     `~/Library/Application Support/CallLarry/snapshots/$(date +%Y-%m-%d-%H%M%S).jpg`. Say the time when it matters
     which one you mean.
