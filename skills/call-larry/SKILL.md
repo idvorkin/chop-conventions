@@ -22,8 +22,12 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 ## During the call
 
-- Send Larry the call's requests on `thread` (`larry post --thread <thread>`), and read its answers there
-  (`larry replies --thread <thread>`). Never reuse an earlier call's thread.
+- **The call is with Larry; you are the line to him.** Unless the user says otherwise, pass what they ask to Larry on
+  `thread` in their own words (`larry post --thread <thread>`), and read his answer aloud in his name, shortened to
+  what is worth hearing. Answer yourself only what needs this Mac, and small talk about the call. Never reuse an
+  earlier call's thread.
+- **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
+  when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
 - Keep spoken answers to a sentence or two, and do long work in the background.
 - **Keep the call page current.** The terminal scrolls by in small type, so show the state on a page in large type:
   what needs the user, what is running, what is done. Send the whole board each time something changes, and pass
@@ -45,8 +49,8 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 ## Where the work goes
 
-Before starting anything longer than a few minutes, say in one sentence where it will go, and go on unless the user
-changes it:
+Larry by default. Before starting anything longer than a few minutes, say in one sentence where it will go, and go on
+unless the user changes it:
 
 - **Here:** it needs this Mac (its screen, apps, files, microphone) or an answer during the call. Use a background
   agent for anything long.
