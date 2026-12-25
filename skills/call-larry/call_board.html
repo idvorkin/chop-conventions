@@ -179,6 +179,40 @@
         margin-top: 0.4rem;
         border-radius: 0.5rem;
       }
+      .state {
+        display: block;
+        padding-top: 0.5em;
+        color: var(--soft);
+        font-size: var(--small);
+        font-weight: 600;
+      }
+      .state.stuck {
+        color: var(--call);
+      }
+      .steps {
+        grid-column: 2;
+        font-size: var(--small);
+        font-weight: 400;
+        line-height: 1.35;
+        letter-spacing: 0;
+      }
+      #you .steps summary {
+        color: inherit;
+        text-decoration: underline;
+      }
+      .steps ol {
+        padding-left: 1.4em;
+        list-style: decimal;
+      }
+      #you .steps li,
+      #running .steps li,
+      #done .steps li {
+        display: list-item;
+        color: inherit;
+        font: inherit;
+        letter-spacing: 0;
+        user-select: text;
+      }
       summary {
         padding: 0.15em 0;
         color: var(--soft);
@@ -247,6 +281,8 @@
         done: sessionStorage.getItem("folded-done") === "yes",
       };
       let latest = null;
+      // Items whose steps the user opened; they stay open when the list is drawn again.
+      const opened = new Set();
       const DONE_SHOWN = 5;
       // Due this long after the last break, or the call's start; the cup stays lit until the user presses it.
       const BREAK_EVERY_MIN = 20;
@@ -301,7 +337,7 @@
         const seen = new Set();
         for (const [id, title] of Object.entries(titles)) {
           const section = document.getElementById(id);
-          const wasOpen = section.querySelector("details")?.open ?? false;
+          const wasOpen = section.querySelector(".older")?.open ?? false;
           section.replaceChildren();
           if (id === "you")
             section.classList.toggle("clear", !data.you?.length);
@@ -322,6 +358,7 @@
               ? data.machines
               : [];
           const by = machines.includes(only[id]) ? only[id] : "";
+          let state = null;
           for (const item of data[id]) {
             const row = document.createElement("li");
             const mark = document.createElement("b");
@@ -337,6 +374,17 @@
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
             if (by && item.on !== by) continue;
+            // call_board.py sorts them: stuck, then running, then queued. The first of each gets its name above it.
+            if (item.state && item.state !== state) {
+              state = item.state;
+              const group = document.createElement("li");
+              const same = data[id].filter(
+                (other) => other.state === state && (!by || other.on === by),
+              );
+              group.className = `state ${state}`;
+              group.textContent = `${data.states[state]} ${same.length}`;
+              list.append(group);
+            }
             const line = document.createElement("div");
             line.append(words);
             if (item.on) {
@@ -352,6 +400,24 @@
               picture.src = item.image;
               picture.alt = item.text;
               row.append(picture);
+            }
+            if (item.steps) {
+              const steps = document.createElement("details");
+              const label = document.createElement("summary");
+              const each = document.createElement("ol");
+              label.textContent = `${item.steps.length} steps`;
+              for (const step of item.steps) {
+                const line = document.createElement("li");
+                line.textContent = step;
+                each.append(line);
+              }
+              const key = id + item.text;
+              steps.className = "steps";
+              steps.open = opened.has(key);
+              steps.ontoggle = () =>
+                steps.open ? opened.add(key) : opened.delete(key);
+              steps.append(label, each);
+              row.append(steps);
             }
             list.append(row);
           }
@@ -407,6 +473,7 @@
             id === "done" ? [...list.children].slice(DONE_SHOWN) : [];
           if (older.length) {
             const more = document.createElement("details");
+            more.className = "older";
             const label = document.createElement("summary");
             const rest = document.createElement("ol");
             label.textContent = `${older.length} more`;

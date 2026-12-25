@@ -14,7 +14,13 @@ def test_the_page_gets_the_board_and_only_web_links(
     picture.write_bytes(b"picture")
     board = {
         "now": "Merging",
-        "you": [{"text": "Merge it?", "url": "javascript:alert(1)"}],
+        "you": [
+            {
+                "text": "Merge it?",
+                "url": "javascript:alert(1)",
+                "steps": ["Look", "Say yes"],
+            }
+        ],
         "running": [{"text": "Camera", "image": str(picture), "on": "mbp"}],
         "done": [{"text": "Mic", "url": "https://example.com/1"}],
     }
@@ -30,7 +36,7 @@ def test_the_page_gets_the_board_and_only_web_links(
     shown = json.loads(sent.removeprefix("board(").removesuffix(");"))
     assert shown["started"] == 1000.0
     assert before <= shown["updated"] <= time.time()
-    assert shown["you"] == [{"text": "Merge it?"}]
+    assert shown["you"] == [{"text": "Merge it?", "steps": ["Look", "Say yes"]}]
     (camera,) = shown["running"]
     assert camera["text"] == "Camera"
     assert "MBP" in camera["on"]
@@ -48,3 +54,23 @@ def test_the_page_gets_the_board_and_only_web_links(
         "**Done on this call: 1**",
         "- Mic https://example.com/1",
     ]
+
+
+def test_what_is_stuck_comes_first_and_what_is_queued_last() -> None:
+    board = call_board.cleaned(
+        {
+            "running": [
+                {"text": "Later", "state": "queued"},
+                "Now",
+                {"text": "Waits for a key", "state": "stuck"},
+            ]
+        }
+    )
+    assert [item["text"] for item in board["running"]] == [
+        "Waits for a key",
+        "Now",
+        "Later",
+    ]
+    message = call_board.as_text(board, "today")
+    assert "Waits for a key [stuck]" in message
+    assert "- Now\n" in message

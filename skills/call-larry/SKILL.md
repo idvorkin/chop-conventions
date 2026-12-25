@@ -43,6 +43,7 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   Don't repeat a request back unless it was unclear or it approves something. Do long work in the
   background.
   - **At most 20 words a reply**, the question included. A list goes on the call page: say that it's there.
+    Steps for the user go there too, as the item's `"steps": ["…", "…"]`, which open with a click; never read them out.
   - **One topic a reply.** Never "also", "meanwhile" or "two things": hold the second one until the user has dealt with the
     first. In 963 scored replies, the ones that bundled news averaged 58 words, twice the rest.
   - Never say that something is under way, still pending or not done yet. The page shows it.
@@ -60,7 +61,7 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   | "The changes aren't live yet: say "merge" when you're happy, and both posts go live."                                                       | "Say "merge" when you're happy."                   |
 
 - **Keep the call page current.** The terminal scrolls by in small type, so show the state on a page in large type:
-  what needs the user, what is running, what is done. Keep everything finished on this call under done, newest first. Write each item in about six words; the details go behind its link. Put at most three items under `you`, the most urgent first, and hold the rest until one is answered. When you ask about a picture, show it: `"image": "/path/to/it.png"`. Say which machine runs or did each item under `running` and `done`: `"on": "larry"`, `"mbp"` or `"here"`; the page can then filter what is done by machine. Send the whole board each time something changes, and pass
+  what needs the user, what is running, what is done. Keep everything finished on this call under done, newest first. Write each item in about six words; the details go behind its link. Put at most three items under `you`, the most urgent first, and hold the rest until one is answered. When you ask about a picture, show it: `"image": "/path/to/it.png"`. Say which machine runs or did each item under `running` and `done`: `"on": "larry"`, `"mbp"` or `"here"`; the page can then filter what is done by machine. Under `running`, add `"state": "queued"` for what hasn't started and `"stuck"` for what can't go on, and say on whom it is stuck; check before you call something running. Send the whole board each time something changes, and pass
   `--open` only the first time: the open page follows along, and opening it again adds a tab and brings another window forward. `you` and `running` are numbered in one series; "one, yes" answers the first item, but
   repeat an approval back by its name before acting on it.
 
