@@ -14,6 +14,7 @@ records history while it runs and answers retroactively:
 
     machine_doctor.py watch                    # sample every 30s; spike -> full tree dump
     machine_doctor.py report --since 6h        # who has been hot, ranked by comm
+    machine_doctor.py report --net             # macOS: which app sent how much, and where
     machine_doctor.py at 07:16                 # what was running then
     machine_doctor.py snapshot                 # right now + generic leak checks
     machine_doctor.py mem                      # RSS grouped by app, with a TOTAL row
@@ -41,11 +42,13 @@ import os
 import re
 import shutil
 import signal
+import socket
 import sqlite3
 import subprocess
 import sys
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -62,6 +65,7 @@ from md_probe import (
     parse_ss_listeners,
     parse_status_mem,
     MemInfo,
+    NetFlows,
     ProcSample,
     mem_by_app,
     SleepEvent,
@@ -79,12 +83,14 @@ from md_probe import (
     hazards,
     interval_cpu_pct,
     mac_app_name,
+    net_between,
     parse_cpu_totals,
     parse_catcher_log,
     parse_df,
     parse_duration,
     parse_loadavg,
     parse_meminfo,
+    parse_nettop,
     parse_pid_stat,
     parse_pmset_sleeps,
     parse_ps_rows,
@@ -330,6 +336,30 @@ def send_alert(cmd: str, text: str) -> bool:
             flush=True,
         )
     return p.returncode == 0
+
+
+def read_net() -> NetFlows:
+    """Bytes per connection so far. ponytail: macOS only; Linux needs `ss -tinp`,
+    and root to name other users' processes."""
+    if not IS_DARWIN:
+        return {}
+    return parse_nettop(
+        _run(["/usr/bin/nettop", "-x", "-n", "-L", "1", "-J", "bytes_in,bytes_out"])
+    )
+
+
+def host_names(dests: list[str]) -> dict[str, str]:
+    """{address:port: name} from reverse DNS, for those that answer. Often the
+    hosting company's name, not the service's."""
+
+    def name(dest: str) -> str:
+        try:
+            return socket.gethostbyaddr(dest.rpartition(":")[0].strip("[]"))[0]
+        except OSError:
+            return ""
+
+    with ThreadPoolExecutor(16) as pool:
+        return {d: n for d, n in zip(dests, pool.map(name, dests)) if n}
 
 
 def read_load1() -> float:
@@ -849,6 +879,7 @@ def _build_app() -> "typer.Typer":
 
         in_spike = False
         last_dump_ts = 0
+        net_prev = read_net()
         astate = AlertState()
         host = os.uname().nodename.split(".")[0]
         last_ts = int(time.time())
@@ -866,6 +897,7 @@ def _build_app() -> "typer.Typer":
                 disk_free = read_disk_free_gb()
                 procs, jmap, _, jt = walk_procs(jmap, jt)
                 walk_ms = (time.monotonic() - t0) * 1000
+                net_cur = read_net()
 
                 ts = int(time.time())
                 if ts < last_ts:
@@ -932,6 +964,11 @@ def _build_app() -> "typer.Typer":
                         "(clock step?) — tick skipped, not overwritten",
                         flush=True,
                     )
+
+                if net_cur:  # a failed read keeps the last one, so nothing counts twice
+                    apps = {p.pid: p.app for p in procs if p.app}
+                    store.add_net(conn, ts, net_between(net_prev, net_cur, apps))
+                    net_prev = net_cur
 
                 if spiking and (not in_spike or ts - last_dump_ts >= DUMP_THROTTLE_S):
                     cmdlines = _cmdlines([p.pid for p in procs])
@@ -1017,11 +1054,17 @@ def _build_app() -> "typer.Typer":
         by_mem: bool = typer.Option(
             False, "--mem", help="Rank apps by memory (peak, average) instead of CPU."
         ),
+        by_net: bool = typer.Option(
+            False, "--net", help="Which app sent how much, and where (macOS)."
+        ),
+        app_name: str = typer.Option(
+            "", "--app", help="With --net: one app's destinations, e.g. claude."
+        ),
         db: str = typer.Option(DEFAULT_DB, "--db"),
         state_dir: str = typer.Option(DEFAULT_STATE, "--state-dir"),
     ) -> None:
         """Who has been hot over the window — grouped by comm, ranked by ΣCPU%;
-        with --mem, apps ranked by peak memory."""
+        with --mem, apps ranked by peak memory; with --net, by network traffic."""
         import typer as t
 
         try:
@@ -1039,6 +1082,20 @@ def _build_app() -> "typer.Typer":
             )
             raise t.Exit(1)
 
+        if by_net:
+            net = store.net_report(conn, since_ts, top=top, app=app_name)
+            if not net:
+                print(f"no network traffic recorded in the last {since}")
+                raise t.Exit(1)
+            names = host_names([dest for _, dest, _, _ in net])
+            print("whole hours; connections shorter than a sample can be missed\n")
+            print(f"{'APP':<24} {'SENT':>10} {'RECEIVED':>10}  DESTINATION")
+            for app_label, dest, got, sent in net:
+                print(
+                    f"{app_label[:24]:<24} {sent / 1e6:>8.1f}MB {got / 1e6:>8.1f}MB  "
+                    f"{dest}  {names.get(dest, '')}".rstrip()
+                )
+            return
         if by_mem:
             print(f"{n} samples in the last {since}; memory summed per app\n")
             print(f"{'APP':<28} {'PEAK':>9} {'AVG':>9}  PEAK AT")

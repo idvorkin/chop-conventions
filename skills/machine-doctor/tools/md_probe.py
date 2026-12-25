@@ -658,6 +658,57 @@ def parse_top_size(text: str) -> int | None:
     return round(float(m.group(1)) * _SIZE_KB[m.group(2)]) if m else None
 
 
+# {(pid, process name, connection): (destination, bytes in, bytes out)}, all counted since the connection opened.
+NetFlows = dict[tuple[int, str, str], tuple[str, int, int]]
+
+
+def parse_nettop(text: str) -> NetFlows:
+    """`nettop -x -n -L 1 -J bytes_in,bytes_out` -> each connection that leaves this
+    machine. A process line (`name.pid,…`) is followed by its connections. Listening
+    sockets have no far end, and loopback never leaves, so both are dropped."""
+    flows: NetFlows = {}
+    pid, name = 0, ""
+    for line in text.splitlines():
+        f = line.split(",")
+        if len(f) < 3 or not f[0]:
+            continue
+        if "<->" not in f[0]:
+            name, _, digits = f[0].rpartition(".")
+            pid = int(digits) if digits.isdigit() else 0
+            continue
+        proto, _, ends = f[0].partition(" ")
+        # IPv6 writes its port after a dot: 2607:6bc0::10.443
+        host, _, port = ends.split("<->")[1].rpartition("." if "6" in proto else ":")
+        if not (f[1].isdigit() and f[2].isdigit()):
+            continue
+        if host in ("", "*", "::1") or host.startswith(("127.", "fe80:")):
+            continue
+        dest = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+        key = (pid, name, f[0])
+        _, was_in, was_out = flows.get(key, ("", 0, 0))
+        flows[key] = (dest, was_in + int(f[1]), was_out + int(f[2]))
+    return flows
+
+
+def net_between(
+    prev: NetFlows, cur: NetFlows, apps: dict[int, str]
+) -> dict[tuple[str, str], tuple[int, int]]:
+    """{(app, destination): bytes in and out} moved between two reads. A connection
+    not seen before counts in full; so does one whose counter went back, which is a
+    new connection on the same ports."""
+    out: dict[tuple[str, str], tuple[int, int]] = {}
+    for key, (dest, now_in, now_out) in cur.items():
+        _, was_in, was_out = prev.get(key, ("", 0, 0))
+        if now_in < was_in or now_out < was_out:
+            was_in = was_out = 0
+        if now_in == was_in and now_out == was_out:
+            continue
+        where = (apps.get(key[0]) or key[1], dest)
+        a, b = out.get(where, (0, 0))
+        out[where] = (a + now_in - was_in, b + now_out - was_out)
+    return out
+
+
 def parse_top_mem(text: str) -> dict[int, int]:
     """`top -l 1 -stats pid,mem` -> {pid: footprint_kb}.
 

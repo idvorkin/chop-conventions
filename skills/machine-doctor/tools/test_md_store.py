@@ -9,6 +9,8 @@ from typing import TypedDict, Unpack
 
 from md_probe import ProcSample
 from md_store import (
+    add_net,
+    net_report,
     SampleRow,
     connect,
     dump_path_for,
@@ -249,6 +251,24 @@ class TestAppSamples(unittest.TestCase):
             conn = connect(db)
             _insert(conn, 1000, pressure="critical")
             self.assertEqual(_nearest(conn, 1000).pressure, "critical")
+
+
+class TestNet(unittest.TestCase):
+    def test_adds_up_within_the_hour_ranks_and_prunes(self) -> None:
+        conn = connect(":memory:")
+        hour = 1_800_000_000 - 1_800_000_000 % 3600
+        add_net(conn, hour + 10, {("claude", "1.2.3.4:443"): (5, 7)})
+        add_net(conn, hour + 40, {("claude", "1.2.3.4:443"): (1, 2)})
+        add_net(conn, hour + 3601, {("Edge", "5.6.7.8:443"): (100, 0)})
+        self.assertEqual(
+            net_report(conn, hour + 50),
+            [("Edge", "5.6.7.8:443", 100, 0), ("claude", "1.2.3.4:443", 6, 9)],
+        )
+        self.assertEqual(
+            net_report(conn, hour, app="Claude"), [("claude", "1.2.3.4:443", 6, 9)]
+        )
+        prune(conn, hour + 7 * 86400 + 1)
+        self.assertEqual(net_report(conn, hour), [("Edge", "5.6.7.8:443", 100, 0)])
 
 
 if __name__ == "__main__":

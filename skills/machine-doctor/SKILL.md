@@ -346,6 +346,7 @@ while it runs (SQLite samples + full-tree spike dumps under
 ```bash
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py watch                 # 30s samples; spike -> full process tree dump
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py report --since 6h     # who has been hot, grouped by comm
+~/.claude/skills/machine-doctor/tools/machine_doctor.py report --net          # macOS: which app sent how much, and where (--app claude: one app)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py at 07:16              # what was running then
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py snapshot              # right now + generic leak checks
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py mem                   # RSS by app with TOTAL (Tier 1b)
@@ -364,6 +365,11 @@ Key behaviors:
 
 - **On-demand only** — no daemon, zero idle cost. Start `watch` at session start (or hand
   it to a Monitor); it prints only on state transitions, so silence means no change.
+- **`report --net` holds addresses and byte counts, never contents** (macOS, kept 7 days
+  like the rest, on this machine only). Read every 30 seconds, it caught about 90% of the
+  network card's bytes in a test; the rest is connections that open and close in between.
+  Traffic through Tailscale counts twice: for the app, and for Tailscale. Where someone's
+  machine connects shows what they do all day, so don't post the list anywhere.
 - **An empty window is not a quiet box.** If `report`/`at` find no samples, they say so
   and exit 1 — never treat that as "nothing happened".
 - **Heat is recorded every sample** (macOS `notifyutil -g com.apple.system.thermalpressurelevel`:
