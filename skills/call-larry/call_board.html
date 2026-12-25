@@ -114,16 +114,13 @@
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
-      .machine {
-        display: inline-block;
+      button.machine {
         padding: 0.05em 0.5em;
         border: 1.5px solid currentColor;
         border-radius: 1em;
         font-size: var(--small);
         font-weight: 600;
         letter-spacing: 0;
-        white-space: nowrap;
-        vertical-align: middle;
       }
       .filter {
         display: flex;
@@ -202,6 +199,13 @@
       const titles = { you: "Needs you", running: "Running", done: "Done" };
       let shown = "";
       let known = null;
+      // "🦝 Larry" shows as the icon alone; the name is its tooltip and what a screen reader says.
+      const showMachine = (element, machine) => {
+        const [icon, ...name] = machine.split(" ");
+        element.textContent = icon;
+        element.title = name.join(" ");
+        element.ariaLabel = name.join(" ");
+      };
       let look = null;
       // Whose finished work is shown; "" is everyone's. Kept when the page reloads itself.
       let doneBy = sessionStorage.getItem("doneBy") ?? "";
@@ -295,7 +299,8 @@
             if (item.on) {
               const machine = document.createElement("span");
               machine.className = "machine";
-              machine.textContent = item.on;
+              machine.role = "img";
+              showMachine(machine, item.on);
               line.append(" ", machine);
             }
             row.append(mark, line);
@@ -314,7 +319,8 @@
             for (const machine of ["", ...machines]) {
               const button = document.createElement("button");
               button.className = "machine";
-              button.textContent = machine || "All";
+              if (machine) showMachine(button, machine);
+              else button.textContent = "All";
               button.ariaPressed = String(machine === by);
               button.onclick = () => {
                 doneBy = machine;

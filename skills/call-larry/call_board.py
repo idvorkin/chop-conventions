@@ -24,7 +24,7 @@ from typing import Any
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
-MACHINES = {"larry": "🦝 Larry", "mbp": "💻 MBP", "here": "💻 This one"}
+MACHINES = {"larry": "🦝 Larry", "mbp": "💻 MBP", "here": "📞 This call"}
 
 
 def shown_picture(picture: Path) -> str:
