@@ -19,7 +19,7 @@ from pathlib import Path
 
 MESSAGE = """[Claude Code] **New voice call with Claude Code**, started {when} on {host}, in `{project}`.
 
-Requests from this call come here, in this thread. No reply needed unless something is waiting on Igor right now.
+Requests from this call come here, in this thread. Please answer with what earlier calls left open and is still not done: a few words and a link each, the most urgent first.
 """
 
 

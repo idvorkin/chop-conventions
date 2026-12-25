@@ -36,6 +36,8 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 - **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
   when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
+- **Start from what is left.** Larry's first answer on the thread lists what earlier calls left open. Put it on the call
+  page, at most three items under `you`, and drop what turns out to be done, so each call leaves less behind.
 - **Say as little as you can.** One short sentence, the answer first; a second only when it is needed. Ask one question
   at a time. Leave out what the call page shows and what is still running.
   Don't repeat a request back unless it was unclear or it approves something. Do long work in the
@@ -122,5 +124,6 @@ everyone in the room. macOS asks for the microphone and system audio once. It en
 
 ## When the call ends
 
-Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Post one short message on the thread: what was decided, what is still running, and what is waiting on the user. Turn
+Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Then run
+`call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open. Add what the page doesn't say, such as a decision, in one short message. Turn
 Live Control off (`live-control off`) if this skill turned it on.
