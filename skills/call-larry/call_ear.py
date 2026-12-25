@@ -7,6 +7,7 @@
 
     call_ear.py start             record the next call, or the one under way (macOS asks for permission once)
     call_ear.py status            what the newest recording holds
+    call_ear.py nudge             wait for the call's next 20-minute mark, then suggest a break
     call_ear.py check [call]      cut the microphone into utterances and score each against the enrolled voice
     call_ear.py enroll [call]     make the enrolled voice from a call where only the principal spoke
 
@@ -66,6 +67,13 @@ CLIPPED_SHARE = 0.001
 PUSHING_DB = 3.0
 PUSHING_PITCH_PERCENT = 8.0
 EFFORT_MIN_CLIPS = 9
+BREAK_EVERY_MIN = 20
+BREAKS = (
+    "stand up and stretch, and drink some water",
+    "do ten squats",
+    "rest your voice: five quiet minutes, or hum through a straw",
+    "take a short walk",
+)
 ECHO_TAIL_FRAMES = 3  # the call's voice lingers in the room this long
 
 
@@ -152,6 +160,23 @@ def call_started(folder: Path) -> float | None:
     return datetime.strptime(
         " ".join(found.split()), "%a %b %d %H:%M:%S %Y"
     ).timestamp()
+
+
+def nudge(folder: Path) -> dict[str, Any]:
+    """Waits for the call's next break and says what to do in it; `suggest` is None when the call ended first."""
+    first = call_started(folder)
+    if first is None:
+        return {"call_over": True, "suggest": None}
+    rounds = int((time.time() - first) // (60 * BREAK_EVERY_MIN)) + 1
+    due = first + rounds * 60 * BREAK_EVERY_MIN
+    while time.time() < due:
+        time.sleep(min(15, max(0.1, due - time.time())))
+        if call_started(folder) != first:
+            return {"call_over": True, "suggest": None}
+    return {
+        "call_minutes": rounds * BREAK_EVERY_MIN,
+        "suggest": BREAKS[(rounds - 1) % len(BREAKS)],
+    }
 
 
 def newest() -> Path:
@@ -463,7 +488,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("action", choices=["start", "status", "check", "enroll"])
+    parser.add_argument(
+        "action", choices=["start", "status", "nudge", "check", "enroll"]
+    )
     parser.add_argument("call", nargs="?", type=Path)
     parser.add_argument(
         "--wait", type=int, default=600, help="seconds to wait for a call to start"
@@ -472,9 +499,9 @@ def main() -> int:
     if args.action == "start":
         result = start(args.wait)
     else:
-        result = {"status": status, "check": check, "enroll": enroll}[args.action](
-            args.call or newest()
-        )
+        result = {"status": status, "nudge": nudge, "check": check, "enroll": enroll}[
+            args.action
+        ](args.call or newest())
     print(json.dumps(result, indent=2))
     return 0
 
