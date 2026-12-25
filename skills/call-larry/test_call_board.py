@@ -16,11 +16,13 @@ def test_the_page_gets_the_board_and_only_web_links(
         "done": [{"text": "Mic", "url": "https://example.com/1"}],
     }
     monkeypatch.setattr(call_board, "FOLDER", tmp_path / "board")
+    monkeypatch.setattr(call_board, "call_started", lambda: 1000.0)
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(board)))
     monkeypatch.setattr("sys.argv", ["call_board.py"])
     assert call_board.main() == 0
     sent = (tmp_path / "board" / "board.js").read_text().strip()
     shown = json.loads(sent.removeprefix("board(").removesuffix(");"))
+    assert shown["started"] == 1000.0
     assert shown["you"] == [{"text": "Merge it?"}]
     assert shown["running"] == [{"text": "Camera"}]
     assert shown["done"] == [{"text": "Mic", "url": "https://example.com/1"}]

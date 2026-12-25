@@ -39,9 +39,18 @@ def cleaned(board: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def call_started() -> float | None:
+    """The start of the call the listener is recording, for the page's clock; None when there is none."""
+    import call_ear
+
+    calls = sorted(call_ear.CALLS.glob("*/call.json"))
+    return call_ear.call_started(calls[-1].parent) if calls else None
+
+
 def main() -> int:
     board = cleaned(json.load(sys.stdin))
     board["at"] = datetime.now().strftime("%-I:%M %p")
+    board["started"] = call_started()
     FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
     shutil.copyfile(PAGE, FOLDER / "index.html")
     fresh = FOLDER / "board.js.new"

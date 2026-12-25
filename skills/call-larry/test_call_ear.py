@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -77,3 +78,36 @@ def test_pushing_needs_both_louder_and_higher(
 
 def test_a_short_call_says_nothing_about_the_voice() -> None:
     assert call_ear.effort([])["pushing"] is None
+
+
+def test_a_nudge_comes_at_the_next_mark_and_changes_each_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [1000.0 + 19 * 60]
+    monkeypatch.setattr(call_ear.time, "time", lambda: now[0])
+    monkeypatch.setattr(
+        call_ear.time, "sleep", lambda s: now.__setitem__(0, now[0] + s)
+    )
+    monkeypatch.setattr(call_ear, "call_started", lambda _: 1000.0)
+    first, second = call_ear.nudge(Path()), call_ear.nudge(Path())
+    assert (first["call_minutes"], second["call_minutes"]) == (20, 40)
+    assert first["suggest"] != second["suggest"]
+
+
+def test_no_nudge_after_the_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(call_ear, "call_started", lambda _: None)
+    assert call_ear.nudge(Path())["call_over"]
+
+
+def test_a_voice_from_elsewhere_is_kept_private_and_only_from_the_same_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(call_ear, "VOICE", tmp_path / "kept" / "voice.json")
+    given = tmp_path / "given.json"
+    given.write_text(json.dumps({"model": "another", "vector": [3, 4]}))
+    with pytest.raises(SystemExit):
+        call_ear.adopt(given)
+    given.write_text(json.dumps({"model": call_ear.MODEL_SHA256, "vector": [3, 4]}))
+    call_ear.adopt(given)
+    assert json.loads(call_ear.VOICE.read_text())["vector"] == pytest.approx([0.6, 0.8])
+    assert call_ear.VOICE.stat().st_mode & 0o077 == 0

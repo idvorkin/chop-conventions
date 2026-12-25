@@ -7,30 +7,76 @@
     <style>
       :root {
         color-scheme: light dark;
-        --back: light-dark(#f6f4ef, #16181d);
-        --ink: light-dark(#1d1f24, #f1efe9);
-        --soft: light-dark(#5d6068, #a4a8b3);
-        --line: light-dark(#d9d5ca, #333741);
-        --you: light-dark(#b4470b, #ffa45c);
+        --field: light-dark(#e4eceb, #0b2b30);
+        --ink: light-dark(#0b2b30, #e4eceb);
+        --soft: light-dark(#44605f, #9dbab9);
+        --call: #ffd21f;
+        --on-call: #14201f;
+        --big: clamp(1.9rem, 3.6vw, 3.6rem);
+        --text: clamp(1.25rem, 1.7vw, 1.75rem);
+        --small: clamp(0.95rem, 1.1vw, 1.15rem);
+      }
+      * {
+        box-sizing: border-box;
       }
       body {
         margin: 0;
-        padding: 4vh 5vw;
-        background: var(--back);
+        min-height: 100dvh;
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        background: var(--field);
         color: var(--ink);
-        font: 500 clamp(1.4rem, 2.4vw, 2.2rem) / 1.35 system-ui;
+        font:
+          500 var(--text) / 1.3 "Avenir Next",
+          system-ui;
       }
-      h2 {
-        margin: 1.6em 0 0.3em;
-        font-size: 0.7em;
-        font-weight: 600;
+      #you {
+        padding: 5vh 4vw;
+        background: var(--call);
+        color: var(--on-call);
+        transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #you.clear {
+        background: #1f7a5c;
+        color: #fff;
+      }
+      aside {
+        padding: 5vh 3vw;
+        display: flex;
+        flex-direction: column;
+        gap: 4vh;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      #at,
+      #done {
+        font-size: var(--small);
+      }
+      h2,
+      #at,
+      #done li {
         color: var(--soft);
       }
+      #clock {
+        font-size: var(--small);
+        color: var(--soft);
+      }
+      #clock.long {
+        padding: 0.6em 0.8em;
+        background: var(--call);
+        color: var(--on-call);
+        font-weight: 700;
+      }
+      #clock:empty {
+        display: none;
+      }
       #now {
-        margin: 0;
-        font-size: 1.5em;
-        line-height: 1.2;
-        text-wrap: balance;
+        font-weight: 700;
       }
       ol {
         margin: 0;
@@ -39,55 +85,116 @@
       }
       li {
         display: grid;
-        grid-template-columns: 1.8em 1fr;
-        padding: 0.45em 0;
-        border-top: 1px solid var(--line);
+        grid-template-columns: 1.5em 1fr;
+        padding: 0.35em 0;
         overflow-wrap: anywhere;
       }
       b {
         font-variant-numeric: tabular-nums;
-        color: var(--soft);
       }
-      #you b,
-      #you h2 {
-        color: var(--you);
+      #you li,
+      #you p {
+        font-size: var(--big);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+        padding: 0.45em 0;
       }
-      #done {
-        color: var(--soft);
-        font-size: 0.8em;
+      #at {
+        margin-top: auto;
       }
       a {
         color: inherit;
+        text-decoration-thickness: 0.06em;
+        text-underline-offset: 0.15em;
       }
-      #at {
-        margin-top: 2em;
-        font-size: 0.55em;
-        color: var(--soft);
+      a:focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 4px;
+      }
+      .new {
+        animation: arrive 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes arrive {
+        from {
+          transform: translateX(-0.6em);
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .new {
+          animation: none;
+        }
+        #you {
+          transition: none;
+        }
+      }
+      @media (max-width: 800px) {
+        body {
+          display: block;
+        }
       }
     </style>
   </head>
   <body>
-    <p id="now" aria-live="polite"></p>
-    <section id="you"></section>
-    <section id="running"></section>
-    <section id="done"></section>
-    <p id="at"></p>
+    <main id="you" aria-live="polite"></main>
+    <aside>
+      <p id="clock"></p>
+      <p id="now"></p>
+      <section id="running"></section>
+      <section id="done"></section>
+      <p id="at"></p>
+    </aside>
     <script>
       const titles = { you: "Needs you", running: "Running", done: "Done" };
       let shown = "";
+      let known = null;
+      // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
+      const BREAK_EVERY_MIN = 20;
+      const BREAK_SHOWN_MIN = 4;
+      let started = null;
+      const tick = () => {
+        const clock = document.getElementById("clock");
+        const minutes = started
+          ? Math.floor(Date.now() / 60000 - started / 60)
+          : null;
+        const long =
+          minutes >= BREAK_EVERY_MIN &&
+          minutes % BREAK_EVERY_MIN < BREAK_SHOWN_MIN;
+        clock.classList.toggle("long", long);
+        const words =
+          minutes === null
+            ? ""
+            : `${minutes} min on this call${long ? ". Time for a break" : ""}`;
+        if (clock.textContent !== words) clock.textContent = words;
+      };
+      setInterval(tick, 5000);
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
       window.board = (data) => {
         const text = JSON.stringify(data);
         if (text === shown) return;
         shown = text;
+        started = data.started;
+        tick();
         document.getElementById("now").textContent = data.now;
         document.getElementById("at").textContent = `Updated ${data.at}`;
         let number = 0;
+        const seen = new Set();
         for (const [id, title] of Object.entries(titles)) {
           const section = document.getElementById(id);
           section.replaceChildren();
-          if (!data[id]?.length) continue;
-          const heading = document.createElement("h2");
+          if (id === "you")
+            section.classList.toggle("clear", !data.you?.length);
+          if (!data[id]?.length) {
+            if (id === "you") {
+              const rest = document.createElement("p");
+              rest.textContent = "Nothing needs you";
+              section.append(rest);
+            }
+            continue;
+          }
+          const heading = document.createElement(id === "you" ? "h1" : "h2");
           heading.textContent = title;
           const list = document.createElement("ol");
           for (const item of data[id]) {
@@ -100,11 +207,15 @@
               words.href = item.url;
               words.target = "_blank";
             }
+            // An item slides in when it first appears in its part, not each time the page is written.
+            seen.add(id + item.text);
+            if (known && !known.has(id + item.text)) row.className = "new";
             row.append(mark, words);
             list.append(row);
           }
           section.append(heading, list);
         }
+        known = seen;
       };
       const load = () => {
         const script = document.createElement("script");

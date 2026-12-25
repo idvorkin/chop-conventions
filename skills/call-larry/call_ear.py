@@ -7,8 +7,10 @@
 
     call_ear.py start             record the next call, or the one under way (macOS asks for permission once)
     call_ear.py status            what the newest recording holds
+    call_ear.py nudge             wait for the call's next 20-minute mark, then suggest a break
     call_ear.py check [call]      cut the microphone into utterances and score each against the enrolled voice
     call_ear.py enroll [call]     make the enrolled voice from a call where only the principal spoke
+    call_ear.py adopt <file>      use a voice enrolled elsewhere with the same model
 
 A call is a folder under ~/Library/Application Support/CallLarry/calls (default: the newest). Nothing leaves the
 machine. A mark is a hint, not a lock: it can't tell a cloned voice from the real one.
@@ -66,6 +68,13 @@ CLIPPED_SHARE = 0.001
 PUSHING_DB = 3.0
 PUSHING_PITCH_PERCENT = 8.0
 EFFORT_MIN_CLIPS = 9
+BREAK_EVERY_MIN = 20
+BREAKS = (
+    "stand up and stretch, and drink some water",
+    "do ten squats",
+    "rest your voice: five quiet minutes, or hum through a straw",
+    "take a short walk",
+)
 ECHO_TAIL_FRAMES = 3  # the call's voice lingers in the room this long
 
 
@@ -135,6 +144,42 @@ def start(wait_s: int) -> dict[str, Any]:
     return {"recording": recording(), **status(folder)}
 
 
+def call_started(folder: Path) -> float | None:
+    """When the call under way began, which can be before the listener did: its process runs only for the call."""
+    about = folder / "call.json"
+    if not about.is_file():
+        return None
+    call = json.loads(about.read_text())
+    found = subprocess.run(
+        ["/bin/ps", "-o", "lstart=", "-p", str(call["pid"])],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    if not found or not recording():
+        return None
+    return datetime.strptime(
+        " ".join(found.split()), "%a %b %d %H:%M:%S %Y"
+    ).timestamp()
+
+
+def nudge(folder: Path) -> dict[str, Any]:
+    """Waits for the call's next break and says what to do in it; `suggest` is None when the call ended first."""
+    first = call_started(folder)
+    if first is None:
+        return {"call_over": True, "suggest": None}
+    rounds = int((time.time() - first) // (60 * BREAK_EVERY_MIN)) + 1
+    due = first + rounds * 60 * BREAK_EVERY_MIN
+    while time.time() < due:
+        time.sleep(min(15, max(0.1, due - time.time())))
+        if call_started(folder) != first:
+            return {"call_over": True, "suggest": None}
+    return {
+        "call_minutes": rounds * BREAK_EVERY_MIN,
+        "suggest": BREAKS[(rounds - 1) % len(BREAKS)],
+    }
+
+
 def newest() -> Path:
     calls = sorted(p for p in CALLS.glob("*") if p.is_dir())
     if not calls:
@@ -149,8 +194,10 @@ def status(folder: Path) -> dict[str, Any]:
         for name in ("you", "claude")
         if (folder / f"{name}.pcm").is_file()
     }
+    started = call_started(folder)
     return {
         "call": str(folder),
+        "call_minutes": round((time.time() - started) / 60) if started else None,
         "seconds": seconds,
         "log": log.read_text().splitlines()[-6:] if log.is_file() else [],
     }
@@ -413,6 +460,24 @@ def check(folder: Path) -> dict[str, Any]:
     }
 
 
+def keep_voice(vector: list[float]) -> None:
+    VOICE.parent.mkdir(parents=True, exist_ok=True)
+    VOICE.unlink(missing_ok=True)
+    VOICE.touch(mode=0o600)
+    VOICE.write_text(json.dumps({"model": MODEL_SHA256, "vector": vector}))
+
+
+def adopt(file: Path) -> dict[str, Any]:
+    """Use a voice enrolled elsewhere with the same model, such as the Cockpit's. Its numbers are never printed."""
+    import numpy as np
+
+    given = json.loads(file.read_text())
+    if given.get("model") != MODEL_SHA256:
+        sys.exit("that voice was enrolled with another model")
+    keep_voice([float(x) for x in unit(np.array(given["vector"], dtype=np.float32))])
+    return {"adopted": True}
+
+
 def enroll(folder: Path) -> dict[str, Any]:
     import numpy as np
 
@@ -427,10 +492,7 @@ def enroll(folder: Path) -> dict[str, Any]:
             f"only {len(used)} utterances of {ENROLL_SPEECH_S:g} s or more; {ENROLL_MIN_CLIPS} are needed"
         )
     voice = unit(np.mean(used, axis=0))
-    VOICE.touch(mode=0o600)
-    VOICE.write_text(
-        json.dumps({"model": MODEL_SHA256, "vector": [float(x) for x in voice]})
-    )
+    keep_voice([float(x) for x in voice])
     return {
         "enrolled_from": str(folder),
         "utterances": len(used),
@@ -442,18 +504,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("action", choices=["start", "status", "check", "enroll"])
+    parser.add_argument(
+        "action", choices=["start", "status", "nudge", "check", "enroll", "adopt"]
+    )
     parser.add_argument("call", nargs="?", type=Path)
     parser.add_argument(
         "--wait", type=int, default=600, help="seconds to wait for a call to start"
     )
     args = parser.parse_args()
+    if args.action == "adopt" and not args.call:
+        parser.error("adopt needs a file")
     if args.action == "start":
         result = start(args.wait)
     else:
-        result = {"status": status, "check": check, "enroll": enroll}[args.action](
-            args.call or newest()
-        )
+        result = {
+            "status": status,
+            "nudge": nudge,
+            "check": check,
+            "enroll": enroll,
+            "adopt": adopt,
+        }[args.action](args.call or newest())
     print(json.dumps(result, indent=2))
     return 0
 
