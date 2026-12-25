@@ -114,6 +114,13 @@
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
+      /* The phone and laptop are dark drawings, so every icon sits on a light patch. */
+      span.machine {
+        padding: 0.05em 0.25em;
+        border-radius: 0.3em;
+        background: #dfe9e6;
+        font-size: 0.8em;
+      }
       button.machine {
         padding: 0.05em 0.5em;
         border: 1.5px solid currentColor;
@@ -129,8 +136,8 @@
         padding: 0.3rem 0;
       }
       button.machine {
-        background: none;
-        color: var(--soft);
+        background: #dfe9e6;
+        color: #0c2c30;
         font-family: inherit;
         cursor: pointer;
       }
