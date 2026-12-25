@@ -7,6 +7,7 @@
 
     {"now": "one short line", "you": [{"text": "…", "url": "https://…"}], "running": […], "done": […]}
 
+An item can also have `"image": "/path/to/a/picture.png"`, shown under its text.
 `you` and `running` are numbered in one series, so the caller can answer by number. `--open` opens the page.
 """
 
@@ -24,6 +25,14 @@ PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
 
 
+def shown_picture(picture: Path) -> str:
+    """Copies a picture beside the page, named by its content so a changed one is loaded again. Returns the name."""
+    name = f"{zlib.crc32(picture.read_bytes()):08x}{picture.suffix}"
+    FOLDER.mkdir(parents=True, exist_ok=True, mode=0o700)
+    shutil.copyfile(picture, FOLDER / name)
+    return name
+
+
 def cleaned(board: dict[str, Any]) -> dict[str, Any]:
     """The board with only what the page shows; a link must be a web address."""
     result: dict[str, Any] = {"now": str(board.get("now", ""))}
@@ -36,6 +45,8 @@ def cleaned(board: dict[str, Any]) -> dict[str, Any]:
             url = "" if isinstance(item, str) else str(item.get("url", ""))
             if url.startswith(("https://", "http://")):
                 row["url"] = url
+            if not isinstance(item, str) and item.get("image"):
+                row["image"] = shown_picture(Path(item["image"]).expanduser())
             result[part].append(row)
     return result
 

@@ -114,6 +114,13 @@
         text-decoration-thickness: 0.06em;
         text-underline-offset: 0.15em;
       }
+      li img {
+        grid-column: 1 / -1;
+        max-width: 100%;
+        max-height: 60vh;
+        margin-top: 0.4rem;
+        border-radius: 0.5rem;
+      }
       summary {
         padding: 0.15em 0;
         color: var(--soft);
@@ -240,6 +247,12 @@
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
             row.append(mark, words);
+            if (item.image) {
+              const picture = document.createElement("img");
+              picture.src = item.image;
+              picture.alt = item.text;
+              row.append(picture);
+            }
             list.append(row);
           }
           section.append(heading, list);
