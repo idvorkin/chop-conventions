@@ -71,11 +71,32 @@
         align-items: center;
         gap: 0.2rem 1.2rem;
       }
-      #clock.long {
+      .fold {
+        padding: 0.15em 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      #break {
         padding: 0.2em 0.6em;
+        border: 1.5px solid currentColor;
+        border-radius: 1em;
+        background: none;
+        color: var(--soft);
+        font-family: inherit;
+        font-size: var(--small);
+        cursor: pointer;
+      }
+      #break.due {
+        border-color: var(--call);
         background: var(--call);
         color: var(--on-call);
         font-weight: 700;
+      }
+      #break[hidden] {
+        display: none;
       }
       #clock:empty {
         display: none;
@@ -129,9 +150,10 @@
         font-weight: 600;
         letter-spacing: 0;
       }
-      .filter {
+      .top {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 0.4rem;
         padding: 0.3rem 0;
       }
@@ -146,7 +168,7 @@
         border-color: var(--call);
         color: var(--on-call);
       }
-      button.machine:focus-visible {
+      button:focus-visible {
         outline: 3px solid currentColor;
         outline-offset: 2px;
       }
@@ -197,6 +219,7 @@
       <div id="times">
         <p id="at"></p>
         <p id="clock"></p>
+        <button id="break"></button>
       </div>
       <p id="now"></p>
       <section id="running"></section>
@@ -214,51 +237,64 @@
         element.ariaLabel = name.join(" ");
       };
       let look = null;
-      // Whose finished work is shown; "" is everyone's. Kept when the page reloads itself.
-      let doneBy = sessionStorage.getItem("doneBy") ?? "";
+      // Whose work each list shows; "" is everyone's. Kept when the page reloads itself.
+      const only = {
+        running: sessionStorage.getItem("only-running") ?? "",
+        done: sessionStorage.getItem("only-done") ?? "",
+      };
+      const folded = {
+        running: sessionStorage.getItem("folded-running") === "yes",
+        done: sessionStorage.getItem("folded-done") === "yes",
+      };
       let latest = null;
       const DONE_SHOWN = 5;
-      // The same rhythm as `call_ear.py nudge`; the page shows it for the first minutes of each round.
+      // Due this long after the last break, or the call's start; the cup stays lit until the user presses it.
       const BREAK_EVERY_MIN = 20;
-      const BREAK_SHOWN_MIN = 4;
       let started = null;
       let updated = null;
-      let at = "";
+      // An icon and a short time; the tooltip says it in words.
+      const show = (id, icon, minutes, words) => {
+        const element = document.getElementById(id);
+        element.hidden = minutes === null;
+        const text = `${icon} ${minutes || "<1"} min`;
+        if (element.textContent !== text) element.textContent = text;
+        element.title = words;
+        element.ariaLabel = `${words}: ${minutes} min`;
+      };
       const tick = () => {
-        const clock = document.getElementById("clock");
-        const minutes = started
-          ? Math.floor(Date.now() / 60000 - started / 60)
-          : null;
-        const long =
-          minutes >= BREAK_EVERY_MIN &&
-          minutes % BREAK_EVERY_MIN < BREAK_SHOWN_MIN;
-        clock.classList.toggle("long", long);
-        const words =
-          minutes === null
-            ? ""
-            : `${minutes} min on this call${long ? ". Time for a break" : ""}`;
-        if (clock.textContent !== words) clock.textContent = words;
-        // First on the page, so a long list can't push it out of sight; the age shows when the page has gone stale.
-        const age = updated
-          ? Math.floor((Date.now() / 1000 - updated) / 60)
-          : 0;
-        const when = at && `Updated ${at}${age > 0 ? `, ${age} min ago` : ""}`;
-        const stamp = document.getElementById("at");
-        if (stamp.textContent !== when) stamp.textContent = when;
+        const minutesSince = (seconds) =>
+          seconds ? Math.floor((Date.now() / 1000 - seconds) / 60) : null;
+        // First on the page, so a long list can't push them out of sight.
+        show("at", "🔄", minutesSince(updated), "Since this page was updated");
+        show("clock", "📞", minutesSince(started), "On this call");
+        // A break counts for this call only.
+        const last = Number(localStorage.getItem(`break-${started}`)) / 1000;
+        const rested = minutesSince(last || started);
+        const due = rested >= BREAK_EVERY_MIN;
+        show(
+          "break",
+          "☕",
+          rested,
+          `Since your last break${due ? ", time for one" : ""}. Press when you take one`,
+        );
+        document.getElementById("break").classList.toggle("due", due);
       };
       setInterval(tick, 5000);
+      document.getElementById("break").onclick = () => {
+        localStorage.setItem(`break-${started}`, Date.now());
+        tick();
+      };
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
       window.board = (data) => {
         // A new version of this page replaces the open one, so nobody has to open it again.
         if (look !== null && data.look !== look) return location.reload();
         look = data.look;
-        const text = JSON.stringify([data, doneBy]);
+        const text = JSON.stringify([data, only, folded]);
         if (text === shown) return;
         shown = text;
         latest = data;
         started = data.started;
         updated = data.updated;
-        at = data.at;
         tick();
         document.getElementById("now").textContent = data.now;
         let number = 0;
@@ -280,17 +316,16 @@
           const heading = document.createElement(id === "you" ? "h1" : "h2");
           heading.textContent = title;
           const list = document.createElement("ol");
+          // Every machine keeps its button, even with nothing on it, so the buttons never move.
           const machines =
-            id === "done"
-              ? [...new Set(data.done.map((item) => item.on).filter(Boolean))]
+            id !== "you" && data[id].some((item) => item.on)
+              ? data.machines
               : [];
-          const by = machines.includes(doneBy) ? doneBy : "";
-          const items = by
-            ? data[id].filter((item) => item.on === by)
-            : data[id];
-          for (const item of items) {
+          const by = machines.includes(only[id]) ? only[id] : "";
+          for (const item of data[id]) {
             const row = document.createElement("li");
             const mark = document.createElement("b");
+            // A hidden item keeps its number, so "three" means the same with any filter.
             mark.textContent = id === "done" ? "✓" : ++number;
             const words = document.createElement(item.url ? "a" : "span");
             words.textContent = item.text;
@@ -301,6 +336,7 @@
             // An item slides in when it first appears in its part, not each time the page is written.
             seen.add(id + item.text);
             if (known && !known.has(id + item.text)) row.className = "new";
+            if (by && item.on !== by) continue;
             const line = document.createElement("div");
             line.append(words);
             if (item.on) {
@@ -319,10 +355,26 @@
             }
             list.append(row);
           }
-          section.append(heading);
-          if (machines.length > 1) {
-            const filter = document.createElement("div");
-            filter.className = "filter";
+          const top = document.createElement("div");
+          top.className = "top";
+          top.append(heading);
+          section.append(top);
+          if (id !== "you") {
+            const fold = document.createElement("button");
+            fold.className = "fold";
+            fold.textContent = `${folded[id] ? "▶" : "▼"} ${title} ${data[id].length}`;
+            fold.ariaExpanded = String(!folded[id]);
+            fold.onclick = () => {
+              folded[id] = !folded[id];
+              sessionStorage.setItem(`folded-${id}`, folded[id] ? "yes" : "no");
+              window.board(latest);
+              // The list was drawn again, so the keyboard's place goes back to the new button.
+              document.querySelector(`#${id} .fold`).focus();
+            };
+            heading.replaceChildren(fold);
+            if (folded[id]) continue;
+          }
+          if (machines.length) {
             for (const machine of ["", ...machines]) {
               const button = document.createElement("button");
               button.className = "machine";
@@ -330,13 +382,17 @@
               else button.textContent = "All";
               button.ariaPressed = String(machine === by);
               button.onclick = () => {
-                doneBy = machine;
-                sessionStorage.setItem("doneBy", machine);
+                only[id] = machine;
+                sessionStorage.setItem(`only-${id}`, machine);
                 window.board(latest);
               };
-              filter.append(button);
+              top.append(button);
             }
-            section.append(filter);
+          }
+          if (!list.children.length) {
+            const none = document.createElement("li");
+            none.append(document.createElement("b"), "Nothing here");
+            list.append(none);
           }
           section.append(list);
           // The newest finished items stay in view; the older ones wait behind a click.

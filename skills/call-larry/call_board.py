@@ -24,7 +24,7 @@ from typing import Any
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
-MACHINES = {"larry": "🦝 Larry", "mbp": "💻 MBP", "here": "📞 This call"}
+MACHINES = {"here": "📞 This call", "larry": "🦝 Larry", "mbp": "💻 MBP"}
 
 
 def shown_picture(picture: Path) -> str:
@@ -66,7 +66,7 @@ def call_started() -> float | None:
 def main() -> int:
     board = cleaned(json.load(sys.stdin))
     now = datetime.now()
-    board["at"] = now.strftime("%-I:%M %p")
+    board["machines"] = list(MACHINES.values())
     board["updated"] = now.timestamp()
     board["started"] = call_started()
     board["look"] = zlib.crc32(PAGE.read_bytes())
