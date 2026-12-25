@@ -23,12 +23,16 @@ def test_singleton_rejects_second_instance(tmp_path: Path) -> None:
         [sys.executable, str(BOT), "--dry-run-singleton"],
         env={**env, "PATH": "/usr/bin:/bin"},
     )
-    time.sleep(0.5)  # let p1 acquire the lock
+    pid_file = tmp_path / "bot.pid"
+    deadline = time.monotonic() + 30
+    while not (pid_file.exists() and pid_file.read_text()):  # p1 holds the lock
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
     p2 = subprocess.run(
         [sys.executable, str(BOT), "--dry-run-singleton"],
         env={**env, "PATH": "/usr/bin:/bin"},
         capture_output=True,
-        timeout=5,
+        timeout=30,
     )
     p1.terminate()
     p1.wait(timeout=5)

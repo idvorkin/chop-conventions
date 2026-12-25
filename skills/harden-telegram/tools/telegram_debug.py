@@ -25,6 +25,7 @@ Subcommands (run `telegram_debug.py --help` for the current list):
 import hashlib
 import json
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -1007,6 +1008,47 @@ def _doctor_check_bot_pid(report: DoctorReport, base: Path) -> None:
     report.ok(f"PID alive: {pid} (uptime {uptime})")
 
 
+POLL_STALE_S = 300  # getUpdates returns every ~10 s when polling works
+CONFLICTS_PER_HOUR_BAD = 5
+_CONFLICT_LINE_RE = re.compile(
+    r"^\[([^\]]+)\] \[bot\] 409 Conflict from getUpdates", re.MULTILINE
+)
+
+
+def _doctor_check_polling(report: DoctorReport, base: Path) -> None:
+    """A live pid and socket say nothing about whether the bot hears Telegram."""
+    report.section("POLLING")
+    stamp = base / "poll.ok"
+    try:
+        age = time.time() - stamp.stat().st_mtime
+    except FileNotFoundError:
+        report.warn(
+            f"{stamp} missing: the running bot predates it, so polling is "
+            "unchecked. Restart telegram_bot.py to get this check"
+        )
+    else:
+        summary = f"last successful getUpdates {_fmt_age(age)} ago"
+        if age > POLL_STALE_S:
+            report.fail(f"{summary} — the bot is not hearing Telegram; restart it")
+        else:
+            report.ok(summary)
+
+    try:
+        log_text = (base / "server.log").read_text(errors="replace")
+    except OSError:
+        return
+    cutoff = time.time() - 3600
+    stamps = [parse_iso_ts(m) for m in _CONFLICT_LINE_RE.findall(log_text)]
+    recent = sum(1 for ts in stamps if ts is not None and ts >= cutoff)
+    if recent >= CONFLICTS_PER_HOUR_BAD:
+        report.fail(
+            f"{recent} 409 Conflicts in the last hour — another program is polling "
+            "with this bot's token and may be taking messages (see SKILL.md, 409)"
+        )
+    elif recent:
+        report.warn(f"{recent} 409 Conflict(s) in the last hour")
+
+
 def _doctor_check_socket(report: DoctorReport, base: Path) -> None:
     report.section("UNIX SOCKET")
     sock_path = base / "bot.sock"
@@ -1737,6 +1779,7 @@ def run_doctor() -> int:
     base = _base_dir()
     report = DoctorReport()
     _doctor_check_bot_pid(report, base)
+    _doctor_check_polling(report, base)
     _doctor_check_socket(report, base)
     _doctor_check_inbound_db(report, base)
     _doctor_check_server_ts(report)

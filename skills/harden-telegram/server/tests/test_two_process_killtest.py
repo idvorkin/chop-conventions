@@ -58,10 +58,10 @@ from telegram_bot import init_db_sync  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SERVER_TS = REPO_ROOT / "server.ts"
 
-# Phase budgets (seconds). Catch-up runs on the 2s fallback poll interval, so
-# 10s gives us at least 4 poll ticks of slack before failing the assertion.
+# Phase budgets (seconds). Catch-up runs on the 2s fallback poll interval, after
+# the client-settle wait and up to 10s of waiting for bot.sock.
 STARTUP_WAIT = 5.0
-DELIVERY_WAIT = 12.0
+DELIVERY_WAIT = 25.0
 SHUTDOWN_WAIT = 5.0
 
 # Allowlisted fake user id for the test. Matches stringified Telegram user_id.
@@ -160,7 +160,7 @@ class ServerProcess:
     can drain.
     """
 
-    def __init__(self, env: dict[str, str]) -> None:
+    def __init__(self, env: dict[str, str], handshake: bool = True) -> None:
         self.proc = subprocess.Popen(
             ["bun", str(SERVER_TS)],
             cwd=str(REPO_ROOT),
@@ -177,6 +177,27 @@ class ServerProcess:
         self._stderr_reader = threading.Thread(target=self._read_stderr, daemon=True)
         self._stderr_reader.start()
         self.stderr_lines: list[str] = []
+        if handshake:
+            self.handshake()
+
+    def _send(self, msg: dict) -> None:
+        assert self.proc.stdin is not None
+        self.proc.stdin.write((json.dumps({"jsonrpc": "2.0", **msg}) + "\n").encode())
+
+    def handshake(self) -> None:
+        """The MCP opening a real client does; nothing is delivered before it."""
+        self._send(
+            {
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "killtest", "version": "0"},
+                },
+            }
+        )
+        self._send({"method": "notifications/initialized"})
 
     def _read_stdout(self) -> None:
         assert self.proc.stdout is not None
@@ -275,6 +296,7 @@ def _setup_state_dir(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
         **os.environ,
         "TELEGRAM_STATE_DIR": str(state_dir),
         "LARRY_TELEGRAM_DIR": str(base_dir),
+        "TELEGRAM_BRIDGE_FORCE": "1",  # no `claude --channels` ancestor here
         # Strip any inherited bot token so the junk .env wins deterministically.
         # (server.ts keeps process.env if already set; see its env loader.)
     }
@@ -339,9 +361,6 @@ def test_kill_restart_preserves_messages(tmp_path: Path) -> None:
     # --- Phase 3: restart + catch-up ---
     server2 = ServerProcess(env)
     try:
-        # Catch-up runs on the first fallback poll tick (2s) OR on the
-        # immediate catch-up inside waitForSocketOrFallback. Either way
-        # 12s is generous.
         delivered_texts: set[str] = set()
         deadline = time.monotonic() + DELIVERY_WAIT
         while time.monotonic() < deadline and len(delivered_texts) < 3:
@@ -379,3 +398,89 @@ def test_kill_restart_preserves_messages(tmp_path: Path) -> None:
 
     # Unused but kept to make the phase boundary explicit for future readers.
     del rc1, base_dir
+
+
+@pytest.mark.slow
+def test_backlog_waits_for_the_client_handshake(tmp_path: Path) -> None:
+    """A row sent before the client listens is lost, yet marked delivered."""
+    base_dir, db_path, env = _setup_state_dir(tmp_path)
+    row = _insert_row(db_path, "queued overnight", message_id=1)
+    (base_dir / "bot.sock").touch()  # skip the wait for the socket
+    server = ServerProcess(env, handshake=False)
+    try:
+        time.sleep(STARTUP_WAIT + 2)
+        assert server.proc.poll() is None
+        assert not _is_delivered(db_path, row)
+        assert server.notifications.empty()
+        server.handshake()
+        msg = server.wait_for_notification(
+            "notifications/claude/channel", timeout=DELIVERY_WAIT
+        )
+        assert msg["params"]["content"] == "queued overnight"
+    finally:
+        server.terminate()
+
+
+@pytest.mark.slow
+def test_row_is_held_while_its_file_downloads(tmp_path: Path) -> None:
+    _, db_path, env = _setup_state_dir(tmp_path)
+
+    def update(sql: str, *params: object) -> None:
+        conn = sqlite3.connect(db_path)
+        with conn:
+            conn.execute(sql, params)
+        conn.close()
+
+    photo = _insert_row(db_path, "photo", message_id=1)
+    update(
+        "UPDATE inbound SET attachment_kind='photo', attachment_file_id='F' WHERE id=?",
+        photo,
+    )
+    abandoned = _insert_row(db_path, "abandoned photo", message_id=2)
+    update(
+        "UPDATE inbound SET attachment_kind='photo', attachment_file_id='G', "
+        "ts='2026-01-01T00:00:00+00:00' WHERE id=?",
+        abandoned,
+    )
+    _insert_row(db_path, "text", message_id=3)
+    server = ServerProcess(env)
+    try:
+        texts = [
+            server.wait_for_notification("notifications/claude/channel", DELIVERY_WAIT)[
+                "params"
+            ]["content"]
+            for _ in range(2)
+        ]
+        assert texts == ["abandoned photo", "text"]
+        assert not _is_delivered(db_path, photo)
+        update("UPDATE inbound SET attachment_path='/x/p.jpg' WHERE id=?", photo)
+        msg = server.wait_for_notification(
+            "notifications/claude/channel", DELIVERY_WAIT
+        )
+        assert msg["params"]["meta"]["image_path"] == "/x/p.jpg"
+    finally:
+        server.terminate()
+
+
+@pytest.mark.slow
+def test_closed_stderr_does_not_flood_the_log(tmp_path: Path) -> None:
+    base_dir, _, env = _setup_state_dir(tmp_path)
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    proc = subprocess.Popen(
+        ["bun", str(SERVER_TS)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=write_end,
+    )
+    os.close(write_end)
+    try:
+        time.sleep(STARTUP_WAIT)
+        assert proc.poll() is None
+        lines = (base_dir / "server.log").read_text().splitlines()
+        assert 0 < len(lines) < 20, f"{len(lines)} lines, last: {lines[-1:]}"
+    finally:
+        proc.kill()
+        proc.wait()

@@ -32,6 +32,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import sqlite3
 import sys
 import time
@@ -40,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import threading
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator, Callable, Coroutine
 
     from telegram import Update
     from telegram.ext import Application, ContextTypes
@@ -136,21 +137,34 @@ def _default_access() -> dict[str, Any]:
     return {"dmPolicy": "pairing", "allowFrom": [], "groups": {}, "pending": {}}
 
 
+_last_good_access: dict[str, Any] | None = None
+
+
 def load_access() -> dict[str, Any]:
-    """Read access.json; return defaults if missing; quarantine corrupt file."""
-    p = _access_file()
+    """Read access.json; return defaults if missing.
+
+    The file may be read while another tool is part-way through writing it, so
+    an unreadable file never costs the allowlist: keep the last good policy and
+    leave the file alone. That fallback never pairs, because pairing writes
+    access.json back and would overwrite the real one.
+    """
+    global _last_good_access
     try:
-        raw = p.read_text()
+        parsed = json.loads(_access_file().read_text())
+        if not isinstance(parsed, dict):
+            raise ValueError("not a JSON object")
     except FileNotFoundError:
         return _default_access()
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        ts = int(time.time())
-        p.rename(p.with_suffix(f".corrupt-{ts}"))
-        return _default_access()
+    except (OSError, ValueError) as e:
+        log(f"access.json unreadable, keeping the last good policy: {e}")
+        kept = copy.deepcopy(_last_good_access or _default_access())
+        if kept["dmPolicy"] == "pairing":
+            kept["dmPolicy"] = "allowlist"
+        kept["pending"] = {}
+        return kept
     merged = _default_access()
     merged.update(parsed)
+    _last_good_access = copy.deepcopy(merged)
     return merged
 
 
@@ -428,6 +442,43 @@ async def _immediate_txn(db: Any) -> "AsyncGenerator[None, None]":
         raise
 
 
+async def _write_with_retry(db: Any, sql: str, params: tuple[Any, ...]) -> Any:
+    """Run one write in its own transaction, retrying until SQLite accepts it.
+
+    The update has already been taken from Telegram, so giving up on a full
+    disk or a long lock would lose the message. Handlers run one at a time:
+    later messages wait in memory behind this one.
+    """
+    attempt = 0
+    while True:
+        try:
+            async with _immediate_txn(db):
+                return await db.execute(sql, params)
+        except sqlite3.OperationalError as e:
+            delay = min(2**attempt, 30)
+            attempt += 1
+            log(f"inbound.db write failed, retry in {delay}s: {e}")
+            await asyncio.sleep(delay)
+
+
+def release_interrupted_downloads(db_path: Path) -> None:
+    """Let the bridge deliver rows whose download died with the last bot.
+
+    server.ts holds a row back while it has a file id but neither a path nor
+    an error. Nothing is downloading at startup, so any such row is stranded.
+    """
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute(
+            """UPDATE inbound SET error = 'download_interrupted'
+               WHERE delivered = 0 AND attachment_file_id IS NOT NULL
+                 AND attachment_path IS NULL AND error IS NULL"""
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 # -----------------------------------------------------------------------------
 # Unix domain socket wakeup server
 # -----------------------------------------------------------------------------
@@ -582,8 +633,6 @@ def main() -> None:
 
     if args.dry_run_singleton:
         try:
-            import signal
-
             signal.pause()
         except KeyboardInterrupt:
             pass
@@ -593,22 +642,103 @@ def main() -> None:
     asyncio.run(run(base))
 
 
-async def run(base: Path) -> None:
-    """Main asyncio entry — wires python-telegram-bot Application and polls forever."""
-    import aiosqlite
+POLL_OK_FILE = "poll.ok"
+HEALTHY_POLL_S = 300  # a poller up this long has recovered: restart the backoff
+SHUTDOWN_GRACE_S = 10
+
+
+def mark_poll_ok(base: Path) -> None:
+    """Stamp the last successful getUpdates; the doctor fails when it gets old."""
+    try:
+        (base / POLL_OK_FILE).touch()
+    except OSError as e:
+        log(f"cannot stamp {POLL_OK_FILE}: {e}")
+
+
+async def poll_forever(updater: Any, state: dict[str, Any]) -> None:
+    """Keep the updater polling. Returns only by cancellation.
+
+    A 409 Conflict (another poller on this token) or a start_polling that
+    raises stops the poller and starts it again with backoff; every other
+    polling error is retried inside python-telegram-bot.
+    """
+    from telegram.error import Conflict
+
+    conflict_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def _on_polling_error(err: Any) -> None:
+        state["last_error"] = err
+        if isinstance(err, Conflict):
+            log(f"409 Conflict from getUpdates: {err}")
+            loop.call_soon_threadsafe(conflict_event.set)
+        else:
+            log(f"polling error (will retry internally): {err}")
+
+    attempt = 0
+    while True:
+        conflict_event.clear()
+        started_at = time.monotonic()
+        try:
+            await updater.start_polling(error_callback=_on_polling_error)
+        except Exception as e:
+            # Nothing is polling now, so nothing would ever set conflict_event:
+            # go straight to the retry.
+            log(f"start_polling raised: {type(e).__name__}: {e}")
+            state["last_error"] = e
+        else:
+            await conflict_event.wait()
+
+        if updater.running:
+            try:
+                await updater.stop()
+            except Exception as e:
+                log(f"updater.stop before polling retry failed: {e}")
+
+        if time.monotonic() - started_at >= HEALTHY_POLL_S:
+            attempt = 0
+        attempt += 1
+        # Exponential backoff: 1, 2, 4, 8, 16, 30, 30, 30, …
+        delay = min(2 ** (attempt - 1), 30)
+        if attempt == 8:
+            log(
+                f"polling still failing after {attempt} attempts "
+                f"(last error: {state['last_error']}). Will keep retrying."
+            )
+        log(f"polling retry in {delay}s (attempt {attempt})")
+        await asyncio.sleep(delay)
+
+
+def register_handlers(app: "Application") -> None:
     from telegram.ext import (
-        Application,
         CallbackQueryHandler,
         CommandHandler,
         MessageHandler,
         filters,
     )
 
+    # Commands get their own handlers (DM-only guard inside each).
+    app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("help", cmd_help))
+    app.add_handler(CommandHandler("status", cmd_status))
+    app.add_handler(CallbackQueryHandler(handle_callback_query))
+    # Everything else, including commands nobody above claimed. The first
+    # matching handler in a group wins, so the three above don't double-fire.
+    app.add_handler(MessageHandler(filters.ALL, handle_any_message))
+
+
+async def run(base: Path) -> None:
+    """Main asyncio entry — wires python-telegram-bot Application and polls forever."""
+    import aiosqlite
+    from telegram.ext import Application
+    from telegram.request import HTTPXRequest
+
     token = read_env_token()
     initialize_access()
     base.mkdir(parents=True, exist_ok=True)
     db_path = base / "inbound.db"
     init_db_sync(db_path)
+    release_interrupted_downloads(db_path)
 
     state: dict[str, Any] = {
         "db_path": str(db_path),
@@ -638,16 +768,23 @@ async def run(base: Path) -> None:
             f"dmPolicy={load_access()['dmPolicy']}"
         )
 
-    app = Application.builder().token(token).post_init(_post_init).build()
+    class PollRequest(HTTPXRequest):
+        async def do_request(self, *args: Any, **kwargs: Any) -> tuple[int, bytes]:
+            code, payload = await super().do_request(*args, **kwargs)
+            if code == 200:
+                mark_poll_ok(base)
+            return code, payload
+
+    mark_poll_ok(base)  # grace period for the first poll
+    app = (
+        Application.builder()
+        .token(token)
+        .get_updates_request(PollRequest(connection_pool_size=1))
+        .post_init(_post_init)
+        .build()
+    )
     app.bot_data["state"] = state
-    # Commands get their own handlers (DM-only guard inside each).
-    app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("help", cmd_help))
-    app.add_handler(CommandHandler("status", cmd_status))
-    app.add_handler(CallbackQueryHandler(handle_callback_query))
-    # Generic handler for everything else. Exclude commands so they don't
-    # double-fire through the gate and create extra rows.
-    app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, handle_any_message))
+    register_handlers(app)
 
     await app.initialize()
 
@@ -661,82 +798,48 @@ async def run(base: Path) -> None:
 
     await app.start()
 
-    # 409 Conflict + error supervisor. Updater.start_polling accepts an
-    # error_callback that fires on network/telegram errors. We flag a Conflict
-    # via the shared signal and wake the supervisor loop to kill the stale
-    # poller and retry with exponential backoff.
-    from telegram.error import Conflict
-
-    conflict_event = asyncio.Event()
-    state["conflict_event"] = conflict_event
-    state["last_error"] = None
-
-    loop = asyncio.get_running_loop()
-
-    def _on_polling_error(err: Any) -> None:
-        state["last_error"] = err
-        if isinstance(err, Conflict):
-            log(f"409 Conflict from getUpdates: {err}")
-            loop.call_soon_threadsafe(conflict_event.set)
-        else:
-            log(f"polling error (will retry internally): {err}")
-
     updater = app.updater
     if updater is None:  # ApplicationBuilder always attaches one; narrows the Optional
         raise RuntimeError("Application was built without an Updater")
 
-    attempt = 0
+    # SIGTERM cancels the poll loop, so the messages already taken from Telegram
+    # get handled in the finally block instead of dying with the process.
+    poller = asyncio.ensure_future(poll_forever(updater, state))
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, poller.cancel)
     try:
-        while True:
-            try:
-                await updater.start_polling(error_callback=_on_polling_error)
-            except Conflict as e:
-                _on_polling_error(e)
-            except Exception as e:
-                log(f"start_polling raised: {e}")
-                state["last_error"] = e
-
-            # Wait for a conflict signal, or sleep forever on clean start.
-            # On conflict: kill stale bun server.ts and back off.
-            try:
-                await conflict_event.wait()
-            except asyncio.CancelledError:
-                raise
-
-            # Stop current updater (best-effort) and let the retry loop
-            # back off — Telegram drops the stale poller on its own.
-            try:
-                await updater.stop()
-            except Exception as e:
-                log(f"updater.stop during conflict failed: {e}")
-
-            conflict_event.clear()
-
-            attempt += 1
-            # Exponential backoff: 1, 2, 4, 8, 16, 30, 30, 30, …
-            delay = min(2 ** (attempt - 1), 30)
-            if attempt == 8:
-                log(
-                    f"409 Conflict persists after {attempt} attempts — "
-                    "another poller is holding the bot token. Will keep retrying."
-                )
-            if attempt >= 8:
-                delay = 30
-            log(f"409 retry in {delay}s (attempt {attempt})")
-            await asyncio.sleep(delay)
+        await poller
+    except asyncio.CancelledError:
+        log(f"stopping pid={os.getpid()}: handling messages already received")
     finally:
-        try:
-            await updater.stop()
-        except Exception:
-            pass
-        try:
-            await app.stop()
-        except Exception:
-            pass
-        try:
-            await app.shutdown()
-        except Exception:
-            pass
+        await shut_down(app, updater, state)
+
+
+async def shut_down(app: Any, updater: Any, state: dict[str, Any]) -> None:
+    """Stop polling, drain the update queue, close up. Bounded in time."""
+    state["stopping"] = True
+    if (download := state.get("download")) is not None:
+        download.cancel()
+    try:
+        if updater.running:
+            await asyncio.wait_for(updater.stop(), SHUTDOWN_GRACE_S)
+    except Exception as e:
+        log(f"updater.stop at shutdown failed: {type(e).__name__}: {e}")
+    try:
+        # Application.stop() waits for every queued update to be handled.
+        await asyncio.wait_for(app.stop(), SHUTDOWN_GRACE_S)
+    except Exception as e:
+        log(
+            f"shutdown gave up with {app.update_queue.qsize()} queued update(s): "
+            f"{type(e).__name__}: {e}"
+        )
+    try:
+        await asyncio.wait_for(app.shutdown(), SHUTDOWN_GRACE_S)
+    except Exception as e:
+        log(f"app.shutdown failed: {type(e).__name__}: {e}")
+    # aiosqlite's worker thread keeps the process alive until it is closed.
+    await state["db"].close()
 
 
 def _safe_name(s: str | None) -> str | None:
@@ -860,6 +963,26 @@ async def _download_attachment(
     except Exception as e:
         log(f"attachment download failed: {e}")
         return None, "download_failed"
+
+
+async def _download_unless_stopping(
+    state: dict[str, Any],
+    download: "Coroutine[Any, Any, tuple[str | None, str | None]]",
+) -> tuple[str | None, str | None]:
+    """Run a download that shut_down() can abandon.
+
+    The row already has its file id, so the bridge's download_attachment can
+    fetch the file later. The messages queued behind it have no such copy.
+    """
+    task = state["download"] = asyncio.ensure_future(download)
+    if state.get("stopping"):
+        task.cancel()
+    try:
+        return await task
+    except asyncio.CancelledError:
+        if not state.get("stopping"):
+            raise
+        return None, "download_interrupted"
 
 
 HEARTBEAT_INTERVAL_S = 30 * 60  # 30 minutes
@@ -1079,23 +1202,32 @@ async def handle_any_message(
         if perm_match:
             message_type = "permission_reply"
 
-    async with _immediate_txn(db):
-        cur = await db.execute(
-            """INSERT INTO inbound
-               (ts, chat_id, message_id, user_id, username, message_type, text, gate_action)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                evt["ts"],
-                evt["chat_id"],
-                evt["message_id"],
-                evt["from_id"],
-                evt["username"],
-                message_type,
-                evt["text"],
-                gate_res["action"],
+    attachment = _extract_attachment(msg) if gate_res["action"] == "allow" else None
+    # The file id goes in with the row. Until the download sets a path or an
+    # error, server.ts holds the row back (see selectUndelivered there).
+    cur = await _write_with_retry(
+        db,
+        """INSERT INTO inbound
+           (ts, chat_id, message_id, user_id, username, message_type, text, gate_action,
+            attachment_kind, attachment_file_id, attachment_size, attachment_mime,
+            attachment_name)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            evt["ts"],
+            evt["chat_id"],
+            evt["message_id"],
+            evt["from_id"],
+            evt["username"],
+            message_type,
+            evt["text"],
+            gate_res["action"],
+            *(
+                attachment[k] if attachment else None
+                for k in ("kind", "file_id", "size", "mime", "name")
             ),
-        )
-        row_id = cur.lastrowid
+        ),
+    )
+    row_id = cur.lastrowid
 
     # Inner 👀 reaction FIRST — must hit Telegram before server.ts fires its
     # own setMessageReaction with 🫡. Telegram's free-tier API only allows
@@ -1128,19 +1260,10 @@ async def handle_any_message(
 
     # Wake up any connected server.ts clients — DB is the source of truth,
     # the socket is just a latency shortcut so they don't have to poll.
-    # Determine if this message has an attachment — if so, DEFER
-    # notify_clients() until after the attachment UPDATE below. Otherwise
-    # server.ts wakes on the initial NULL-attachments row, marks it
-    # delivered, and never re-reads once the UPDATE populates fields.
-    # Race-condition fix: 2026-04-15.
-    has_attachment = (
-        gate_res["action"] == "allow" and _extract_attachment(msg) is not None
-    )
-
     # Fired AFTER the inner reaction so the race with server.ts's outer
     # reaction is deterministic (see comment above). For attachment-bearing
     # messages, the attachment block below handles the wakeup after UPDATE.
-    if not has_attachment:
+    if attachment is None:
         await notify_clients()
     log(
         f"inbound [{gate_res['action']}/{message_type}]: "
@@ -1163,49 +1286,16 @@ async def handle_any_message(
     # Attachment pre-download — only for allow (spec §telegram_bot.py: don't
     # burn quota on drop/pair). On any error we still have the row, we just
     # set `error` so server.ts's download_attachment tool serves as fallback.
-    if gate_res["action"] == "allow":
-        attachment = _extract_attachment(msg)
-        if attachment is not None:
-            base_dir = state["base"]
-            local_path, err = await _download_attachment(
-                ctx, attachment, evt["chat_id"], base_dir
-            )
-            update_ok = False
-            try:
-                async with _immediate_txn(db):
-                    await db.execute(
-                        """UPDATE inbound
-                           SET attachment_kind = ?,
-                               attachment_path = ?,
-                               attachment_file_id = ?,
-                               attachment_size = ?,
-                               attachment_mime = ?,
-                               attachment_name = ?,
-                               error = ?
-                           WHERE id = ?""",
-                        (
-                            attachment["kind"],
-                            local_path,
-                            attachment["file_id"],
-                            attachment.get("size"),
-                            attachment.get("mime"),
-                            attachment.get("name"),
-                            err,
-                            row_id,
-                        ),
-                    )
-                update_ok = True
-            except Exception as e:
-                log(f"attachment UPDATE failed: {e}")
-            # Always notify — attachment UPDATE success populates the fields,
-            # failure still means server.ts should deliver the row (with NULL
-            # attachments) rather than silently drop. has_attachment branch
-            # above deferred the initial notify; this is the gated wakeup.
-            await notify_clients()
-            if not update_ok:
-                log(
-                    f"attachment UPDATE failed for row {row_id} — delivering with NULL attachments"
-                )
+    if attachment is not None:
+        local_path, err = await _download_unless_stopping(
+            state, _download_attachment(ctx, attachment, evt["chat_id"], state["base"])
+        )
+        await _write_with_retry(
+            db,
+            "UPDATE inbound SET attachment_path = ?, error = ? WHERE id = ?",
+            (local_path, err, row_id),
+        )
+        await notify_clients()
 
 
 async def handle_callback_query(
@@ -1262,27 +1352,16 @@ async def handle_callback_query(
 
     row_id: int | None = None
     if db is not None:
-        try:
-            async with _immediate_txn(db):
-                cur = await db.execute(
-                    """INSERT INTO inbound
-                       (ts, chat_id, message_id, user_id, username, message_type, text,
-                        callback_data, gate_action)
-                       VALUES (?, ?, ?, ?, ?, 'callback_query', ?, ?, 'allow')""",
-                    (
-                        ts,
-                        chat_id,
-                        message_id,
-                        sender_id,
-                        username,
-                        "",
-                        data,
-                    ),
-                )
-                row_id = cur.lastrowid
-            await notify_clients()
-        except Exception as e:
-            log(f"callback_query INSERT failed: {e}")
+        cur = await _write_with_retry(
+            db,
+            """INSERT INTO inbound
+               (ts, chat_id, message_id, user_id, username, message_type, text,
+                callback_data, gate_action)
+               VALUES (?, ?, ?, ?, ?, 'callback_query', ?, ?, 'allow')""",
+            (ts, chat_id, message_id, sender_id, username, "", data),
+        )
+        row_id = cur.lastrowid
+        await notify_clients()
 
     # UX: acknowledge the button press. For allow/deny, surface the outcome
     # label — matches current server.ts text.
