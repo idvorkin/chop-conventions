@@ -30,6 +30,8 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   - _The user's life, records, plans or Larry's own work:_ say "Checking with Larry", send it on `thread` in the user's
     words (`larry post --thread <thread>`), and carry on talking. Never guess what Larry would say.
   - _This Mac:_ do it yourself.
+  - _A question you would ask the user_ about their own things, plans, people or earlier work (which printer is it?): ask
+    Larry first, say "I'm asking Larry", and ask the user only when Larry doesn't know.
   - If in doubt, do both: a first answer now, and Larry's when it comes, saying where it differs.
 
   Read Larry's answers aloud in his name, shortened to what is worth hearing. Never reuse an earlier call's thread.
@@ -55,6 +57,8 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
     "Let me check that".
   - Answers written while the user talks are read out together, as one long speech. So write nothing when nothing
     changed for the user.
+  - A helper's report is not a message from the user. Never say "a message came in that you didn't type": put it on the
+    page under `done`, and when it matters to the user, say which helper finished what ("The photo fix is done").
   - Say each thing once. If the user missed it, they'll ask.
   - Leave out how it was done, what you assumed unless a wrong guess would cost something, and where a thing came from.
 
