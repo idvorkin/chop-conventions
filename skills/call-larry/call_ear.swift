@@ -248,6 +248,9 @@ do {
   you.close()
   claude.close()
   say("call ended")
+  // Exit before the engine is freed: freeing it can wait for ever on a device change that waits for this thread, and
+  // a recorder that never ends keeps the next call from being recorded.
+  exit(0)
 } catch {
   say("cannot write: \(error.localizedDescription)")
   exit(1)
