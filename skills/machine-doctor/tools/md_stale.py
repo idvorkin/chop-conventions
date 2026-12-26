@@ -142,7 +142,7 @@ def owned(program: str) -> bool:
     return p.name not in INTERPRETERS and any(p.is_relative_to(r) for r in OWNED_ROOTS)
 
 
-def _launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
+def launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
     """(plist path, label, program or "") of each launch item that can be read."""
     for path in (p for d in dirs if d.is_dir() for p in sorted(d.glob("*.plist"))):
         try:
@@ -161,7 +161,7 @@ def _launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
 
 def stale_launch_items(dirs: tuple[Path, ...] = LAUNCH_DIRS) -> list[StaleItem]:
     out = []
-    for path, _, program in _launch_programs(dirs):
+    for path, _, program in launch_programs(dirs):
         if not program:
             out.append(StaleItem("launch item", str(path), "names no program"))
         elif path_gone(program):
@@ -193,7 +193,7 @@ def rogue_launch_items(
     owners = KNOWN_VENDORS | installed_vendors(app_dirs)
     return [
         StaleItem("rogue", str(path), f"runs {program}")
-        for path, label, program in _launch_programs(dirs)
+        for path, label, program in launch_programs(dirs)
         if Path(program).is_absolute()
         and not path_gone(program)
         and not owned(program)
