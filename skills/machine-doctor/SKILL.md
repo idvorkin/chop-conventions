@@ -49,6 +49,7 @@ column is where the fix lives.
 | --------------------- | ----------------------------------------------------------- | -------------------------------------------------------- | ------------- |
 | Memory pressure       | `normal`; rank by footprint, not RSS                        | the compressor holding a VM's guest memory               | §1            |
 | VM memory cap         | ≤ half of host RAM                                          | OrbStack/Docker defaults                                 | §2            |
+| File watcher          | `fseventsd` under 100 MB; warns over 1 GB                   | many builds and simulator tests; it never shrinks        | §3            |
 | Simulators            | only sims a running build uses; under 6 GB footprint        | test pipelines that boot a device per run, never shut it | §2            |
 | Deleted-app leftovers | no login item, launch item or privacy grant without its app | apps dragged to the Trash                                | §7, `stale`   |
 | Sim wallpaper caches  | under 5 GB across devices                                   | iOS 27 keeps ~300 MB of snapshots per boot, never evicts | §2, `sims`    |
