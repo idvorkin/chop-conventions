@@ -19,6 +19,7 @@ records history while it runs and answers retroactively:
     machine_doctor.py mem                      # RSS grouped by app, with a TOTAL row
     machine_doctor.py snapshot --profile gascity   # + Gas City leak hunt
     machine_doctor.py sleeps --since 24h       # macOS: why it slept; who forced it
+    machine_doctor.py tripwire snapshot        # what changed that looks fishy? (read-only)
 
 Linux reads /proc; macOS reads ps/top/sysctl/vm_stat and one Mach call, and
 ranks memory by footprint (compressed pages included), not RSS.
@@ -36,6 +37,7 @@ Exit codes: 0 ok; 1 findings/no-data; 2 bad arguments (or `sleeps` off macOS).
 import ctypes
 import dataclasses
 import ctypes.util
+import getpass
 import json
 import os
 import re
@@ -53,6 +55,7 @@ from typing import TYPE_CHECKING
 import md_sims
 import md_stale
 import md_store as store
+import md_tripwire
 from md_probe import (
     CpuTotals,
     DevServer,
@@ -142,6 +145,7 @@ ALERT_THROTTLE_S = 1800
 
 DEFAULT_DB = str(store.DEFAULT_STATE_DIR / "samples.db")
 DEFAULT_STATE = str(store.DEFAULT_STATE_DIR)
+TRIPWIRE_FILE = "tripwire.json"
 
 # The sampler must not appear in its own rankings. Exclusion is by pid at
 # insert time (the comm is just "python3.x", which would over-match).
@@ -1288,6 +1292,87 @@ def _build_app() -> "typer.Typer":
             raise t.Exit(1)
         if not skipped:
             print(f"{OK} no leftovers and no rogue background programs")
+
+    trip = typer.Typer(
+        no_args_is_help=True,
+        help="What changed since the accepted list: start-up items, ways in, "
+        "open ports, protection. Only reads the system; no alerts.",
+    )
+    app.add_typer(trip, name="tripwire")
+    trip_dir = typer.Option(DEFAULT_STATE, "--state-dir")
+
+    def _trip_load(state_dir: str, *, need_snapshot: bool = True) -> md_tripwire.State:
+        import typer as t
+
+        path = Path(state_dir) / TRIPWIRE_FILE
+        try:
+            state = md_tripwire.load(path)
+        except (OSError, ValueError) as e:
+            print(f"can't use {path}, not starting over: {e}", file=sys.stderr)
+            raise t.Exit(2)
+        if need_snapshot and not state.snapshots:
+            print("no snapshot yet; run: tripwire snapshot", file=sys.stderr)
+            raise t.Exit(1)
+        return state
+
+    def _trip_report(state: md_tripwire.State) -> None:
+        import typer as t
+
+        print("\n".join(md_tripwire.render_changes(state)))
+        raise t.Exit(1 if md_tripwire.changes(state) else 0)
+
+    @trip.command("snapshot")
+    def trip_snapshot(state_dir: str = trip_dir) -> None:
+        """Record the machine now, then show what changed. Exit 1 on a change."""
+        state = _trip_load(state_dir, need_snapshot=False)
+        first = not state.snapshots
+        found = md_tripwire.scan(md_tripwire.Scan(), IS_DARWIN)
+        md_tripwire.record(state, found, int(time.time()))
+        md_tripwire.save(Path(state_dir) / TRIPWIRE_FILE, state)
+        if first:
+            print(
+                f"{NOTE} first snapshot: {len(state.items)} items accepted as they are, "
+                "not reviewed. Anything bad already here is on the list too."
+            )
+        _trip_report(state)
+
+    @trip.command("diff")
+    def trip_diff(state_dir: str = trip_dir) -> None:
+        """The last snapshot against the accepted list. Exit 1 on a change."""
+        _trip_report(_trip_load(state_dir))
+
+    @trip.command("accept")
+    def trip_accept(
+        items: list[str] = typer.Argument(help="Item ids, as diff prints them."),
+        why: str = typer.Option(..., "--why", help="Why this is expected."),
+        by: str = typer.Option("", "--by", help="Who accepts it; default: you."),
+        state_dir: str = trip_dir,
+    ) -> None:
+        """Mark items as expected, as the last snapshot saw them."""
+        import typer as t
+
+        if not why.strip():
+            print("--why needs a reason", file=sys.stderr)
+            raise t.Exit(2)
+        state = _trip_load(state_dir)
+        try:
+            md_tripwire.accept(
+                state, items, by or getpass.getuser(), why, int(time.time())
+            )
+        except KeyError as e:
+            print(f"unknown, nothing accepted: {e.args[0]}", file=sys.stderr)
+            raise t.Exit(2)
+        md_tripwire.save(Path(state_dir) / TRIPWIRE_FILE, state)
+        print(f"{OK} accepted {len(items)}")
+
+    @trip.command("status")
+    def trip_status(
+        every: bool = typer.Option(False, "--all", help="List every item."),
+        state_dir: str = trip_dir,
+    ) -> None:
+        """Counts per area, protection settings, and what couldn't be read."""
+        state = _trip_load(state_dir)
+        print("\n".join(md_tripwire.render_status(state, every)))
 
     @app.command()
     def snapshot(
