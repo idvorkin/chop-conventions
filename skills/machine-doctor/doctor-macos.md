@@ -157,6 +157,14 @@ Report first, ask, then act (Safety Rules in SKILL.md).
 | Finder             | `killall Finder`                                      | Relaunches itself                                                                                              |
 | Browser            | quit, or `pkill -9 -f '/Applications/<Browser>.app/'` | Force-kill only on request; it offers tab restore on relaunch                                                  |
 | WindowServer (GBs) | log out and back in                                   | Long-uptime leak; killing it logs the user out anyway                                                          |
+| fseventsd (GBs)    | `sudo killall fseventsd` (the user types it)          | Between builds. macOS restarts it at once; no reboot. See below                                                |
+
+**`fseventsd` that only grows.** macOS's file watcher normally takes tens of MB. On a Mac that runs many builds and
+simulator tests it can climb to tens of GB, keep a core busy and fill the swap, and it does not come down when the load
+ends. One Mac went from 10 MB to 35 GB within five days. `ps` hides most of it, because it is compressed; measure with
+`/usr/bin/top -l 1 -pid $(pgrep -x fseventsd) -stats command,mem`. `launchctl kickstart` is refused by SIP. If `killall`
+leaves the same PID running after ten seconds, `sudo kill -9` that PID. Apple has no fix as of macOS 27.2. More
+measurements: [fseventsd-runaway](https://github.com/talkstream/fseventsd-runaway).
 
 Bash-tool note: an `osascript quit` that hangs blocks the whole command until its
 timeout. Run app quits one per command, or give them a short `timeout`.
