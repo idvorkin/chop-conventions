@@ -104,6 +104,26 @@ stream wakes the session when an answer lands.
    verified where. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
    fixed in bug-kit.
 
+## Machine time, and working through the night
+
+From one measured night (2026-12-25 to 26, one Mac, 18 changes, 7.5 hours; Igor: "This should probably go in the iOS
+build skill"). Tests ran 435 of the 450 minutes. About a sixth of that was avoidable, and waiting cost more than testing.
+
+- **iPhone and iPad tests run side by side** when a build lane is free. 43 times one device waited for the other. Don't
+  add lanes for it before looking at memory: it ran short before the CPU did. Look first at what holds it. On this Mac
+  it was macOS's file watcher, `fseventsd`, with 35 of 48 GB after 36 days without a restart.
+- **Check before every start:** the test list fits the device, it holds more than zero tests, and failures already known
+  on main are looked up, not measured again (72 min).
+- **Test main in full only for a version about to be installed** (65 min went to two versions nobody installed).
+- **A change waiting for its own fix gives up its review place** (84 of 99 min of waiting for a place).
+- **The review keeps its quick checks, and keeps the built files between rounds.** Starting from nothing cost 57 min.
+- **At night, batch the last step.** Each change still runs its own tests while it is built. About every two hours,
+  everything that is ready gets one final check together, then one merge batch and one install. If a batch fails, split
+  it in half. By day, merge as before.
+- **Ask for the night's yes in the evening.** One list: every change that may pass overnight, and the few minutes of real
+  keyboard or device testing only the human can do. Nine finished changes waited up to 5 h 48 min for a yes. The list
+  asks; it never stands in for the answer.
+
 ## Every step in the trace viewer
 
 A repo that follows this skill sends its build and pipeline work to Igor's trace viewer on its own, with nobody
