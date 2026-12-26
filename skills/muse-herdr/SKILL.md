@@ -96,6 +96,12 @@ muse exec --image <png> --reasoning-effort low --prompt-file <rubric.txt>
 - **Never route this to Sonnet or the Claude API.** Igor: "No, I don't want you to use Sonnet. I want you to use
   Muse. It's way cheaper."
 
+Scanned book pages are the exception to that cap. They are short independent `muse exec --image` calls:
+`--reasoning-effort low`, `--max-model-steps 8`, `--user-input-auto-resolve`, a transcription prompt, and a
+JSON schema whose only field is `markdown`. Fan them out 30 at a time, skip a page whose JSON already parses,
+and lower the fan-out only if the machine starts killing `muse`. The raw-ebooks tool that does this is
+`tools/muse-ocr-pages.py`; the ebook-to-md skill has the steps. Do not apply the two-or-three cap to that job.
+
 ## 5. A dead session
 
 "◆ keychain item for meta is unreadable (os status -67701)" after a prompt, with no work following, means the
