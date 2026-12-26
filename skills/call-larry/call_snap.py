@@ -32,6 +32,7 @@ import call_ear
 SNAPSHOTS = call_ear.HOME / "snapshots"
 LOG = SNAPSHOTS / "log.jsonl"
 LIVE = Path("/Applications/Live Control.app/Contents/Helpers/live-control")
+PLAYER = "/usr/bin/afplay"  # macOS only
 SHUTTER = Path(
     "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif"
 )
@@ -137,7 +138,7 @@ def take(when: datetime) -> dict[str, Any]:
     row: dict[str, Any] = {"heard": when.isoformat(timespec="seconds")}
     if done.returncode == 0 and picture.is_file():
         row["picture"] = str(picture)
-        subprocess.Popen(["/usr/bin/afplay", SHUTTER])
+        subprocess.Popen([PLAYER, SHUTTER])
     else:
         row["not_taken"] = (done.stderr or done.stdout).strip()
     with LOG.open("a") as f:
