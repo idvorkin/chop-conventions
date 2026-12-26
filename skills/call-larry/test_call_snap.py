@@ -41,6 +41,7 @@ def test_a_picture_is_named_by_when_the_word_was_heard(
     camera.chmod(0o755)
     monkeypatch.setattr(call_snap, "LIVE", camera)
     monkeypatch.setattr(call_snap, "SHUTTER", tmp_path / "silent")
+    monkeypatch.setattr(call_snap, "PLAYER", "true")
     monkeypatch.setattr(call_snap, "SNAPSHOTS", tmp_path / "s")
     monkeypatch.setattr(call_snap, "LOG", tmp_path / "s" / "log.jsonl")
     row = call_snap.take(datetime(2026, 1, 2, 3, 4, 5))
