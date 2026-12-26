@@ -69,14 +69,17 @@ class VoiceError(Exception):
 
 
 def parse_env_lines(lines: Iterable[str]) -> dict[str, str]:
-    """Parse KEY=VALUE lines (an ~/.env file) into a dict. Pure/testable."""
+    """Parse KEY=VALUE lines (an ~/.env file) into a dict. Pure/testable.
+
+    Drops a leading "export " and surrounding quotes.
+    """
     out: dict[str, str] = {}
     for line in lines:
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
-        key, _, value = line.partition("=")
-        out[key.strip()] = value.strip()
+        key, _, value = line.removeprefix("export ").partition("=")
+        out[key.strip()] = value.strip().strip("'\"")
     return out
 
 
