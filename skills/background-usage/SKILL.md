@@ -1,69 +1,28 @@
 ---
 name: background-usage
-description: Capture the Claude Code /usage dialog in a throwaway background session — a herdr workspace under herdr, otherwise a hidden detached tmux session — and return the pane verbatim. It parses nothing: the caller reads the capture and decides what the numbers mean.
-allowed-tools: Agent
+description: Show how much of the Claude plan is used - percent used this week, per-model week, reset time and pace - from the quota-axi CLI, in under a second. Use when asked about Claude usage, quota, plan limits or how much is left this week.
+allowed-tools: Bash
 ---
 
-# Background Usage Check
+# Usage Check
 
-Check your Claude Code plan usage without blocking your current session.
+Run the script next to this file, inline. No subagent and no throwaway Claude session:
 
-**Always dispatch this to a background Agent subagent.** Do NOT run the steps inline.
-
-## How to run
-
-Spawn a background Agent that reads and executes `_impl.md` in this skill's directory:
-
-```
-Agent(
-  description: "Check usage",
-  prompt: "Read and execute ~/.claude/skills/background-usage/_impl.md — follow all steps and return the one-line summary.",
-  run_in_background: true
-)
+```bash
+TZ=America/Los_Angeles ~/.claude/skills/background-usage/usage.sh
 ```
 
-When the agent completes, relay its one-line summary to the user.
+```
+week: 89% used, resets Sat Dec 26, 12:00 PM PST (83% of the window gone)
+  at this pace it runs out Sat Dec 26, 12:48 AM PST
+Fable week: 0% used, resets Sat Dec 26, 12:00 PM PST (83% of the window gone)
+read Fri Dec 25, 7:33 AM PST
+```
 
-## What comes back
+Set `TZ` to the reader's time zone. Then tell the user, in a sentence or two: percent **used** this week, when it resets, and whether it runs out before that.
 
-The `/usage` pane, verbatim, in a fenced block under a line naming the file and
-its timestamp:
-
-    /usage capture — ~/tmp/agent/skill/usage/raw.txt — 2026-08-28 07:44:02 -0700
-
-    ```
-       Current session
-       ██████████████▍                                    29% used
-       Resets 3:20pm (UTC)
-
-       Current week (all models)
-       ████████████████████████████                       56% used
-       Resets Sep 1, 5am (UTC)
-
-       Current week (Fable)
-       █████████████████████                              42% used
-    ```
-
-**No percentage is extracted, no pacing is judged, and no `last.json` is
-written.** The caller processes the raw text.
-
-So the caller owns the reading. Whatever it needs — which block governs the
-plan, whether the second one is Sonnet or Fable this week, whether the screen
-said "used" or "left", how much of the window has elapsed — it decides from the
-text, with the text still in hand. A bare number
-would leave it nothing to check against: a `Sonnet` line read as "Fable" looks
-the same downstream.
-
-## What it leaves behind
-
-Two files in `~/tmp/agent/skill/usage/`, both rewritten every run:
-
-| File           | What it is                                                   |
-| -------------- | ------------------------------------------------------------ |
-| `raw.txt`      | the `/usage` pane, verbatim — the same text that is returned |
-| `raw.ansi.txt` | the same pane with colour codes (tmux path only)             |
-
-igor2's Cockpit reads `raw.txt` directly, serving it as `GET /usage/raw` behind
-the usage tile's `raw` control — so the screen behind the tile's numbers is one
-tap away. The tile's numbers themselves come from `last.json`, which the
-**caller** writes, to its own contract.
+- **`STALE`** means the vendor refused the read and these are the last known numbers. Say how old they are. Don't retry in a loop: the refusal is a rate limit, and it clears in a few minutes.
+- **A reading is reused for 10 minutes.** `USAGE_MAX_AGE=1m` asks for a newer one.
+- **`quota-axi is not installed`**: `npm i -g quota-axi`. It reads the login Claude Code already has.
+- **Other providers** (Codex, Grok, Cursor and more): plain `quota-axi`.
+- **Never paste `quota-axi --full` output.** It lists account emails; the script leaves them out.
