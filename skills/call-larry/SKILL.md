@@ -34,6 +34,10 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
   Read Larry's answers aloud in his name, shortened to what is worth hearing. Never reuse an earlier call's thread.
 
+- **Never block the main thread.** The user keeps talking while you work, and what they say waits until your turn ends.
+  Hand anything over about ten seconds (a code change, a build, a video review, a search) to a background agent, answer
+  "On it", and end the turn. Do only quick things yourself: a window, a setting, a message to Larry.
+
 - **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
   when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
 - **Start from what is left.** Larry's first answer on the thread lists what earlier calls left open. Put it on the call
@@ -47,7 +51,8 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   - **One topic a reply.** Never "also", "meanwhile" or "two things": hold the second one until the user has dealt with the
     first. In 963 scored replies, the ones that bundled news averaged 58 words, twice the rest.
   - Never say that something is under way, still pending or not done yet. The page shows it.
-  - Acknowledge with "On it", nothing longer, and only when the answer isn't ready.
+  - Acknowledge with "On it", nothing longer, and only when the answer isn't ready. Never "I'll take care of that" or
+    "Let me check that".
   - Answers written while the user talks are read out together, as one long speech. So write nothing when nothing
     changed for the user.
   - Say each thing once. If the user missed it, they'll ask.
