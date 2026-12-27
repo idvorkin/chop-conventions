@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 
 import call_larry
 import pytest
@@ -66,3 +68,24 @@ def test_a_mic_problem_does_not_stop_the_call(
     )
     assert call_larry.main() == 0
     assert json.loads(capsys.readouterr().out)["mic_ok"] is False
+
+
+def test_the_mic_switcher_is_rebuilt_only_when_its_source_is_newer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    mic = tmp_path / "mic"
+    mic.write_text("old")
+    os.utime(mic, (0, 0))
+    builds = []
+
+    def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
+        if args[0] == "swiftc":
+            builds.append(args)
+            Path(args[-1]).write_text("new")
+        return True, "ok"
+
+    monkeypatch.setattr(call_larry, "MIC", mic)
+    monkeypatch.setattr(call_larry, "run", run)
+    assert call_larry.switch_mic() == (True, "ok") and mic.read_text() == "new"
+    call_larry.switch_mic()
+    assert len(builds) == 1

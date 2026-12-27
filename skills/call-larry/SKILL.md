@@ -8,7 +8,17 @@ allowed-tools: Bash
 
 [VISION.md](VISION.md) says what a call is for; check a change to this skill against it.
 
-Run this skill's script, before the call or during it:
+**First, update.** This brings the skill, the `larry` command and Live Control up to date:
+
+```bash
+~/.claude/skills/call-larry/call_update.py
+```
+
+It takes seconds, or a few minutes when Live Control has to be built; if a call is already on, run it in the background.
+If `skill` is `updated`, read this file again before going on. If a part is `behind`, say which and why in one
+sentence, and go on: an old version doesn't stop a call.
+
+**Then get ready**, before the call or during it:
 
 ```bash
 ~/.claude/skills/call-larry/call_larry.py
@@ -160,3 +170,6 @@ the rule above that should have stopped it.
 Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Then run
 `call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open. Add what the page doesn't say, such as a decision, in one short message. Turn
 Live Control off (`live-control off`) if this skill turned it on.
+
+Last, run `call_update.py` again, so the next call starts current: it updates what changed during the call. Tell the user
+only about a part that is still `behind`.
