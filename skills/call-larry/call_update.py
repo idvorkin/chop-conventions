@@ -56,9 +56,14 @@ def behind(why: str) -> State:
 def pull(inside: Path) -> State:
     """Fast-forward the checkout that holds `inside`."""
     git = ["git", "-C", str(inside)]
-    ok, why = run([*git, "fetch", "--quiet", "origin"])
-    if not ok:
-        return behind(f"could not check: {why}")
+    # A fetch alone leaves origin/HEAD on the old name when the default branch is renamed.
+    for step in (
+        ["fetch", "--quiet", "origin"],
+        ["remote", "set-head", "origin", "-a"],
+    ):
+        ok, why = run([*git, *step])
+        if not ok:
+            return behind(f"could not check: {why}")
     _, branch = run([*git, "branch", "--show-current"])
     _, default = run([*git, "rev-parse", "--abbrev-ref", "origin/HEAD"])
     if f"origin/{branch}" != default:
@@ -115,11 +120,14 @@ def live_control() -> State:
     )
     if commit and same:
         return {"state": "current"}
-    if in_use():
-        return behind("the screen or the camera is being shared; run this again after")
-    built, why = run(["just", "-f", str(repo / "justfile"), "install"], timeout=900)
-    if not built:
-        return behind(f"the build failed: {why[-400:]}")
+    # The build takes minutes, so sharing can start during it: ask before it and again before the app is replaced.
+    # `install` builds too, but by then there is nothing left to compile.
+    for recipe in ("app", "install"):
+        if in_use():
+            return behind("the screen or the camera is shared; run this again after")
+        ok, why = run(["just", "-f", str(repo / "justfile"), recipe], timeout=900)
+        if not ok:
+            return behind(f"`just {recipe}` failed: {why[-400:]}")
     # The old app goes on running until it is opened again. -g keeps it out of the user's way.
     quit_app = str(repo / "scripts" / "quit-app.swift")
     for step in (["swift", quit_app, str(APP)], ["open", "-g", str(APP)]):
