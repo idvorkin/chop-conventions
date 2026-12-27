@@ -40,6 +40,13 @@ NETSTAT_OLD = """\
 Proto Recv-Q Send-Q  Local Address  Foreign Address  (state)  rhiwat shiwat pid epid state options
 tcp4  0 0  *.5900  *.*  LISTEN  131072 131072 321 0 0x0100 0x00000006
 """
+# Made-up `lsof -nP -iTCP -sTCP:LISTEN` output.
+LSOF = """\
+COMMAND     PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+My\\x20Serv  10   me    3u  IPv4 0x1a2b      0t0  TCP 127.0.0.1:8080 (LISTEN)
+My\\x20Serv  10   me    4u  IPv6 0x1a2c      0t0  TCP [::1]:8080 (LISTEN)
+My\\x20Serv  10   me    5u  IPv4 0x1a2d      0t0  TCP *:9000 (LISTEN)
+"""
 
 
 class Machine(unittest.TestCase):
@@ -306,6 +313,92 @@ class TestDarwin(Machine):
     def test_older_netstat_columns(self) -> None:
         self.assertEqual(tw.parse_netstat(NETSTAT_OLD), [("*", "5900", [321])])
 
+    def ports(self, s: tw.Scan) -> dict[str, str]:
+        return {k: f.value for k, f in s.items.items() if k.startswith("port:")}
+
+    def test_empty_netstat_is_unread_not_zero_ports(self) -> None:
+        for out in ("", "\n", "Active Internet connections\n"):
+            self.replies["netstat"] = (0, out)
+            s = self.scan(darwin=True)
+            self.assertEqual(self.ports(s), {})
+            self.assertIn("netstat listed nothing", s.unread[tw.ALL_PORTS])
+            self.assertIn(tw.OWN_PORTS, s.unread)
+
+    def test_lsof_fallback_says_what_it_misses(self) -> None:
+        self.replies["lsof -nP -iTCP -sTCP:LISTEN"] = (0, LSOF)
+        for reply in ((0, ""), (1, "netstat: sysctl failed")):
+            self.replies["netstat"] = reply
+            s = self.scan(darwin=True)
+            self.assertEqual(
+                self.ports(s),
+                {
+                    "port:8080:local": "/Apps/My Server",
+                    "port:9000:everyone": "/Apps/My Server",
+                },
+            )
+            self.assertIn("system programs", s.unread[tw.ALL_PORTS])
+            self.assertNotIn(tw.OWN_PORTS, s.unread)
+
+    def test_empty_lsof_is_unread(self) -> None:
+        self.replies |= {"netstat": (0, ""), "lsof": (1, "")}
+        self.assertIn(tw.OWN_PORTS, self.scan(darwin=True).unread)
+
+    def snap(self, state: tw.State) -> dict[str, str]:
+        tw.record(state, self.scan(darwin=True), 100)
+        return {c.id: c.kind for c in tw.changes(state)}
+
+    def test_netstat_going_blind_and_coming_back(self) -> None:
+        state = tw.State()
+        self.snap(state)
+        self.replies |= {"netstat": (0, ""), "lsof": (0, LSOF)}
+        # The system's port 22 is unknown now, not gone; port 9000 is new.
+        self.assertEqual(self.snap(state), {"port:9000:everyone": "new"})
+        # Closing one of your own ports is still noticed.
+        self.replies["lsof"] = (0, LSOF.replace("127.0.0.1:8080", "*:9000"))
+        self.replies["lsof"] = (0, self.replies["lsof"][1].replace("[::1]:8080", "*:1"))
+        self.assertEqual(self.snap(state)["port:8080:local"], "gone")
+
+    def test_list_saved_by_the_faulty_version(self) -> None:
+        """It recorded 0 ports, said nothing, and had no `never_read`."""
+        self.replies["netstat"] = (0, "")
+        state = tw.State()
+        self.snap(state)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tripwire.json"
+            tw.save(path, state)
+            raw = json.loads(path.read_text())
+            del raw["never_read"], raw["first_read"]
+            del raw["unread"][tw.ALL_PORTS], raw["unread"][tw.OWN_PORTS]
+            path.write_text(json.dumps(raw))
+            state = tw.load(path)
+            self.replies["lsof"] = (0, LSOF)
+            self.assertEqual(self.snap(state), {})
+            accepted = state.items["port:9000:everyone"].accepted
+            assert accepted
+            self.assertEqual(accepted.why, tw.NOT_REVIEWED)
+            said = [ln for ln in tw.render_changes(state) if "first reading" in ln]
+            self.assertEqual(len(said), 1)
+            self.assertIn("2 items", said[0])
+            # Once read, a port that turns up later is new, also after a reload.
+            tw.save(path, state)
+            state = tw.load(path)
+        self.replies["lsof"] = (0, LSOF.replace("[::1]:8080", "*:9001"))
+        self.assertEqual(self.snap(state), {"port:9001:everyone": "new"})
+        self.assertNotIn("first reading", "\n".join(tw.render_changes(state)))
+        # The day netstat works again, the system's ports are a first reading too.
+        self.replies["netstat"] = (0, NETSTAT)
+        self.assertNotIn("port:22:everyone", self.snap(state))
+
+    def test_old_list_with_ports_or_from_linux_is_left_alone(self) -> None:
+        mac = {tw.APP_ITEMS: "needs root"}
+        port = tw.Item(tw.PORTS, "port 22", "x", tw.ALL_PORTS, 1, 1)
+        for unread, items, want in (
+            (mac, {}, [tw.ALL_PORTS, tw.OWN_PORTS]),
+            (mac, {"port:22:everyone": port}, []),
+            ({}, {}, []),  # Linux: ss works, so 0 ports was a real reading
+        ):
+            self.assertEqual(tw.never_read_before(unread, items), want)
+
 
 class TestScope(unittest.TestCase):
     def test_scope(self) -> None:
@@ -363,6 +456,19 @@ class TestAcceptedList(unittest.TestCase):
         self.assertIn(
             "· couldn't read c: Permission denied", tw.render_changes(self.state)
         )
+
+    def test_first_reading_of_a_check_that_never_worked(self) -> None:
+        self.state = tw.State()
+        self.snap({"x": found()}, now=100, unread={"k": "denied", "c": "partly"})
+        self.snap({"x": found()}, unread={"k": "denied"})
+        self.snap({"x": found(), "y": found(check="k"), "z": found()})
+        self.assertEqual(self.kinds(), {"z": "new"})  # c had been read in part
+        self.assertIn("first reading of k: 1 items", tw.render_changes(self.state)[-1])
+
+    def test_check_that_worked_once_gets_no_second_first_reading(self) -> None:
+        self.snap({"x": found()}, unread={"k": "denied"})
+        self.snap({"x": found(), "y": found(check="k")})
+        self.assertEqual(self.kinds(), {"y": "new"})
 
     def test_accept(self) -> None:
         self.snap({"x": found("b"), "y": found()})
