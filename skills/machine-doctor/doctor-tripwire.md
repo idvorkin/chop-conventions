@@ -32,6 +32,10 @@ $TRIP status --all                    # every item, who accepted it and why
   reviewed". A Mac's list saved with 0 ports by the first version counts as never read.
 - **Read the "couldn't read" lines aloud.** Without root that covers sudo rules, firewall rules,
   other users' keys and cron jobs, and programs behind other users' ports.
+- **Port numbers the system picks are left out.** A program that asks for "any port" gets a new
+  number at each start (macOS 49152 and up; Linux: `net.ipv4.ip_local_port_range`). Those ports are
+  one item per program and reach, with a count. One more such port of the same program with the
+  same reach is not reported. If the program isn't readable, the number stays.
 - **On macOS 27 the port list can be your own programs' only.** There `netstat` can exit
   cleanly and print nothing. The tripwire then says it couldn't read the open ports and falls back
   to `lsof`, which doesn't show ports of system programs (remote login, screen sharing).

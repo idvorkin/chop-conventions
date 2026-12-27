@@ -179,6 +179,28 @@ class TestLinux(Machine):
         self.assertIn("program behind 2 open ports", s.unread)
         self.assertNotIn("192.0.2.7", repr(s.items))
 
+    def test_port_in_the_systems_range_is_named_by_its_program(self) -> None:
+        self.write("/proc/sys/net/ipv4/ip_local_port_range", "32768\t60999\n")
+        self.write("/proc/10/cmdline", "webd\0")
+        (self.root / "proc/10/exe").symlink_to("/opt/webd")
+        row = 'LISTEN 0 128 127.0.0.1:{} 0.0.0.0:* users:(("webd",pid=10,fd=3))\n'
+        self.replies["ss -ltnpH"] = (
+            0,
+            "".join(row.format(n) for n in (32767, 32768, 60999, 61000))
+            + "LISTEN 0 128 0.0.0.0:40000 0.0.0.0:*\n",
+        )
+        items = self.scan().items
+        self.assertEqual(
+            {k: f.value for k, f in items.items() if k.startswith("port:")},
+            {
+                "port:32767:local": "/opt/webd",
+                "port:61000:local": "/opt/webd",
+                "port:any:/opt/webd:local": "/opt/webd",
+                "port:40000:everyone": tw.NO_PROGRAM,
+            },
+        )
+        self.assertIn("2 ports", items["port:any:/opt/webd:local"].what)
+
     def test_ports_tool_missing_is_unread(self) -> None:
         self.assertIn("open ports", self.scan().unread)
 
@@ -388,6 +410,64 @@ class TestDarwin(Machine):
         # The day netstat works again, the system's ports are a first reading too.
         self.replies["netstat"] = (0, NETSTAT)
         self.assertNotIn("port:22:everyone", self.snap(state))
+
+    def test_restart_with_another_number_is_no_change(self) -> None:
+        self.replies |= {"netstat": (0, ""), "lsof": (0, LSOF.replace("9000", "49152"))}
+        state = tw.State()
+        self.snap(state)
+        self.assertIn("port:any:/Apps/My Server:everyone", state.items)
+        self.replies["lsof"] = (0, LSOF.replace("9000", "65535"))
+        self.assertEqual(self.snap(state), {})
+        # The same program, now reachable by more: noticed.
+        text = LSOF.replace("127.0.0.1:8080", "*:8080").replace("9000", "65535")
+        self.replies["lsof"] = (0, text)
+        self.assertEqual(self.snap(state), {"port:8080:everyone": "new"})
+
+    def numbered(self, *rows: tuple[int, str, str | None]) -> tw.State:
+        """A list from before: (port, program, accepted program), all local."""
+        state = tw.State(snapshots=[50])
+        for port, program, ok in rows:
+            state.items[f"port:{port}:local"] = tw.Item(
+                *(tw.PORTS, f"port {port}", program, tw.OWN_PORTS, 50, 50, [50]),
+                tw.Accepted(ok, "me", f"why {port}", 50) if ok else None,
+            )
+        return state
+
+    def port_changes(self, state: tw.State) -> dict[str, str]:
+        return {k: v for k, v in self.snap(state).items() if k.startswith("port:")}
+
+    def test_saved_list_with_numbers_shows_no_change(self) -> None:
+        text = LSOF.replace("127.0.0.1:8080", "127.0.0.1:50009")
+        self.replies |= {"netstat": (0, ""), "lsof": (0, text)}
+        app = "/Apps/My Server"
+        state = self.numbered((8080, app, app), (50001, app, app), (50002, app, None))
+        self.assertEqual(self.port_changes(state), {"port:9000:everyone": "new"})
+        item = state.items[f"port:any:{app}:local"]
+        self.assertEqual((item.first, item.seen), (50, [50, 100]))
+        assert item.accepted
+        self.assertEqual((item.accepted.value, item.accepted.why), (app, "why 50001"))
+        self.assertNotIn("port:50001:local", state.items)
+
+    def test_folding_a_saved_list_hides_no_waiting_change(self) -> None:
+        self.replies |= {
+            "netstat": (0, ""),
+            "lsof": (0, LSOF.replace("::1]:8080", "::1]:50001")),
+        }
+        app = "/Apps/My Server"
+        state = self.numbered((8080, app, app), (50001, app, "/Apps/Other"))
+        got = self.port_changes(state)
+        self.assertEqual(got[f"port:any:{app}:local"], "new")
+        self.assertEqual(got["port:any:/Apps/Other:local"], "gone")
+
+    def test_saved_port_shared_by_two_programs(self) -> None:
+        self.replies |= {"netstat": (0, ""), "lsof": (0, LSOF)}
+        self.replies["lsof"] = (0, LSOF.replace("[::1]:8080", "[::1]:50001"))
+        app = "/Apps/My Server"
+        both = f"/Apps/B, {app}"
+        got = self.port_changes(self.numbered((8080, app, app), (50001, both, both)))
+        self.assertEqual(
+            got, {"port:9000:everyone": "new", "port:any:/Apps/B:local": "gone"}
+        )
 
     def test_old_list_with_ports_or_from_linux_is_left_alone(self) -> None:
         mac = {tw.APP_ITEMS: "needs root"}

@@ -143,6 +143,8 @@ class Scan:
     run: Run = _run
     items: dict[str, Found] = field(default_factory=dict)
     unread: dict[str, str] = field(default_factory=dict)
+    # Port numbers the system hands out, new ones at each start of a program.
+    handed_out: range = range(0)
 
     def real(self, path: str) -> Path:
         if path.startswith("~/"):
@@ -466,7 +468,20 @@ def programs_darwin(s: Scan, pids: set[int]) -> dict[int, str]:
     return {p: _program(comm[p], args.get(p, "")) for p in pids if p in comm}
 
 
+def any_port(program: str, who: str) -> str:
+    """The id of a program's ports whose numbers the system picked."""
+    return clean(f"port:any:{program}:{who.replace(' ', '-')}")
+
+
+def handed_out(s: Scan, darwin: bool) -> range:
+    if darwin:
+        return range(49152, 65536)
+    f = (s.read("/proc/sys/net/ipv4/ip_local_port_range", "port range") or "").split()
+    return range(int(f[0]), int(f[1]) + 1) if len(f) == 2 else range(0)
+
+
 def ports(s: Scan, darwin: bool) -> None:
+    s.handed_out = handed_out(s, darwin)
     # ponytail: TCP only. UDP has no "listening" state, so it would be mostly noise.
     cmd = ["netstat", "-anvW", "-p", "tcp"] if darwin else ["ss", "-ltnpH"]
     code, out = s.run(cmd)
@@ -494,10 +509,18 @@ def ports(s: Scan, darwin: bool) -> None:
         if port.isdigit():
             names = {programs.get(p, NO_PROGRAM) for p in owners} or {NO_PROGRAM}
             seen.setdefault((int(port), scope(host)), set()).update(names)
+    floating: dict[tuple[str, str], int] = {}
     for (port, who), names in sorted(seen.items()):
+        if port in s.handed_out and NO_PROGRAM not in names:
+            for name in names:
+                floating[name, who] = floating.get((name, who), 0) + 1
+            continue
         what = f"port {port}, reachable by: {who}"
         value = ", ".join(sorted(names))
         s.add(f"port:{port}:{who.replace(' ', '-')}", PORTS, what, value, check)
+    for (name, who), n in floating.items():
+        what = f"{n} ports with a number the system picked, reachable by: {who}"
+        s.add(any_port(name, who), PORTS, what, name, check)
     hidden = sum(NO_PROGRAM in names for names in seen.values())
     if hidden:
         s.unread[f"program behind {hidden} open ports"] = "another user's; needs root"
@@ -676,9 +699,41 @@ def save(path: Path, state: State) -> None:
         raise
 
 
+def fold_numbers(state: State, found: Scan) -> None:
+    """Rename the items of a list saved when every port was kept by number."""
+    for key, old in list(state.items.items()):
+        m = re.fullmatch(r"port:(\d+):(.+)", key)
+        if not m or int(m[1]) not in found.handed_out:
+            continue
+        ok = old.accepted
+
+        def programs(value: str) -> list[str]:
+            # A path may hold a comma itself.
+            whole = any_port(value, m[2]) in found.items
+            return [value] if whole else value.split(", ")
+
+        now, before = programs(old.value), programs(ok.value) if ok else []
+        if NO_PROGRAM in now + before:
+            continue
+        del state.items[key]
+        for program in {*now, *before}:
+            item = state.items.setdefault(
+                any_port(program, m[2]),
+                Item(old.area, old.what, program, old.check, old.first, old.last),
+            )
+            item.first = min(item.first, old.first)
+            item.last = max(item.last, old.last)
+            item.seen = sorted({*item.seen, *old.seen})
+            if ok and program in before:
+                # Of several, keep one that a person accepted.
+                if not item.accepted or item.accepted.why == NOT_REVIEWED:
+                    item.accepted = Accepted(program, ok.by, ok.why, ok.at)
+
+
 def record(state: State, found: Scan, now: int) -> None:
     """Add one snapshot. The first one becomes the accepted list, not reviewed;
     so does the first reading of a check that never worked before."""
+    fold_numbers(state, found)
     first = not state.snapshots
     now = now if first else max(now, state.snapshots[-1] + 1)
     state.snapshots = [*state.snapshots, now][-KEEP:]
