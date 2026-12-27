@@ -107,7 +107,7 @@ Run these checks in order:
      CASE B (direct-push workflow). Push to origin, open PR with
      plain `gh pr create` (no `--repo` flag).
    - origin IS a fork AND its owner matches auth account?
-     CASE C (chop-conventions pattern). Push to origin, open PR with
+     CASE C (fork-as-origin). Push to origin, open PR with
      `gh pr create --repo <parent-owner>/<parent-repo>` where
      parent comes from the `gh repo view --json parent` result.
    - origin is NOT a fork AND its owner does NOT match auth account?
@@ -136,22 +136,20 @@ which case repo convention wins.
 
 # Reasoning audit trail (mandatory, local only)
 
-Write `/tmp/agent-notes/YYYY-MM-DD-<slug>.md` on the **parent's
+Write `~/tmp/agent/notes/YYYY-MM-DD-<slug>.md` on the **parent's
 machine** — NOT inside the worktree, NOT committed to the target
 repo. The parent has already derived `<slug>` from the branch name
 (strip the `delegated/` prefix) and substituted it into this brief
-where relevant. Create the `/tmp/agent-notes/` directory if missing.
+where relevant. Create the `~/tmp/agent/notes/` directory if missing.
 
 Include the file pointer as a **commit trailer** on the code commit:
 
 ```text
-Reasoning: <hostname>:/tmp/agent-notes/YYYY-MM-DD-<slug>.md
+Reasoning: <hostname>:~/tmp/agent/notes/YYYY-MM-DD-<slug>.md
 ```
 
 Use `hostname` to get `<hostname>`. The trailer is the only durable
-record — the `/tmp/` file is ephemeral (survives the session, may
-disappear after reboot). That's intentional: reasoning is
-working-memory, not repo history.
+record: the file is working memory and may be cleaned up at any time.
 
 Six level-2 sections in the file, in order:
 
@@ -211,7 +209,7 @@ Your final message MUST contain, in this order:
 1. PR URL on its own line, prefixed with "PR: "
 2. 3-5 bullet summary of what changed and why, prefixed with "Summary:"
 3. Reasoning pointer on its own line, prefixed with "Notes: " — the
-   `<hostname>:/tmp/agent-notes/YYYY-MM-DD-<slug>.md` pointer that
+   `<hostname>:~/tmp/agent/notes/YYYY-MM-DD-<slug>.md` pointer that
    also appears as the `Reasoning:` trailer on the work commit.
    (This line is mandatory — if it's missing, the parent treats
    the run as contract-breaking.)
@@ -243,7 +241,7 @@ separated by a blank line.
 - No committing CLAUDE.md edits derived from Lessons reflection to
   the work PR
 - No committing the reasoning doc, in any commit. It stays in
-  `/tmp/agent-notes/` (it may quote the user); the `Reasoning:`
+  `~/tmp/agent/notes/` (it may quote the user); the `Reasoning:`
   trailer on the code commit is the only trace in the repo.
 - No skipping the root CLAUDE.md read at the top of this brief.
   Missing CLAUDE.md means STOP and ask; it does not mean proceed.

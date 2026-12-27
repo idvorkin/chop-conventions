@@ -15,6 +15,9 @@ dev = [
     "playwright==1.58.0",
 ]
 
+[tool.pytest.ini_options]
+markers = ["slow: real processes or a browser; `just fast-test` leaves these out"]
+
 [tool.uv]
 package = false
 
@@ -22,7 +25,7 @@ package = false
 python-version = "3.13"
 # Directories whose scripts import their siblings (Python puts a script's own directory on
 # sys.path; ty does not).
-extra-paths = ["skills/machine-doctor/tools", "skills/harden-telegram/tools", "skills/call-larry"]
+extra-paths = ["skills/machine-doctor/tools", "skills/harden-telegram/tools", "skills/call-larry", "skills/ui-design"]
 
 [tool.ruff.lint]
 # Every function carries parameter and return types (Any stays allowed).

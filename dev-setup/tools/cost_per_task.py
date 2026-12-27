@@ -574,7 +574,7 @@ def _build_app() -> "typer.Typer":
         ),
         hide: str = typer.Option(
             os.environ.get("COST_PER_TASK_HIDE", ""),
-            help="Regex: matching task titles print as [hidden]. Also $COST_PER_TASK_HIDE.",
+            help="Regex: matching task titles print as \\[hidden]. Also $COST_PER_TASK_HIDE.",
         ),
         min_cost: float = typer.Option(
             0.50, help="Drop tasks under this $ (stray mentions). Keep it fixed."

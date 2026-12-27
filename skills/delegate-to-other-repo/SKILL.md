@@ -60,7 +60,7 @@ Parent (you)                             Subagent (fresh context)
                                          5. Detect fork vs direct
                                          6. Commit code, push, PR
                                          7. Write reasoning doc to
-                                            /tmp/agent-notes/ (never
+                                            ~/tmp/agent/notes/ (never
                                             committed)
                                          8. Reflect on lessons
 6. Receive final message ◄───────────    9. Return PR: / Summary: /
@@ -276,10 +276,8 @@ helper handles the physical-path + `[/.]`-hash quirks and falls back to
 the repo toplevel hash. If `session_log` is `null`, omit the entire
 "Historical context" section from the brief — do NOT guess a path.
 
-The shell-path reconstruction used to live here and is preserved inline
-in [`worktree-recipe.md`](worktree-recipe.md) §7 as the manual-fallback
-equivalent. Do not re-derive the hash rule in the parent — it's load-bearing
-enough that a single source of truth matters. Parallel sessions in the same
+Do not re-derive the hash rule in the parent: the helper is its single
+source of truth. Parallel sessions in the same
 cwd resolve to "whichever jsonl was most recently written"; this is an
 accepted v1 ambiguity since the log is an escape hatch, not a required
 input.
@@ -362,7 +360,7 @@ The subagent returns a final message with:
 
 1. **`PR:` URL** — on its own line
 2. **`Summary:` 3–5 bullets** — what changed and why
-3. **`Notes:` pointer** — `<hostname>:/tmp/agent-notes/YYYY-MM-DD-<slug>.md`
+3. **`Notes:` pointer** — `<hostname>:~/tmp/agent/notes/YYYY-MM-DD-<slug>.md`
    on the parent's machine. Same string appears as a `Reasoning:`
    trailer in the work commit. Required.
 4. **`Lessons:` block** (optional) — draft CLAUDE.md insertions the
@@ -410,7 +408,7 @@ Show the user the subagent's last message and ask:
 - **Take over in-session** — you (parent) `cd` into the worktree and
   continue the work manually?
 
-If the code pushed but `/tmp/agent-notes/<file>` is missing or
+If the code pushed but `~/tmp/agent/notes/<file>` is missing or
 unwritten, re-write the file locally and amend the `Reasoning:`
 trailer into the commit message. No auto-retry.
 
@@ -428,21 +426,21 @@ then classifies into:
   push to `origin`, PR `--repo <canonical>`
 - **Case B** — one remote, canonical origin matching auth:
   direct push, PR with no `--repo`
-- **Case C** — one remote, fork-as-origin matching auth
-  (**chop-conventions' real pattern**): push to `origin`, PR
+- **Case C** — one remote, fork-as-origin matching auth: push to
+  `origin`, PR
   `--repo <parent-from-gh-json>`
 - **Case D** — one remote, canonical origin NOT matching auth:
   look for sibling fork remote; if none, STOP
 
 ## Reasoning audit trail (local-only, referenced from commit)
 
-Every delegated run writes `/tmp/agent-notes/YYYY-MM-DD-<slug>.md` on
+Every delegated run writes `~/tmp/agent/notes/YYYY-MM-DD-<slug>.md` on
 the **parent's machine**. The file stays local — it is NOT committed
 to the target repo. The commit that ships the work includes a
 `Reasoning:` trailer pointing back to it:
 
 ```text
-Reasoning: <hostname>:/tmp/agent-notes/YYYY-MM-DD-<slug>.md
+Reasoning: <hostname>:~/tmp/agent/notes/YYYY-MM-DD-<slug>.md
 ```
 
 `<hostname>` comes from `hostname` on the parent's machine. `<slug>`
@@ -462,11 +460,9 @@ Six level-2 sections in the file, in order:
 5. Outcomes — commit SHAs, files touched, verification run, PR URL.
 6. Deferred — what was explicitly NOT done.
 
-**Ephemerality is a feature.** `/tmp/` survives for the session (and
-typically until reboot); beyond that it may disappear. The whole point
-is that reasoning docs are working-memory artifacts, not repo history.
-If a specific reasoning doc matters beyond a session, upgrade it — copy
-to `~/agent-notes/` or into a longer-lived location, on purpose.
+**The file is working memory, not repo history.** It may be cleaned up at
+any time. If a specific reasoning doc matters beyond the session, copy it
+somewhere durable on purpose.
 
 `brief-template.md` carries the authoritative spec the subagent follows.
 
@@ -508,7 +504,7 @@ These apply to both parent and subagent:
 - **No skipping the target's root `CLAUDE.md` read** in the subagent.
   Missing file means STOP and ask the user, not proceed on defaults.
 - **No committing the reasoning doc.** It lives on the parent's
-  machine at `/tmp/agent-notes/`; the `Reasoning:` trailer in the
+  machine at `~/tmp/agent/notes/`; the `Reasoning:` trailer in the
   commit message is the only durable breadcrumb.
 - **When fixing PR review comments**, commit the fix, reply to the
   thread with the commit SHA + a short how/why, then resolve the
@@ -622,8 +618,7 @@ pass. Double-check with `realpath` before editing any file under
 
 ### Trusting `diagnose.py`'s `is_fork_workflow: false`
 
-It misclassifies chop-conventions' real pattern (single fork-as-origin
-with no upstream). Fix: for the single-remote case, always run
+It misclassifies a single fork-as-origin remote with no `upstream`. Fix: for the single-remote case, always run
 `gh repo view <slug> --json isFork,parent` manually — see
 `fork-detection.md`.
 
@@ -670,7 +665,7 @@ work; the shell recipe exists only as a break-glass.
 
 ## Supplementary files
 
-- [`prepare_dispatch.py`](prepare_dispatch.py) — preferred Phase 1-3
+- [`prepare_dispatch.py`](prepare_dispatch.py) — preferred Phase 1d + 2
   helper (resolves target, fetches, picks base ref, slug-collision
   resolves, creates worktree, emits JSON)
 - [`test_prepare_dispatch.py`](test_prepare_dispatch.py) — unit tests

@@ -100,8 +100,8 @@ options before or after the pane ID (0.8.2).
 Moving things: **there is no cross-workspace tab move.** `herdr tab` is only
 list/create/get/focus/rename/close, and the API's `tab_move` reorders within one
 workspace (`insert_index`). To move a tab elsewhere, move its pane:
-`herdr pane move <pane> --new-workspace [--label X]`, or `--workspace <id>`, or
-`--tab <id> --split right|down`. A single-pane tab moves whole — its old tab is
+`herdr pane move <pane> --new-workspace [--label X]`, or `--new-tab --workspace <id>`,
+or `--tab <id> --split right|down`. A single-pane tab moves whole — its old tab is
 closed, and the `pane_move` result reports the `previous_*` and `created_*` ids.
 
 ## Agent states and waiting

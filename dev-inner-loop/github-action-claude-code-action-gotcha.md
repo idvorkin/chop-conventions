@@ -107,23 +107,10 @@ Fork PR workflow runs are still sandboxed: read-only `GITHUB_TOKEN`, no secrets,
 
 To gate anyway: repo `Settings → Actions → General → Fork pull request workflows from outside collaborators` → **"Require approval for all outside collaborators"**. Or promote the bot from "fork contributor" to actual Collaborator, which both fixes the auto-run concern and allows its PRs to be opened from base-repo branches (unblocking the fork-PR-OIDC problem at the same time).
 
-## 7. Node 20 → Node 24 deprecation is imminent (June 2, 2026)
+## 7. JavaScript actions run on Node 24
 
-GitHub Actions forces all JavaScript actions to Node 24 as the default runtime on **June 2, 2026**, and removes Node 20 entirely in **Fall 2026**. Source: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/.
+GitHub Actions has run all JavaScript actions on Node 24 since **June 2, 2026**, with Node 20 scheduled for removal in fall 2026. Source: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/.
 
-Runs of `anthropics/claude-code-action@v1` currently emit this annotation:
-
-```
-Node.js 20 actions are deprecated. The following actions are running on
-Node.js 20 and may not work as expected: actions/upload-artifact@v4,
-oven-sh/setup-bun@<SHA>.
-```
-
-The action bundles its own pinned `oven-sh/setup-bun` — you can't upgrade that SHA from your workflow, only Anthropic can. Two knobs, both set in the job's `env:`:
-
-- **Opt in early** (recommended — verify now while you can still roll back): `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true`
-- **Stay on Node 20 past June 2, 2026** (only until the Fall removal): `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true`
-
-If your own workflow uses `actions/upload-artifact@v4` (e.g., for the transcript pattern in #3), that's Node 20 too — watch for a `v5` release.
+A "Node.js 20 actions are deprecated" annotation names actions still built for Node 20. Update the ones your workflow pins. `anthropics/claude-code-action` bundles its own pinned `oven-sh/setup-bun`, which only Anthropic can update.
 
 Extra gotchas: Node 24 is **incompatible with macOS 13.4 or earlier**, and drops ARM32 self-hosted runner support.

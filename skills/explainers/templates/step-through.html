@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deleting an app deletes what only the phone had</title>
+    <script
+      src="https://idvorkin-ai-tools.github.io/assets/annotate.js"
+      defer
+    ></script>
+    <!--
+      A step-through: one event per step, and each step says why it happened.
+      To reuse it, copy the <figure>, the .steps rules and the script. Replace the drawing, the captions and the look.
+
+      - One <li> per step. The captions alone must tell the whole story: with no JavaScript, and in print, they are a
+        numbered list under the drawing.
+      - data-on="2 3" shows a part of the drawing on steps 2 and 3 only. A part without it is always there. Give each
+        part that isn't in the last step class="off" too, so that with no JavaScript the drawing is the last step.
+      - Write "because" in every caption, and give its source in the page if a reader could doubt it.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ground: #eef3f1;
+        --ink: #14231e;
+        --quiet: #4a5f57;
+        --line: #14231e;
+        --data: #0b6b50;
+        --on-data: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #10201a;
+          --ink: #e9f3ee;
+          --quiet: #a9beb5;
+          --line: #e9f3ee;
+          --data: #7fe0bf;
+          --on-data: #10201a;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 560px;
+        margin: auto;
+      }
+      h1 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 0 0 16px;
+      }
+
+      .steps {
+        margin: 0;
+      }
+      .steps svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .steps svg text {
+        font:
+          600 14px system-ui,
+          sans-serif;
+        fill: var(--ink);
+        text-anchor: middle;
+      }
+      .steps .box {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 2;
+      }
+      .steps .gone {
+        stroke-dasharray: 5 6;
+        opacity: 0.6;
+      }
+      .steps .data {
+        fill: var(--data);
+      }
+      .steps svg .on-data {
+        fill: var(--on-data);
+      }
+      .steps [data-on] {
+        transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .steps [data-on].off {
+        opacity: 0;
+      }
+      .steps ol {
+        margin: 12px 0;
+        padding-left: 1.4em;
+      }
+      .steps.live ol {
+        display: grid;
+        padding: 0;
+        list-style: none;
+      }
+      /* Every caption sits in the same cell, so the buttons never move under a thumb. */
+      .steps.live li {
+        grid-area: 1 / 1;
+      }
+      .steps.live li:not(.now) {
+        visibility: hidden;
+      }
+      .steps nav {
+        display: none;
+        align-items: center;
+        gap: 12px;
+      }
+      .steps.live nav {
+        display: flex;
+      }
+      .steps nav button {
+        min-width: 88px;
+        min-height: 44px;
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+      }
+      .steps nav button:disabled {
+        opacity: 0.35;
+      }
+      .steps nav button:focus-visible {
+        outline: 3px solid var(--data);
+        outline-offset: 2px;
+      }
+      .steps nav output {
+        color: var(--quiet);
+        font-variant-numeric: tabular-nums;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .steps [data-on] {
+          transition: none;
+        }
+      }
+      @media print {
+        .steps nav {
+          display: none !important;
+        }
+        .steps.live ol {
+          display: block;
+          list-style: decimal;
+          padding-left: 1.4em;
+        }
+        .steps.live li:not(.now) {
+          visibility: visible;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Deleting an app deletes what only the phone had</h1>
+
+      <figure
+        class="steps"
+        aria-label="What happens to your data, step by step"
+      >
+        <svg viewBox="0 0 360 230" aria-hidden="true">
+          <!-- the phone, and iCloud -->
+          <rect class="box" x="16" y="16" width="132" height="198" rx="18" />
+          <text x="82" y="204">iPhone</text>
+          <path
+            class="box"
+            d="M236 134h84a26 26 0 0 0 4-52a38 38 0 0 0-72-12a32 32 0 0 0-16 64z"
+          />
+          <text x="280" y="160">iCloud</text>
+          <!-- the app -->
+          <g data-on="1 2 4 5">
+            <rect class="box" x="36" y="48" width="92" height="112" rx="14" />
+            <text x="82" y="72">App</text>
+          </g>
+          <g class="off" data-on="3">
+            <rect
+              class="box gone"
+              x="36"
+              y="48"
+              width="92"
+              height="112"
+              rx="14"
+            />
+            <text x="82" y="108">deleted</text>
+          </g>
+          <!-- the data in the app, and its copy -->
+          <g data-on="1 2 5">
+            <rect class="data" x="50" y="88" width="64" height="48" rx="8" />
+            <text class="on-data" x="82" y="117">places</text>
+          </g>
+          <text class="off" data-on="4" x="82" y="117">empty</text>
+          <g data-on="2 3 4 5">
+            <rect class="data" x="248" y="82" width="64" height="38" rx="8" />
+            <text class="on-data" x="280" y="106">copy</text>
+          </g>
+          <!-- what moves -->
+          <g class="off" data-on="2">
+            <path class="box" d="M160 104h62m-10-8l10 8l-10 8" />
+          </g>
+          <g data-on="5">
+            <path class="box" d="M222 104h-62m10-8l-10 8l10 8" />
+          </g>
+        </svg>
+        <ol>
+          <li>
+            You name your places in the app. They exist only on the phone,
+            because nothing has sent them anywhere.
+          </li>
+          <li>
+            Once a day the app puts a copy in your iCloud, because iCloud keeps
+            it even when the app is gone.
+          </li>
+          <li>
+            You delete the app. The places go with it, because iOS removes
+            everything an app kept on the phone.
+          </li>
+          <li>
+            You install it again. It starts empty, because a new install gets a
+            new, blank space.
+          </li>
+          <li>
+            The app sees it is empty, finds the copy and brings your places
+            back, because it looks before it asks you to start over.
+          </li>
+        </ol>
+        <nav aria-label="Steps">
+          <button type="button" data-go="-1">Back</button>
+          <button type="button" data-go="1">Next</button>
+          <output></output>
+        </nav>
+      </figure>
+    </main>
+
+    <script>
+      for (const figure of document.querySelectorAll(".steps")) {
+        const captions = [...figure.querySelectorAll("li")];
+        const parts = [...figure.querySelectorAll("[data-on]")];
+        const [back, next] = figure.querySelectorAll("[data-go]");
+        const count = figure.querySelector("output");
+        let step = 1;
+        const show = (to) => {
+          step = Math.min(captions.length, Math.max(1, to));
+          captions.forEach((li, i) =>
+            li.classList.toggle("now", i + 1 === step),
+          );
+          parts.forEach((part) =>
+            part.classList.toggle(
+              "off",
+              !part.dataset.on.split(" ").includes(String(step)),
+            ),
+          );
+          count.textContent = `${step} of ${captions.length}`;
+          back.disabled = step === 1;
+          // At the end, Next starts over, so the button under the thumb never goes dead.
+          next.textContent = step === captions.length ? "Again" : "Next";
+        };
+        figure.querySelector("ol").setAttribute("aria-live", "polite");
+        back.addEventListener("click", () => show(step - 1));
+        next.addEventListener("click", () =>
+          show(step === captions.length ? 1 : step + 1),
+        );
+        figure.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowRight") show(step + 1);
+          else if (event.key === "ArrowLeft") show(step - 1);
+          else return;
+          event.preventDefault();
+        });
+        figure.classList.add("live");
+        show(1);
+      }
+    </script>
+  </body>
+</html>

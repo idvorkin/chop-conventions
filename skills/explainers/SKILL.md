@@ -1,136 +1,131 @@
 ---
 name: explainers
-description: Build an interactive explainer — a standalone web page that teaches one concept by letting the reader play with it. Use when the user says "build an explainer for X", "help me understand Y interactively", or "make a page that demonstrates Z". Ships a minimum HTML scaffold + methodology guide with pointers to reference implementations (dolt-explainer, larry-voice-samples, monitor-explainer, activation-energy-game, religion-evolution-explorer, how-long-since-ai). Prefers GitHub Pages + plain HTML by default; graduates to Vite + TypeScript + React only when interaction genuinely requires it.
+description: Use when making or redoing a web page that explains one subject to a curious reader (an explainer, "help me understand X", "make a page about this paper or document"), or when an explainer reads as a wall of text, looks like a template, or goes plain white below its first screen.
 allowed-tools: Bash, Read, Edit, Write, Glob, Grep, WebFetch
 ---
 
 # Explainers
 
-Build a standalone interactive page that teaches one concept by letting the
-reader play with it. Everything Igor calls an explainer follows the same
-shape — a single repo, a live URL, a research-doc beside a visualization,
-GitHub Pages or Surge for hosting.
+One page that makes one subject clear, and that people read to the end. Static HTML, no build step.
 
-**Announce at start:** "I'm using the explainers skill to build a new
-interactive explainer for _\<topic\>_."
+**Which skill when.** This one: a page that explains. `ui-design`: a screen people work in; its checker is used here too.
+`no-slop-ui`, if installed: dashboards, forms, tables. `gen-image`: making the pictures this page asks for. A whole course or
+book, one page per unit, is a field map: use that skill if you have it, and this one for each page's design.
 
-## When to use
+## 1. Understand it first
 
-- "Build an explainer for X" / "make a page that demonstrates Y"
-- "Help me understand Z interactively" when the answer will be a live page
-- Simon Willison's [interactive explanations](https://simonwillison.net/guides/agentic-engineering-patterns/interactive-explanations/) pattern applied to a specific topic
-- Right after Claude generates something complex and it's clear the
-  explanation should be an artifact, not a chat reply
+Do the thing or read the sources. Keep notes in `docs/research/findings.md`: each fact with its link, the exact words, the date
+checked, and its kind:
 
-## The five archetypes
+- **Measured**: somebody counted, and you say what, on whom, and by whom.
+- **Claimed**: the only source is a party with a stake.
+- **Disputed**: good sources disagree. Give both.
 
-Each of the existing explainer repos is the reference implementation for
-one archetype. **Read the reference repo live when building a new
-instance** — do not extract templates from them (N=1 each; see the
-Wait-for-N=2 rule in [`../../CLAUDE.md`](../../CLAUDE.md)).
+The page keeps the kinds apart in plain words beside the claim, and never lets the second pass for the first.
 
-| Archetype                      | Use when the topic is...                                                | Reference implementation                                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Catalog / artifact-browser** | A curated list of artifacts the reader scans and interacts with lightly | [`larry-voice-samples`](https://github.com/idvorkin-ai-tools/larry-voice-samples) — voice samples with a speed slider             |
-| **Narrative**                  | A sequence of insights with emotional arc, earned through chapters      | [`activation-energy-game`](https://github.com/idvorkin-ai-tools/activation-energy-game) — 8 chapters, Canvas 2D, Nicky Case style |
-| **Comparison**                 | Side-by-side differences across N things                                | [`monitor-explainer`](https://github.com/idvorkin/monitor-explainer) — React + SVG, draggable                                     |
-| **Timeline / explorer**        | A history, lineage, or multi-actor story                                | [`religion-evolution-explorer`](https://github.com/idvorkin/religion-evolution-explorer) — D3 timeline, pan/zoom                  |
-| **Tracker**                    | Live/changing data the reader can filter and monitor                    | [`how-long-since-ai`](https://github.com/idvorkin/how-long-since-ai) — PWA, since-last dashboard                                  |
+## 2. Write it before you design it
 
-A sixth non-archetype — **research-dense** — uses plain HTML to present
-reproducible demos of something technical. [`dolt-explainer`](https://github.com/idvorkin-ai-tools/dolt-explainer)
-is the reference: prose + diagrams + embedded shell transcripts +
-`scripts/` directory for self-serve replay. When in doubt, start here.
+**One leading idea, as a sentence** a reader could repeat or argue with: "Being right is not enough", not "Claude's
+constitution, explained". It is what the whole page argues. It is also the headline if a stranger would understand it cold; if
+not, the headline says plainly what is happening to the subject, and the idea goes in the line under it.
 
-## Two tiers of scaffolding
+**Then the headings, before any text.** Each says what its section shows. Read alone and in order, they tell the whole story. If
+they don't, the text can't save it. Open from what the reader already knows, and back up further than feels necessary.
 
-1. **Tier 1 — plain HTML** (default). One `index.html` with inline CSS +
-   inline JS (or no JS). No npm, no build step. GitHub Pages legacy mode
-   serves from `main` branch root. `.nojekyll` keeps Pages from running
-   Jekyll. Reference: `dolt-explainer`, `larry-voice-samples`. Template
-   in [`templates/plain-html/`](templates/plain-html/).
+**Then each section, in this shape:**
 
-2. **Tier 2 — Vite + TypeScript + React** (upgrade path). Use ONLY when
-   the interaction genuinely exceeds what ~50 lines of vanilla JS can
-   hold: animation with a scrubber, D3 layouts, Canvas procedural art.
-   Reference: `monitor-explainer`, `religion-evolution-explorer`,
-   `activation-energy-game`. No template shipped here — read the
-   reference repos when graduating.
+1. The claim (the heading).
+2. The plainest case of it: a person, an object, a number.
+3. Why it is so, in one to three paragraphs.
+4. Something that isn't a paragraph and does work: a thing to play with, a drawing, a pair side by side, a short table, the
+   source's own words set large.
+5. How sure we are and where it comes from: small text, two lines at 1280. The rest of the sourcing goes in the notes.
 
-## The shape of an explainer repo (regardless of tier)
+| Long text stays readable at           |                                         |
+| ------------------------------------- | --------------------------------------- |
+| a paragraph                           | 65 words at most, usually 15 to 30      |
+| prose before something else breaks it | 130 words                               |
+| a line of text                        | 65 characters                           |
+| sections                              | 7 to 13, each with one point            |
+| the whole page                        | about ten minutes, 2,000 to 3,000 words |
 
+If you were given a length, that replaces the last row. Over it, cut the weakest section, or put the detail in a `<details>` whose summary says what is inside. Explain a new
+word in the sentence that first uses it, and use one word for one thing all the way through.
+
+**A process gets a step-through.** When the subject happens in an order (a request, a law being passed, a cell dividing), let
+the reader press Next through it: one event per step, 4 to 8 steps, something in the drawing changes at each, and the caption
+says what happened and **because** of what. Read without the drawing, the captions still tell the story. Start from
+[`templates/step-through.html`](templates/step-through.html). It never plays by itself.
+
+**The analogy.** Use one, drawn from the subject, and carry it down the page. Say once whose it is, yours or the source's. Don't
+add a passage on where it breaks down: if it would mislead a reader, choose a better one.
+
+**The source's words.** Quote exactly, briefly, and link each quotation to its place, as
+`<a href="source#place"><q>the words</q></a>`. The rest is your own explanation, never a close paraphrase.
+
+## 3. Give it a look of its own
+
+- **From the subject.** Take the palette, the lead picture and the typeface from its real materials and places. Look at the last
+  two or three explainers you or the repo made, and share neither palette nor lead picture with them. Avoid the two reflexes:
+  cream with rust, and near-black with neon.
+- **The first screen makes one point, in one look,** at 390 wide too, and at 390 × 664 with the comment bar
+  on. Four things on it and no more: the headline across the
+  full width, one or two short lines under it (25 words), one picture, one control.
+  - **The headline uses the subject's own name** and says what is happening to it. A stranger should know what the page is
+    about before reading the second line. "Why the world is retiring the leap second" does that; "The planet runs late" has to be
+    explained. If the leading idea only makes sense after the page, keep it for the line below or for the end.
+  - **Show the strange thing itself, large,** not a picture that stands for it: a clock that reads 23:59:60, not the Earth
+    inside a pocket watch. If it needs labels or a legend, it is the wrong picture for this screen.
+  - **The control does one thing in one touch** and shows the surprise at once: a button, or a choice of two or three. A slider
+    that first has to be explained goes further down the page.
+  - It works by touch and keyboard, and says what changed in words.
+- **Colour all the way down.** Give each section its own full-width ground from the palette, light and dark in turn, and at most
+  two in a row alike. Vary the layout as well: full-width stage, off-centre pair, list, quiet page of text. At 1280 no
+  section leaves half its width empty, and the last screen looks as cared-for as the first.
+- **Three text sizes below the headline**: heading, body, small. Everything else is weight, colour and space. Body 17 to 18 px,
+  small never under 13. All running text is the same size. Figures inside a drawing or a control don't count.
+- **Two typefaces at most.** One for the page, one only for the source's own words, so readers can see who is speaking. Say so
+  once on the page. Host the fonts yourself, with their licence.
+- **Pictures carry no words.** Labels, numbers and quotations are HTML over or beside them. Ask for the subject alone on a
+  transparent ground, so the page's colour runs behind it and its parts can move. Say on the page that pictures were made by AI,
+  and never let one pass for a photograph of the real thing. Charts and exact shapes are SVG or HTML from the data, not pictures.
+  With `gen-image`, pass your own `--style`: its default is a mascot.
+- **Leave out**: labels above headings, badges you can't press, `01 02 03`, rows of three cards, boxes in boxes, a strip of
+  statistics under the headline, small capitals with wide spacing, movement that never stops.
+- Motion under 240 ms, off for `prefers-reduced-motion`. The page makes sense with nothing touched.
+
+## 4. Check it
+
+```bash
+<this skill's folder>/check_explainer.py <site>/index.html   # quotations against their sources, links, text over pictures
+<ui-design's folder>/check_page.py <url>                     # tap areas, contrast, dark mode
 ```
-<name>-explainer/
-  README.md              pointer to live URL + prereqs
-  index.html             (Tier 1) OR src/ + package.json (Tier 2)
-  docs/research/         the research notes that preceded the visualization
-    findings.md          what you learned before you built
-    mental-model.md      one-page cheat sheet for someone who knows a related concept
-  scripts/               reproducible scenarios if the topic has runnable demos
-  diagrams/              *.puml source + *.svg rendered output
-  .github/workflows/     only if Tier 2 or using Surge; Tier 1 + legacy Pages needs none
-  justfile               serve, build-diagrams, deploy-check, open-live
-  .nojekyll              (Tier 1 only — disables Pages' Jekyll pass)
-  .gitignore             runs/, _*, anything per-run
-```
 
-## Workflow
+Fix every line of the first. From the second take tap targets, contrast and sideways scroll; its text sizes, gaps and corners
+are for working screens. Copy numbers from the source again by hand, or by a small script if they are in a table.
 
-See [`methodology.md`](methodology.md) for the full set of principles.
-High-level checklist:
+Then look at pictures of the whole page at 390 and at 1280, screen by screen, and ask:
 
-1. **Research first.** Do the scenarios, run the commands, read the
-   docs, take notes. The explainer is the artifact that falls out of
-   understanding — you cannot fake this step.
-2. **Write `docs/research/`** before touching `index.html`. This becomes
-   the source of the final prose and also a standalone artifact for
-   readers who want depth.
-3. **Pick the archetype** by comparing against the reference repos. Most
-   topics map to research-dense (dolt-explainer shape) on first pass.
-4. **Scaffold Tier 1** by copying `templates/plain-html/` and swapping
-   the placeholders. Do not start Tier 2 without a concrete reason.
-5. **Ship diagrams from day one.** Every explainer includes at minimum
-   one PlantUML diagram. Sometimes they're rendered to SVG and embedded;
-   sometimes they animate or interact. Use `just build-diagrams` to
-   regenerate.
-6. **Embed scenarios** if the topic has them. Pre-render transcripts
-   into `transcripts/*.txt` and fetch them from `index.html` so the page
-   stays small and the transcripts stay authoritative.
-7. **Deploy to GitHub Pages** (legacy, `main` branch root). Verify the
-   live URL renders and every linked asset fetches.
-8. **Link from the blog.** Add a row to
-   [`_d/explainers.md`](https://github.com/idvorkin/idvorkin.github.io/blob/main/_d/explainers.md)
-   and [`_d/pet-projects.md`](https://github.com/idvorkin/idvorkin.github.io/blob/main/_d/pet-projects.md).
+- Do the headings alone tell the story?
+- Is any screen only paragraphs? Is any plain, or empty on one side?
+- Cover the headline: could this be the last explainer you made?
+- Drag every control to both ends. Does the text beside it stay true?
 
-## Principles (one-liners; full reasoning in methodology.md)
+## 5. Show it, then publish it
 
-- **Research first.** The explainer grows out of the notes.
-- **Pictures ≥ prose.** Every argument at the top of the page has a
-  diagram next to it.
-- **Plain HTML unless proven otherwise.** Ship something static before
-  reaching for a build step.
-- **One page, one URL, one repo.** No npm unless you need it.
-- **Scenarios are runnable.** If you can't `./run-all.sh` the demos, the
-  explainer isn't self-sufficient.
-- **Shared footer.** Every explainer ends with a footer linking back to
-  the source repo, this skill, and `idvork.in/explainers`. Baked into
-  `templates/plain-html/index.html` — swap `OWNER/REPO` per project.
-- **Respect N=2.** Four archetype reference repos ≠ four sub-templates.
-  Read the reference live; do not extract a framework.
+- **Private first.** Show it on a local or private address. A public repo or GitHub Pages waits for a yes.
+- Start from [`templates/plain-html/`](templates/plain-html/) for the folders, `justfile` and footer, not for its look. GitHub
+  Pages serves `main` as it is. Move to Vite and React only when plain JavaScript can't hold the interaction.
+- **Readers can comment, and the owner can talk to it.** Every explainer, private ones too, loads
+  `<script src="https://idvorkin-ai-tools.github.io/assets/annotate.js" defer></script>`. Readers get comments. Send the owner
+  the https address with `?annotate=1`: that adds Chat and Talk to Larry (plain http gets no microphone). Check that the buttons
+  cover nothing at 390.
+- The footer names the sources and the date they were checked, says the page is unofficial if it explains somebody else's work,
+  and links the repo and [idvork.in/explainers](https://idvork.in/explainers). Add the page to that list.
 
-## Do not
+What this skill rests on, and when each source was last checked: [`references.md`](references.md). Before a big change here, or
+when a row's date has passed, check it again.
 
-- Build a templating engine or framework layer above the scaffold.
-  Copy, edit, ship. (Wait-for-N=2.)
-- Skip the research doc. An explainer without `docs/research/` is a
-  demo; they're not the same thing.
-- Assume Vite/React. Always check whether plain HTML suffices first.
-- Use Surge.sh by default. GitHub Pages legacy is simpler (zero
-  secrets, zero workflow) and matches the plain-HTML default.
+Kinds of explainer with a repo to look at for each, runnable demos, hosting: [`methodology.md`](methodology.md).
 
-## Pointers
-
-- [`methodology.md`](methodology.md) — principles and archetype details
-- [`templates/plain-html/`](templates/plain-html/) — the minimum starter
-- Reference repos: linked in the archetype table above
-- Blog context: [Explainers: Interactive Understanding](https://idvork.in/explainers)
+Parts of sections 2 to 4 are adapted from Google's demolab skills (Apache 2.0): [`NOTICE.md`](NOTICE.md).

@@ -70,10 +70,10 @@ Report running servers and whether they're responding. Offer to kill unresponsiv
 
 ```bash
 # Find running MCP server processes
-pgrep -af 'mcp-server\|mcp_server\|start-mcp-server' 2>&1
+/bin/ps -eo pid=,etime=,%cpu=,rss=,args= | grep -E '[m]cp[-_]server'
 
 # Serena (common MCP server)
-pgrep -af 'serena' 2>&1
+/bin/ps -eo pid=,etime=,%cpu=,rss=,args= | grep '[s]erena'
 ```
 
 Report count and resource usage. MCP servers are generally fine unless they're consuming excessive CPU/memory.
@@ -82,10 +82,10 @@ Report count and resource usage. MCP servers are generally fine unless they're c
 
 ```bash
 # npm install that's been running too long
-pgrep -af 'npm install' 2>&1
+/bin/ps -eo pid=,etime=,args= | grep '[n]pm install'
 
 # TypeScript servers
-pgrep -af 'tsserver' 2>&1
+/bin/ps -eo pid=,etime=,args= | grep '[t]sserver'
 ```
 
 Flag any `npm install` running longer than 10 minutes.
