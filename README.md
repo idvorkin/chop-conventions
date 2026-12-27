@@ -84,11 +84,12 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `ammon`                  | machine | Look up the current time in Denmark for Ammon                                                                        |
 | `architect-review`       | machine | Iterative architect review passes on design specs, tracking convergence                                              |
-| `background-usage`       | machine | Check Claude Code plan usage without blocking the session                                                            |
+| `background-usage`       | machine | Show Claude plan usage (week, per model, pace) via quota-axi                                                         |
 | `build-bd-static`        | machine | Build a static `bd` fallback when Homebrew is unavailable or not portable enough                                     |
 | `bulk`                   | machine | Bulk-parallel CLIs — fan out N `gh`/`bd`/`up-to-date`/file calls in one command                                      |
 | `cartoonist`             | machine | Wake Gutter, the cartoonist seat, for raccoon art on the blog                                                        |
 | `clock`                  | machine | Schedule recurring session tasks (time checks, reminders)                                                            |
+| `code-audit`             | machine | Read-only audit: hidden state machines, test ladder, property tests, humble objects                                  |
 | `cost-per-task`          | machine | Median API-equivalent $ per task (bead) from transcripts; 7-day sliding trend                                        |
 | `delegate-to-other-repo` | machine | Delegate cross-repo work to a subagent with an isolated context; ends with a PR                                      |
 | `docs`                   | machine | Fetch fresh library/framework docs via Context7 (`ctx7`)                                                             |

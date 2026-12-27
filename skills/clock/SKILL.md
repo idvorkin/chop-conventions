@@ -99,16 +99,16 @@ Then create the new job:
 
 ### 6. Set up self-renewal
 
-CronCreate jobs auto-expire after 3 days. Create a one-shot renewal that fires ~70 hours from now and re-invokes `/clock` with the same arguments.
+Recurring CronCreate jobs auto-expire: after 30 days since Claude Code 2.1.330, after 7 days before that. Create a one-shot renewal that fires 6 days from now, inside both limits, and re-invokes `/clock` with the same arguments.
 
 Use `date` to calculate the renewal time reliably. CronCreate reads cron fields in the host's **local** timezone, so compute it in local time — no `-u`, no `TZ=` override (a UTC time would fire hours late, past the expiry, on a host west of UTC). GNU vs BSD `date` differ — use whichever works on the host:
 
 ```bash
 # Linux / GNU coreutils
-date -d '+70 hours' '+%M %H %d %m *'
+date -d '+6 days' '+%M %H %d %m *'
 
 # macOS / BSD
-date -v +70H '+%M %H %d %m *'
+date -v +6d '+%M %H %d %m *'
 ```
 
 Use that output directly as the cron expression.
@@ -119,12 +119,12 @@ Use that output directly as the cron expression.
 
 ### 7. Confirm
 
-> Scheduled: **<action>** every **<interval>**. Auto-renews before the 3-day expiry.
+> Scheduled: **<action>** every **<interval>**. Auto-renews every 6 days, before the job expires.
 
 ## Notes
 
 - Re-running `/clock` for the same action replaces that action's jobs (step 5), so a new interval takes over cleanly. A different action is a separate clock and runs alongside.
 - To stop a clock: `CronList`, then `CronDelete` the jobs carrying its `[clock:<action>]` marker.
 - All cron minutes are offset to avoid :00/:15/:30/:45 congestion marks.
-- Session-only: all cron jobs die when Claude exits.
+- Session-only: jobs stop when Claude exits. Resuming the session with `--resume` or `--continue` restores the ones that have not expired.
 - For `/skill-name` actions, the skill must be available in the session.

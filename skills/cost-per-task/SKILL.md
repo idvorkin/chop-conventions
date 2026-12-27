@@ -74,5 +74,5 @@ The tool prints bead ids and titles, never transcript text. Titles can still nam
 - **Parent and child beads are separate tasks.** Briefs that name an epic and a child attribute to the deepest child named.
 - **Tracking beads soak up cost.** A long-lived "session" or tracking bead named in every brief becomes the costliest "task". Name the real task in the `Task:` line.
 - **Codex and other harnesses are not covered.** Only `~/.claude/projects` is read.
-- **Prices change.** Update `prices.toml`, which carries its own date. Haiku's cache prices are assumed, not documented.
+- **Prices change.** Update `prices.toml`, which carries its own date.
 - **Goodhart.** Splitting tasks smaller lowers the median too. Read the median together with the task count and the total.

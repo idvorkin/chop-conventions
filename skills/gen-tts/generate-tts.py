@@ -712,9 +712,9 @@ def _build_app() -> "typer.Typer":
         voice: Optional[str] = typer.Option(
             None,
             help=(
-                "Voice preset name (resolves voices/<name>.txt single-line) or "
-                "literal Gemini voice (e.g. Kore, Puck, Charon). Default: read "
-                "tts-voice.txt"
+                "Default voice for jobs that don't specify their own 'voice' key: "
+                "a preset name (voices/<name>.txt single-line) or a literal Gemini "
+                "voice (e.g. Kore, Puck, Charon). Without it: read tts-voice.txt"
             ),
         ),
         style_prompt: Optional[str] = typer.Option(
@@ -805,7 +805,7 @@ def _build_app() -> "typer.Typer":
             print(f"Error: {e}", file=sys.stderr)
             raise typer.Exit(2)
         for d in raw_jobs:
-            resolved_voice = resolve_voice_preset(skill_dir, d.get("voice"))
+            resolved_voice = resolve_voice_preset(skill_dir, d.get("voice") or voice)
             try:
                 job_style = resolve_style(
                     skill_dir,

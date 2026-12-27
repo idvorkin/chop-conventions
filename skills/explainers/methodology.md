@@ -82,7 +82,7 @@ time, a diagram or comparison is simpler.
 **Shape:** React PWA, data loaded from a JSON file or a feed, filter
 UI.
 
-**Reference:** [`how-long-since-ai`](https://github.com/idvorkin-ai-tools/how-long-since-ai)
+**Reference:** [`how-long-since-ai`](https://github.com/idvorkin/how-long-since-ai)
 — days since ChatGPT, GPT-4, Claude 3.5, Gemini 2. PWA, offline
 capable.
 
@@ -150,9 +150,6 @@ default to offline.
 - Each script is standalone: sources a shared `lib.sh`, wipes its own
   run directory under `runs/`, sets up fresh state, runs the demo,
   leaves artifacts for the reader to poke at.
-- `scripts/run-all.sh` runs them all in order and tees a combined
-  transcript.
-- `scripts/clean.sh` wipes `runs/`.
 - `just rebuild-transcripts` runs every scenario, captures output with
   ANSI escapes stripped, writes to `transcripts/NN-scenario-name.txt`.
 - `index.html` embeds the transcripts with `fetch()` so they stay
@@ -201,10 +198,9 @@ do without the explainer ("reading spec sheets", "staring at
 ## Respect the Wait-for-N=2 rule
 
 Four of the five archetypes have exactly one reference repo. Do not
-extract templates from a single instance — the N=2 rule in
-[`chop-conventions/CLAUDE.md`](../../CLAUDE.md) says "copy-paste bait —
-they fork on day one, rot, and rediscover the same bugs on every
-downstream consumer." Point at the reference repo and read it live.
+extract templates from a single instance (the Wait-for-N=2 rule in
+[`chop-conventions/CLAUDE.md`](../../CLAUDE.md)). Point at the reference
+repo and read it live.
 
 The plain-HTML archetype is the exception: it has two instances
 (`dolt-explainer` and `larry-voice-samples`), which is the threshold
