@@ -8,7 +8,7 @@ allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 # Generate Speech with Gemini TTS
 
 Turn text into natural-sounding speech via Google's Gemini 3.1 Flash TTS
-preview. Supports single-clip generation, parallel batch mode, prosody
+preview, reached through OpenRouter. Supports single-clip generation, parallel batch mode, prosody
 tags (`[whisper]`, `[short pause]`, `[excited]`, …), and voice preset
 files.
 
@@ -27,7 +27,8 @@ Parse the user's input for:
 - **`--output path.wav`**: Where to save the WAV file
 - **`--speed FLOAT`**: Post-process tempo multiplier applied via `ffmpeg atempo` after the Gemini call. `1.0` (default) = no change, `1.8` pairs well with the `freud` preset (the preset is deliberately slow; speeding to 1.8× tightens the phrasing without losing the character). Quality is best in [0.5, 2.0]; values outside that band chain atempo filters automatically. Allowed range is [0.1, 100]; anything else is rejected before the Gemini call, so a bad value costs no API request. Gemini 3.1 Flash TTS has no server-side speed parameter, so post-processing is the deterministic path. Requires `ffmpeg` on PATH.
 - **`batch file.json`**: Parallel batch mode subcommand (see shape below)
-- **`--api-url URL`**: Override the Gemini endpoint (rarely needed; useful for testing against a proxy)
+- **`--via openrouter|google`**: Who carries the call. Default `openrouter`; `GEMINI_VIA` in the environment sets it too. If the chosen way fails, the command fails; it never tries the other one.
+- **`--api-url URL`**: Override Google's endpoint (rarely needed; useful for testing against a proxy). Only with `--via google`.
 
 `--voice` (Gemini voice ID) and `--style-*` (director's notes prepended to
 the text) are independent and compose — e.g. `--voice Charon --style-preset
@@ -35,15 +36,21 @@ freud` pairs the Charon baritone with Freud's Viennese pacing.
 
 ## Configuration
 
-- **Auth**: `GOOGLE_API_KEY` — auto-loaded from `~/.env` by `generate-tts.py` (same var as `gen-image`). Passed as an `x-goog-api-key` header so the key never leaks into URL access logs, shell traces, or proxy logs.
+- **Auth**: `OPEN_ROUTER_KEY` (or `OPENROUTER_API_KEY`), or `GOOGLE_API_KEY` with `--via google` — auto-loaded from `~/.env` by `generate-tts.py`. Passed as a header so the key never leaks into URL access logs, shell traces, or proxy logs.
 - **Default voice**: Read from `tts-voice.txt` in this skill's directory
 - **Single entry point**: `generate-tts.py` — handles the HTTP call, WAV assembly, env loading, voice resolution, and parallel batch execution. Stdlib core with Typer for CLI (no `requests` / `httpx` / `jq` / `curl` deps); the PEP-723 shebang (`#!/usr/bin/env -S uv run --script`) means it runs without a local venv. Two subcommands: `single` (one clip) and `batch` (parallel from JSON manifest).
 
 ## Model & Endpoint
 
-- Model: `gemini-3.1-flash-tts-preview`
-- Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent`
-- Output: base64-encoded raw PCM (16-bit signed LE, 24 kHz, mono) in
+- Model: `google/gemini-3.1-flash-tts-preview`. Don't swap in a Gemini 3.8
+  TTS model as is: OpenRouter's docs say those may read style notes written
+  into the text aloud, and the presets here are written that way.
+- Endpoint: `POST https://openrouter.ai/api/v1/audio/speech`, pinned to one
+  Google endpoint (`google-vertex/us-central1`) with zero retention, no data
+  collection and no fallback.
+- With `--via google`: `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent`
+- Output: raw PCM (16-bit signed LE, 24 kHz, mono) as the response body;
+  from Google, base64-encoded in
   `candidates[0].content.parts[*].inlineData.data`. `generate-tts.py`
   wraps it in a canonical WAV header (via `struct.pack`) so the `.wav`
   output is directly playable by any audio tool. Sample rate is parsed
@@ -175,10 +182,10 @@ Then:
 
 ## Error Handling
 
-- **Missing API key**: auto-loads from `~/.env`. If still unset, set `GOOGLE_API_KEY` in env or `~/.env`.
+- **Missing API key**: auto-loads from `~/.env`. If still unset, set `OPEN_ROUTER_KEY` (or `GOOGLE_API_KEY` for `--via google`) in env or `~/.env`.
 - **API error**: top-level `error.message` (malformed request, quota exhausted, billing not enabled, TTS preview not enabled) is surfaced verbatim with an `API Error:` prefix.
-- **Safety-filter rejection (input)**: `promptFeedback.blockReason` surfaces as `Gemini TTS refused the prompt (blockReason=...)` with the specific reason (e.g. `PROHIBITED_CONTENT`) plus any `safetyRatings` for diagnosis.
-- **Safety-filter rejection (output)**: `candidates[0].finishReason` of `SAFETY` / `PROHIBITED_CONTENT` / `RECITATION` / `OTHER` (anything other than `STOP` / `MAX_TOKENS`) surfaces as `refused to generate audio (finishReason=...)`. Most common trigger: certain prosody tags (`[excited]`, `[whisper]`) combined with flavorful content trip the filter. Retry without the tag or rephrase.
+- **Safety-filter rejection (input, `--via google`)**: `promptFeedback.blockReason` surfaces as `Gemini TTS refused the prompt (blockReason=...)` with the specific reason (e.g. `PROHIBITED_CONTENT`) plus any `safetyRatings` for diagnosis.
+- **Safety-filter rejection (output, `--via google`)**: `candidates[0].finishReason` of `SAFETY` / `PROHIBITED_CONTENT` / `RECITATION` / `OTHER` (anything other than `STOP` / `MAX_TOKENS`) surfaces as `refused to generate audio (finishReason=...)`. Most common trigger: certain prosody tags (`[excited]`, `[whisper]`) combined with flavorful content trip the filter. Retry without the tag or rephrase.
 - **Transient 5xx / network errors**: one automatic retry with a 2s delay before giving up. Failed-after-retry requests raise `HTTP request failed after retry: ...`.
 - **Empty audio**: If the decoded PCM is < 1 KB, the script fails fast rather than emitting a useless WAV.
 - **Dependencies**: Stdlib-only (`urllib.request`, `base64`, `struct`, `json`). No `jq` / `curl` / `requests` / `httpx` required — just a Python 3.11+ interpreter managed by `uv` (the PEP-723 shebang bootstraps it).

@@ -23,6 +23,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -44,7 +45,16 @@ DEFAULT_MODEL = "eleven_flash_v2_5"
 DEFAULT_VOICE_DESC = "a calm, warm, natural British (English) man's voice"
 
 ELEVEN_BASE_URL = "https://api.elevenlabs.io/v1/text-to-speech"
-GEMINI_JUDGE_URL = (
+OPENROUTER_JUDGE_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_JUDGE_MODEL = "google/gemini-3.8-flash"
+# Zero-retention, no training, this one endpoint and no other.
+OPENROUTER_PROVIDER = {
+    "zdr": True,
+    "data_collection": "deny",
+    "only": ["google-vertex/global"],
+    "allow_fallbacks": False,
+}
+GOOGLE_JUDGE_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-2.5-flash:generateContent"
 )
@@ -61,6 +71,19 @@ MIN_AUDIO_BYTES = 1000  # anything smaller is a truncated / empty synth, not aud
 
 class VoiceError(Exception):
     """Caller-facing failure — message should be printable as-is."""
+
+
+class Via(StrEnum):
+    """Who carries the judge call. Chosen explicitly; one never stands in for the other."""
+
+    OPENROUTER = "openrouter"
+    GOOGLE = "google"
+
+
+JUDGE_KEY_NAMES = {
+    Via.OPENROUTER: ("OPEN_ROUTER_KEY", "OPENROUTER_API_KEY"),
+    Via.GOOGLE: ("GOOGLE_API_KEY",),
+}
 
 
 # ----- Key resolution (pure) ---------------------------------------------
@@ -127,6 +150,14 @@ def load_key_from_disk(
             secretbox_data = {}
 
     return resolve_api_key(os.environ, env_data, secretbox_data, key_name)
+
+
+def load_judge_key(via: Via) -> str:
+    for name in JUDGE_KEY_NAMES[via]:
+        if key := load_key_from_disk(key_name=name):
+            return key
+    names = " / ".join(JUDGE_KEY_NAMES[via])
+    raise VoiceError(f"{names} not found in env, ~/.env, or secretBox.json")
 
 
 # ----- IPv4 forcing -------------------------------------------------------
@@ -354,7 +385,30 @@ def build_judge_payload(prompt: str, audio_b64: str, mime: str = "audio/ogg") ->
     }
 
 
+def build_openrouter_judge_payload(
+    prompt: str, audio_b64: str, audio_format: str = "ogg"
+) -> dict:
+    return {
+        "model": OPENROUTER_JUDGE_MODEL,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {
+                        "type": "input_audio",
+                        "input_audio": {"data": audio_b64, "format": audio_format},
+                    },
+                ],
+            }
+        ],
+        "provider": OPENROUTER_PROVIDER,
+    }
+
+
 def _extract_judge_text(response: dict) -> str:
+    if choices := response.get("choices"):  # OpenRouter
+        return ((choices[0].get("message") or {}).get("content") or "").strip()
     candidates = response.get("candidates") or []
     if not candidates:
         return ""
@@ -386,19 +440,32 @@ def parse_judge_verdict(response: dict) -> tuple[bool, str]:
 def verify_audio(
     audio_path: str,
     expected_text: str,
-    google_key: str,
+    judge_key: str,
     voice_desc: str = DEFAULT_VOICE_DESC,
     timeout: float = 120.0,
     opener: Opener | None = None,
+    via: Via = Via.OPENROUTER,
 ) -> tuple[bool, str]:
-    """Blind-listen check: send the clip to Gemini, return (ok, reason)."""
+    """Blind-listen check: send the clip to Gemini through `via`, return (ok, reason)."""
     data = Path(audio_path).read_bytes()
     audio_b64 = base64.b64encode(data).decode("ascii")
-    mime = "audio/ogg" if audio_path.endswith(".ogg") else "audio/mpeg"
+    is_ogg = audio_path.endswith(".ogg")
     prompt = build_judge_prompt(expected_text, voice_desc)
-    payload = json.dumps(build_judge_payload(prompt, audio_b64, mime)).encode("utf-8")
-    headers = {"Content-Type": "application/json", "x-goog-api-key": google_key}
-    status, body, _ = _post_bytes(GEMINI_JUDGE_URL, payload, headers, timeout, opener)
+    if via is Via.OPENROUTER:
+        url = OPENROUTER_JUDGE_URL
+        auth = {"Authorization": f"Bearer {judge_key}"}
+        request = build_openrouter_judge_payload(
+            prompt, audio_b64, "ogg" if is_ogg else "mp3"
+        )
+    else:
+        url = GOOGLE_JUDGE_URL
+        auth = {"x-goog-api-key": judge_key}
+        request = build_judge_payload(
+            prompt, audio_b64, "audio/ogg" if is_ogg else "audio/mpeg"
+        )
+    payload = json.dumps(request).encode("utf-8")
+    headers = {"Content-Type": "application/json", **auth}
+    status, body, _ = _post_bytes(url, payload, headers, timeout, opener)
     try:
         response = json.loads(body.decode("utf-8", errors="replace"))
     except json.JSONDecodeError:
@@ -500,6 +567,12 @@ def _build_app() -> "typer.Typer":
             "--voice-desc",
             help="What the voice should sound like (for --verify)",
         ),
+        via: Via = typer.Option(
+            Via.OPENROUTER,
+            "--via",
+            envvar="GEMINI_VIA",
+            help="Who carries the --verify call; never falls back to the other",
+        ),
         keep_mp3: bool = typer.Option(
             False, "--keep-mp3", help="Keep the intermediate .mp3 next to the .ogg"
         ),
@@ -542,19 +615,9 @@ def _build_app() -> "typer.Typer":
         verified: bool | None = None
         reason: str | None = None
         if verify:
-            google_key = os.environ.get("GOOGLE_API_KEY")
-            if not google_key:
-                load_env_google = load_key_from_disk(key_name="GOOGLE_API_KEY")
-                google_key = load_env_google
-            if not google_key:
-                print(
-                    "Error: --verify needs GOOGLE_API_KEY (env or ~/.env)",
-                    file=sys.stderr,
-                )
-                raise typer.Exit(1)
             try:
                 verified, reason = verify_audio(
-                    output, resolved_text, google_key, voice_desc
+                    output, resolved_text, load_judge_key(via), voice_desc, via=via
                 )
             except VoiceError as e:
                 print(f"Verify error: {e}", file=sys.stderr)
@@ -577,17 +640,19 @@ def _build_app() -> "typer.Typer":
         strict: bool = typer.Option(
             False, "--strict", help="Exit nonzero on rejection"
         ),
+        via: Via = typer.Option(
+            Via.OPENROUTER,
+            "--via",
+            envvar="GEMINI_VIA",
+            help="Who carries the Gemini call; never falls back to the other",
+        ),
     ) -> None:
         """Blind-listen judge an existing audio file (no synth)."""
         force_ipv4()
-        google_key = os.environ.get("GOOGLE_API_KEY") or load_key_from_disk(
-            key_name="GOOGLE_API_KEY"
-        )
-        if not google_key:
-            print("Error: GOOGLE_API_KEY not found (env or ~/.env)", file=sys.stderr)
-            raise typer.Exit(1)
         try:
-            ok, reason = verify_audio(audio, text, google_key, voice_desc)
+            ok, reason = verify_audio(
+                audio, text, load_judge_key(via), voice_desc, via=via
+            )
         except VoiceError as e:
             print(f"Error: {e}", file=sys.stderr)
             raise typer.Exit(1)

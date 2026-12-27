@@ -59,9 +59,13 @@ this — the MCP `reply` tool is the delivery mechanism.
   `secretBox.json` (`~/gits/igor2/secretBox.json`, overridable via
   `ELEVEN_SECRETBOX`). The key is **never echoed** — only a
   `len=… prefix=…` fingerprint is logged.
-- **Auth (verify)**: `--verify` uses `GOOGLE_API_KEY` (env or `~/.env`)
-  for the Gemini blind-listen judge. Sent as the `x-goog-api-key`
-  header, never in the URL.
+- **Auth (verify)**: `--verify` reaches the Gemini blind-listen judge
+  through OpenRouter, with `OPEN_ROUTER_KEY` (or `OPENROUTER_API_KEY`),
+  looked up in the same places as the ElevenLabs key. The call is pinned
+  to one Google endpoint with zero retention and no fallback.
+  `--via google` (or `GEMINI_VIA=google`) calls Google directly with
+  `GOOGLE_API_KEY` instead. If the chosen way fails, the command fails; it
+  never tries the other one.
 - **Voice**: Charlie, id `IKne3meq5aSn9XLyUdCD` (premade). Alias file
   `voices/charlie.txt` resolves via `--voice charlie`; any literal
   ElevenLabs voice id also works.
@@ -89,7 +93,8 @@ this — the MCP `reply` tool is the delivery mechanism.
 
 Two corrections in the source session were _"that didn't sound right /
 listen to it yourself."_ `--verify` closes that loop: it plays the
-generated clip back to Gemini (`gemini-2.5-flash`) and asks whether it
+generated clip back to Gemini (`google/gemini-3.8-flash`, or
+`gemini-2.5-flash` with `--via google`) and asks whether it
 sounds like the intended voice, saying the intended words, with no wrong
 accent or artifacts. This is the repo's **"Measure, Don't Hardcode"**
 rule applied to audio — verify the artifact, don't assume it.
