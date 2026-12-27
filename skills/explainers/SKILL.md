@@ -6,7 +6,7 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, WebFetch, Agent
 
 # Explainers
 
-A page that makes one subject clear, that people play with first and read to the end. Static HTML, no build step.
+A page that people play with first, read to the end, and come away from able to do something new. Static HTML, no build step.
 
 Other skills: `ui-design` for screens people work in (its checker is used here), `gen-image` for the pictures.
 
@@ -38,8 +38,8 @@ does all of this, the second all but the control on the first screen, and the th
 1. **The headline is the answer.** "Rating a feeling 1 to 10 tells you little more than 1 to 5", not "Scales, explained" and not a
    riddle. It uses the subject's own name, and a stranger gets it without the next line.
 2. **The first screen shows the thing itself, and you can play with it.** Four things on it and no more: the headline, at most 25 words,
-   one picture, one control. The picture is the strange thing, large: a clock reading 23:59:60, not the Earth in a pocket watch. If the
-   picture needs labels, it is the wrong one. The control does one thing in one touch, shows the surprise at once, and says in words what
+   one picture, one control. The picture is the strange thing, large: a clock reading 23:59:60, not the Earth in a pocket watch. If it
+   needs labels, it is the wrong one. The control does one thing in one touch, shows the surprise at once, and says in words what
    changed. A button that only scrolls down is not a control. Plan it at 390 × 664 first: about 200 px of words, 300 px of picture, 110 px
    for the control, its name and its result.
 3. **One picture idea for the whole page**, from the subject: a pen on a ruler, a paper-cut straw. It comes back further down. Same
@@ -70,21 +70,32 @@ The details:
 
 **Notes first**, in `docs/research/findings.md`: each fact with its link, the exact words, the date checked, and its kind. _Measured_:
 somebody counted; say who and on whom. _Claimed_: the only source has a stake. _Disputed_: good sources disagree; give both. The page
-says which **inside the sentence**: "probably", "the maker says", "by our sum". A scanned PDF has no text: run OCR, one column at a time. If the subject can be run or tried, do that first.
+says which **inside the sentence**: "probably", "the maker says", "by our sum". If the subject can be run or tried, do that first. A scanned
+PDF needs OCR, one column at a time.
+
+**Then two lines on top of the notes.** _Afterwards the reader can_ … something you could watch them do: "spot an unfair comparison", not
+"understand confounding". Cut a section that doesn't help with it. _The wrong idea they arrive with_, and where you saw people hold it;
+"none" if you didn't, never an invented one.
 
 **Then the headings, before any text.** Each says what its section shows. Read alone, they tell the whole story. Start from what the
-reader already knows.
+reader already knows. Two exceptions: over a guess the heading asks and the next one answers; over a pair it doesn't say what to notice.
 
 **Then each section**: the claim (its heading); the plainest case of it, a person, an object or a number; why it is so; something that
-isn't a paragraph (a thing to play with, a picture, a pair, a short table, the source's words set large). A small note at the end only for a
-limit that won't fit in a sentence.
+isn't a paragraph (a thing to play with, a picture, a short table, the source's words set large).
 
-| Limits                                |                                              |
-| ------------------------------------- | -------------------------------------------- |
-| a paragraph                           | 65 words, usually 15 to 30                   |
-| prose before something else breaks it | 130 words                                    |
-| a line of text                        | 65 characters                                |
-| the page (each page, in a field map)  | 7 to 13 sections, 2,500 words; 1,200 is fine |
+**Four things teach.** One section can do two of them. Give each a place, or say in the notes why this page does without:
+
+| What                      | How                                                                                                                                                                                                         | Not when                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **One guess**             | Before the idea the page hangs on: a real case, two or three answers, the right one hidden until a tap ([`guess.html`](templates/guess.html)). The next section explains it anyway, for those who scroll by | They need the answer now (a bug, a health risk), or could have no hunch |
+| **The wrong idea**        | As people say it, that it's wrong, and why; in the running text, not in a list of tips                                                                                                                      | Good sources disagree                                                   |
+| **A pair**                | Two cases alike in all but one thing, then what the difference means                                                                                                                                        | It takes a paragraph to say what the two are                            |
+| **A check**, near the end | A new case that needs the same idea, not a fact from above; answer and reason in a `<details>`                                                                                                              | A page to look things up in or choose from                              |
+
+The headline, and a pair on the first screen, still give their answer at once. So the guess is about the reason behind it, or a case it doesn't settle.
+
+**Limits.** A paragraph: 65 words, usually 15 to 30. Prose before something else breaks it: 130 words. A line: 65 characters. A page, or each page
+of a field map: 7 to 13 sections and 2,500 words; 1,200 is fine.
 
 - Explain a new word in the sentence that first uses it. One word for one thing, all the way.
 - **A process gets a step-through**: one event per step, 4 to 8 steps, the drawing changes at each, and the caption says what happened
@@ -105,6 +116,7 @@ about the comment buttons (`annotate.js`): they aren't yours. Then look at pictu
 
 - Cover the headline: could this be the last explainer you made?
 - Is any screen only paragraphs, plain, or empty on one side?
+- Does anything above the guess give it away? With JavaScript off, can you read its answer?
 - Drag every control to both ends. Does the text beside it stay true?
 
 ## 5. The last cut, by a second reader
@@ -114,8 +126,11 @@ Give a fresh helper, or a person, only the page: not your notes, not this skill.
 > What does this page claim, in one sentence? What did you touch first, and what did it show you? Where did you start skimming? Which
 > words did you not know? What confused you, or what didn't you believe? Which sentences, controls or sections would you not miss? Name at least a seventh of the words.
 
+Then ask them the page's check, its answer removed. A miss means the page or the question needs fixing. A right answer counts only from
+a person new to the subject; a helper knew it already.
+
 If the first answer isn't your headline, fix the first screen. Fix what confused or wasn't believed before you cut: it is worth more. Then
-make the cuts, except a source, a doubt that keeps a claim true, or the one thing a section shows. Run section 4 again.
+make the cuts, except a source, a doubt that keeps a claim true, or the one thing a section shows, the guess or the check. Run section 4 again.
 
 ## 6. Show it, then publish it
 

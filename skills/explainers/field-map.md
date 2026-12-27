@@ -28,7 +28,7 @@ A lecture, a chapter, an essay, an assignment, or a part of a long video (a two-
 
 ## 4. One helper per page
 
-Each gets a brief with: its unit, title, range and neighbours; the source files; the finished page; sections 2 to 4 of `SKILL.md`; and:
+Each gets a brief with: its unit, title, range and neighbours; what its reader can do afterwards; the source files; the finished page; sections 2 to 4 of `SKILL.md`; and:
 
 - Write only `<file>`. No git. Use your own scratch folder.
 - The headline is what this unit shows, not its name. One picture from the site's picture idea, one thing to play with.
