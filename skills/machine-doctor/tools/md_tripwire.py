@@ -34,6 +34,10 @@ STARTS, WAYS_IN, PORTS, PROTECTION = AREAS = (
 NOT_REVIEWED = "not reviewed"
 KEEP = 168  # snapshots remembered per item: a week of hourly ones
 NO_PROGRAM = "program not readable"
+# OrbStack opens a port on the Mac under the number that Linux picked in one of its
+# machines, and holds it with two programs of the app. The range is what those
+# machines use; it starts below the Mac's own.
+ORBSTACK, ORBSTACK_NUMBERS = "/OrbStack.app/", range(32768, 65536)
 # Two checks, so that when only lsof works, another user's port is unknown while
 # one of your own can still be gone.
 ALL_PORTS, OWN_PORTS = "open ports", "open ports of your own programs"
@@ -465,7 +469,9 @@ def programs_darwin(s: Scan, pids: set[int]) -> dict[int, str]:
         )
         tables.append({int(p): rest.strip() for p, _, rest in rows if p.isdigit()})
     comm, args = tables
-    return {p: _program(comm[p], args.get(p, "")) for p in pids if p in comm}
+    # ps lists a program that ended as <defunct> until its parent collects it.
+    alive = {p for p in pids if comm.get(p, "<defunct>") != "<defunct>"}
+    return {p: _program(comm[p], args.get(p, "")) for p in alive}
 
 
 def any_port(program: str, who: str) -> str:
@@ -480,20 +486,29 @@ def handed_out(s: Scan, darwin: bool) -> range:
     return range(int(f[0]), int(f[1]) + 1) if len(f) == 2 else range(0)
 
 
+def system_picked(numbers: range, port: int, program: str) -> bool:
+    """Does this program's port get another number at each start?"""
+    if program == NO_PROGRAM:
+        return False
+    return port in numbers or (ORBSTACK in program and port in ORBSTACK_NUMBERS)
+
+
 def ports(s: Scan, darwin: bool) -> None:
     s.handed_out = handed_out(s, darwin)
     # ponytail: TCP only. UDP has no "listening" state, so it would be mostly noise.
     cmd = ["netstat", "-anvW", "-p", "tcp"] if darwin else ["ss", "-ltnpH"]
+    parse = parse_netstat if darwin else parse_ss
     code, out = s.run(cmd)
     check, failed = ALL_PORTS, f"{cmd[0]} failed ({code})" if code else ""
     # macOS 27 can hide the list: exit 0 and no output, not even the header.
     if darwin and not code and "(state)" not in out:
         failed = "netstat listed nothing"
     if not failed:
-        rows = parse_netstat(out) if darwin else parse_ss(out)
+        rows = parse(out)
     elif darwin:
-        code, out = s.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"])
-        rows, check = parse_lsof(out), OWN_PORTS
+        cmd, parse = ["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"], parse_lsof
+        code, out = s.run(cmd)
+        rows, check = parse(out), OWN_PORTS
         if rows:
             failed += "; lsof can't see ports of system programs"
         else:  # it exits 1 both for "none" and for an error
@@ -502,8 +517,26 @@ def ports(s: Scan, darwin: bool) -> None:
     else:
         s.unread[ALL_PORTS] = failed
         return
-    pids = {p for _, _, owners in rows for p in owners}
-    programs = (programs_darwin if darwin else programs_linux)(s, pids)
+    named = programs_darwin if darwin else programs_linux
+    programs = named(s, {p for _, _, owners in rows for p in owners})
+    # A program can end after the port list was read. Only a second list tells whether
+    # its port closed too: a child process may still hold it.
+    doubtful = {
+        (host, port)
+        for host, port, owners in rows
+        if port.isdigit()
+        and int(port) in s.handed_out
+        and set(owners) - programs.keys()
+    }
+    if doubtful:
+        code, out = s.run(cmd)
+        again = parse(out)
+        # An empty list from a Mac is a failed reading, not proof that the ports closed.
+        worked = bool(again) if darwin else code == 0
+        if worked:
+            again = [row for row in again if row[:2] in doubtful]
+            rows = [row for row in rows if row[:2] not in doubtful] + again
+            programs |= named(s, {p for _, _, owners in again for p in owners})
     seen: dict[tuple[int, str], set[str]] = {}
     for host, port, owners in rows:
         if port.isdigit():
@@ -511,7 +544,7 @@ def ports(s: Scan, darwin: bool) -> None:
             seen.setdefault((int(port), scope(host)), set()).update(names)
     floating: dict[tuple[str, str], int] = {}
     for (port, who), names in sorted(seen.items()):
-        if port in s.handed_out and NO_PROGRAM not in names:
+        if all(system_picked(s.handed_out, port, name) for name in names):
             for name in names:
                 floating[name, who] = floating.get((name, who), 0) + 1
             continue
@@ -703,7 +736,7 @@ def fold_numbers(state: State, found: Scan) -> None:
     """Rename the items of a list saved when every port was kept by number."""
     for key, old in list(state.items.items()):
         m = re.fullmatch(r"port:(\d+):(.+)", key)
-        if not m or int(m[1]) not in found.handed_out:
+        if not m:
             continue
         ok = old.accepted
 
@@ -713,7 +746,8 @@ def fold_numbers(state: State, found: Scan) -> None:
             return [value] if whole else value.split(", ")
 
         now, before = programs(old.value), programs(ok.value) if ok else []
-        if NO_PROGRAM in now + before:
+        number = int(m[1])
+        if not all(system_picked(found.handed_out, number, p) for p in now + before):
             continue
         del state.items[key]
         for program in {*now, *before}:
