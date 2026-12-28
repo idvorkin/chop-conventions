@@ -14,6 +14,7 @@ alpha-mask checks that operate on any RGBA image, so the fixtures synth
 their own pre-stripped images.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -41,7 +42,33 @@ from generate import (  # noqa: E402
     eval_alpha,
     evaluate_strip,
     generate_one,
+    load_env,
 )
+
+
+class TestLoadEnv(unittest.TestCase):
+    def test_strips_export_and_quotes(self) -> None:
+        """A quoted key would shadow openrouter-image.py's own ~/.env reader and get a 401."""
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / ".env"
+            env_file.write_text(
+                "# comment\n"
+                'OPEN_ROUTER_KEY="double"\n'
+                "export EXPORTED_KEY='single'\n"
+                "PLAIN_KEY=plain=value\n"
+                "ALREADY_SET=from-file\n"
+            )
+            with patch.dict(os.environ, {"ALREADY_SET": "from-shell"}, clear=True):
+                load_env(str(env_file))
+                self.assertEqual(
+                    dict(os.environ),
+                    {
+                        "ALREADY_SET": "from-shell",
+                        "OPEN_ROUTER_KEY": "double",
+                        "EXPORTED_KEY": "single",
+                        "PLAIN_KEY": "plain=value",
+                    },
+                )
 
 
 MAGICK = shutil.which("magick") or shutil.which("convert")

@@ -11,9 +11,9 @@ The subagent operates in a fresh context with no conversational
 history. Fork detection is the single most mistake-prone step of
 cross-repo work:
 
-- **Case C (fork-as-origin)** is the real-world pattern for
-  chop-conventions itself. Misclassifying it as "direct push" silently
-  lands PRs on the user's own fork rather than the canonical repo.
+- **Case C (fork-as-origin)** looks like a plain clone. Misclassifying
+  it as "direct push" silently lands PRs on the user's own fork rather
+  than the canonical repo.
 - **`up-to-date/diagnose.py` cannot detect Case C.** It classifies
   purely by URL owner against a hardcoded `FORK_ORGS` list and has no
   concept of `gh auth status` or `gh repo view --json parent`.
@@ -30,6 +30,10 @@ documents it with a diagram for humans reviewing the skill.
 **Action:** push branch to `origin`, open PR with
 `gh pr create --repo <canonical-owner>/<repo>`.
 
+**Real example:** chop-conventions, with `origin` =
+`idvorkin-ai-tools/chop-conventions` and `upstream` =
+`idvorkin/chop-conventions`.
+
 If the remotes are swapped (origin canonical, upstream fork), STOP
 and report — do not guess which direction the user intended.
 
@@ -42,7 +46,7 @@ AND the `owner` segment of `origin`'s URL matches the active
 **Action:** push branch to `origin`, open PR with plain
 `gh pr create` (no `--repo` flag).
 
-### Case C: Fork-as-origin (the chop-conventions pattern)
+### Case C: Fork-as-origin (no `upstream` remote)
 
 **Shape:** only `origin` exists, and it IS a fork.
 **Test:** `gh repo view <owner/repo> --json isFork` returns `true`,
@@ -51,10 +55,8 @@ AND the `owner` of `origin` matches the active auth account.
 `gh pr create --repo <parent-owner>/<parent-repo>` where `parent`
 comes from `gh repo view <owner/repo> --json parent`.
 
-**Real example:** chop-conventions' `origin` is
-`idvorkin-ai-tools/chop-conventions` (a fork, matching the
-`idvorkin-ai-tools` auth account), and PRs go to the parent
-`idvorkin/chop-conventions`. There is NO separate `upstream` remote.
+**Example:** a clone of a fork where nobody ran
+`git remote add upstream`.
 
 ### Case D: Canonical-only origin, no fork wired up
 
@@ -150,10 +152,9 @@ the single-remote path.
 
 ## Common misclassifications (test these if changing the tree)
 
-1. **chop-conventions itself.** origin =
-   `idvorkin-ai-tools/chop-conventions`, auth = `idvorkin-ai-tools`,
-   PRs to `idvorkin/chop-conventions`. Expected: Case C. A naive
-   classifier routes to Case B.
+1. **Bare clone of a fork.** origin = `your-user/project`, a fork of
+   `project-org/project`, no upstream, auth = `your-user`. Expected:
+   Case C. A naive classifier routes to Case B.
 2. **Vanilla OSS contribution.** origin =
    `your-user/project`, upstream = `project-org/project`, auth =
    `your-user`. Expected: Case A.

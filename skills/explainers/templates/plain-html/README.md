@@ -33,9 +33,7 @@ runs/                        materialized state from scenario runs (gitignored)
 ## Running
 
 ```bash
-./scripts/run-all.sh           # run every scenario, write runs/
-./scripts/clean.sh             # wipe runs/
-just rebuild-transcripts       # re-render transcripts/ from a fresh run
+just rebuild-transcripts       # run every scenario, write runs/ and transcripts/
 just build-diagrams            # render diagrams/*.svg from .puml sources
 ```
 

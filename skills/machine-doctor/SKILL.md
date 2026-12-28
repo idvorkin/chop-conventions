@@ -1,6 +1,6 @@
 ---
 name: machine-doctor
-description: Diagnose and fix system health issues on Linux and macOS — rogue processes, memory pressure and swap, VMs/containers starving the host, full disks, thermal throttling, unexplained sleeps, macOS DNS/network failures, Gas Town and Gas City runaway agents, stale dev servers, and orphaned git state — plus historical forensics ("who was hot at 7:16?", "why did it sleep at 22:22?") via the vendored machine_doctor.py recorder. Use when the machine is slow, unresponsive, keeps sleeping, or something feels wrong — now or earlier.
+description: Diagnose and fix system health issues on Linux and macOS — rogue processes, memory pressure and swap, VMs/containers starving the host, full disks, thermal throttling, unexplained sleeps, macOS DNS/network failures, Gas Town and Gas City runaway agents, stale dev servers, and orphaned git state — plus a read-only tripwire ("does anything look fishy? are we under attack?") and historical forensics ("who was hot at 7:16?", "why did it sleep at 22:22?") via the vendored machine_doctor.py recorder. Use when the machine is slow, unresponsive, keeps sleeping, or something feels wrong — now or earlier.
 allowed-tools: Bash, Read, Glob, Grep
 ---
 
@@ -8,18 +8,19 @@ allowed-tools: Bash, Read, Glob, Grep
 
 Diagnose and repair system health. Tiers:
 
-| Invocation                | Scope                                                                  |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `/machine-doctor`         | Quick vitals — CPU hogs, memory, disk                                  |
-| `/machine-doctor watch`   | Record resource history — adaptive sampling, spike dumps               |
-| `/machine-doctor report`  | Who has been hot over the last N hours (needs a prior `watch`)         |
-| `/machine-doctor gastown` | Gas Town (`gt`) agent shutdown and cleanup                             |
-| `/machine-doctor gascity` | Gas City (`gc`) leak hunt — now `snapshot --profile gascity`           |
-| `/machine-doctor guards`  | Set up / verify two-layer CPU guard (OrbStack VM cap + in-VM watchdog) |
-| `/machine-doctor network` | macOS DNS and API connectivity diagnosis and recovery                  |
-| `/machine-doctor deep`    | Full probe — git locks, orphaned worktrees, stale servers, MCP         |
-| `/machine-doctor sleeps`  | macOS: why it slept; who asked for it (`caffeinate` can't block that)  |
-| `/machine-doctor mac`     | macOS runbook — memory pressure, VM memory reclaim, disk, sleep        |
+| Invocation                 | Scope                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `/machine-doctor`          | Quick vitals — CPU hogs, memory, disk                                          |
+| `/machine-doctor watch`    | Record resource history — adaptive sampling, spike dumps                       |
+| `/machine-doctor report`   | Who has been hot over the last N hours (needs a prior `watch`)                 |
+| `/machine-doctor gastown`  | Gas Town (`gt`) agent shutdown and cleanup                                     |
+| `/machine-doctor gascity`  | Gas City (`gc`) leak hunt — now `snapshot --profile gascity`                   |
+| `/machine-doctor guards`   | Set up / verify two-layer CPU guard (OrbStack VM cap + in-VM watchdog)         |
+| `/machine-doctor network`  | macOS DNS and API connectivity diagnosis and recovery                          |
+| `/machine-doctor deep`     | Full probe — git locks, orphaned worktrees, stale servers, MCP                 |
+| `/machine-doctor sleeps`   | macOS: why it slept; who asked for it (`caffeinate` can't block that)          |
+| `/machine-doctor mac`      | macOS runbook — memory pressure, VM memory reclaim, disk, sleep                |
+| `/machine-doctor tripwire` | What changed that looks fishy: start-up items, ways in, open ports, protection |
 
 Always start with **Step 0: Platform Detection**, then run the requested tier.
 
@@ -49,6 +50,7 @@ column is where the fix lives.
 | --------------------- | ----------------------------------------------------------- | -------------------------------------------------------- | ------------- |
 | Memory pressure       | `normal`; rank by footprint, not RSS                        | the compressor holding a VM's guest memory               | §1            |
 | VM memory cap         | ≤ half of host RAM                                          | OrbStack/Docker defaults                                 | §2            |
+| File watcher          | `fseventsd` under 100 MB; warns over 1 GB                   | many builds and simulator tests; it never shrinks        | §3            |
 | Simulators            | only sims a running build uses; under 6 GB footprint        | test pipelines that boot a device per run, never shut it | §2            |
 | Deleted-app leftovers | no login item, launch item or privacy grant without its app | apps dragged to the Trash                                | §7, `stale`   |
 | Sim wallpaper caches  | under 5 GB across devices                                   | iOS 27 keeps ~300 MB of snapshots per boot, never evicts | §2, `sims`    |
@@ -148,7 +150,7 @@ sysctl vm.swapusage
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py report --mem --since 6h
 ```
 
-Flag Linux if available memory is under 500MB; flag macOS on pressure warn or
+Flag Linux if MemAvailable is under 10% of RAM; flag macOS on pressure warn or
 critical. On macOS rank by footprint (`top`'s MEM), not RSS — RSS hides
 compressed memory, which is exactly where a VM's guest memory ends up. If the
 top footprint is a VM (OrbStack Helper, Docker), go to
@@ -194,7 +196,7 @@ nproc  # cores allocated to the VM
 **Layer 2 — In-VM watchdog:** `~/bin/cpu-watchdog.sh` polls `top` and attaches `cpulimit` to runaway processes.
 
 ```bash
-pgrep -af 'bin/cpu-watchdog.sh$' >/dev/null && echo ok || echo MISSING
+pgrep -f 'bin/cpu-watchdog.sh$' >/dev/null && echo ok || echo MISSING
 tail -1 /tmp/cpu-watchdog.log 2>/dev/null
 ```
 
@@ -411,6 +413,18 @@ Diagnose with the vendored tool rather than by eye — it separates city-scoped 
 no city should be running — Read [`doctor-gascity.md`](./doctor-gascity.md) for the
 shutdown order, orphaned-tmux cleanup, the credentials-in-argv exposure, what _not_ to
 kill, and the gotchas (`ps` alias, self-matching `pkill`, load-average vs CPU-idle).
+
+---
+
+## Tier: Tripwire (`/machine-doctor tripwire`)
+
+For "does anything look fishy?", "are we under attack?" or "what changed here?".
+`machine_doctor.py tripwire snapshot` records what starts by itself, the ways in, open ports
+and protection settings, and shows what changed since the list a person accepted. It only
+reads the system: no fixes, no alerts, no schedule.
+
+Read [`doctor-tripwire.md`](./doctor-tripwire.md) before running it: it has the commands,
+how to accept a change, and what the tripwire can't see. "No change" is not "safe".
 
 ---
 

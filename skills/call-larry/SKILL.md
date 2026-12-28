@@ -8,7 +8,17 @@ allowed-tools: Bash
 
 [VISION.md](VISION.md) says what a call is for; check a change to this skill against it.
 
-Run this skill's script, before the call or during it:
+**First, update.** This brings the skill, the `larry` command and Live Control up to date:
+
+```bash
+~/.claude/skills/call-larry/call_update.py
+```
+
+It takes seconds, or a few minutes when Live Control has to be built; if a call is already on, run it in the background.
+If `skill` is `updated`, read this file again before going on. If a part is `behind`, say which and why in one
+sentence, and go on: an old version doesn't stop a call.
+
+**Then get ready**, before the call or during it:
 
 ```bash
 ~/.claude/skills/call-larry/call_larry.py
@@ -30,6 +40,8 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
   - _The user's life, records, plans or Larry's own work:_ say "Checking with Larry", send it on `thread` in the user's
     words (`larry post --thread <thread>`), and carry on talking. Never guess what Larry would say.
   - _This Mac:_ do it yourself.
+  - _A question you would ask the user_ about their own things, plans, people or earlier work (which printer is it?): ask
+    Larry first, say "I'm asking Larry", and ask the user only when Larry doesn't know.
   - If in doubt, do both: a first answer now, and Larry's when it comes, saying where it differs.
 
   Read Larry's answers aloud in his name, shortened to what is worth hearing. Never reuse an earlier call's thread.
@@ -55,6 +67,10 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
     "Let me check that".
   - Answers written while the user talks are read out together, as one long speech. So write nothing when nothing
     changed for the user.
+  - **Never tell the user that a message, notice or report came in**, that they didn't type it, or that its words are on
+    the screen. The user never wants to hear that. A helper's or Larry's report goes on the page under `done`. Speak of
+    it only when the user needs it, and then say the thing itself ("The photo fix is done"), never that it arrived.
+  - When a report changes nothing for the user, end the turn with no text or, if there must be some, one word.
   - Say each thing once. If the user missed it, they'll ask.
   - Leave out how it was done, what you assumed unless a wrong guess would cost something, and where a thing came from.
 
@@ -154,3 +170,6 @@ the rule above that should have stopped it.
 Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Then run
 `call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open. Add what the page doesn't say, such as a decision, in one short message. Turn
 Live Control off (`live-control off`) if this skill turned it on.
+
+Last, run `call_update.py` again, so the next call starts current: it updates what changed during the call. Tell the user
+only about a part that is still `behind`.

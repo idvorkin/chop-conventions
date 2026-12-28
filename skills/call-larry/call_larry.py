@@ -57,13 +57,17 @@ def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
 
 
 def switch_mic() -> tuple[bool, str]:
-    """Use an external mic if there is one, building the switcher the first time."""
-    if not MIC.is_file():
+    """Use an external mic if there is one, building the switcher when it is missing or older than its source."""
+    source = Path(__file__).resolve().parent / "mic.swift"
+    if not MIC.is_file() or MIC.stat().st_mtime < source.stat().st_mtime:
         MIC.parent.mkdir(parents=True, exist_ok=True)
-        source = str(Path(__file__).resolve().parent / "mic.swift")
-        built, why = run(["swiftc", "-O", source, "-o", str(MIC)])
+        # Built beside it, then moved: the login job may be running the old one.
+        # ponytail: that job keeps the old one until the next login; `mic install` restarts it.
+        fresh = MIC.with_name("mic.new")
+        built, why = run(["swiftc", "-O", str(source), "-o", str(fresh)])
         if not built:
             return False, why
+        fresh.replace(MIC)
     return run([str(MIC)])
 
 

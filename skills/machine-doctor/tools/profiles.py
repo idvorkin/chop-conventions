@@ -49,6 +49,9 @@ DISK_FAIL_PCT = 95
 VM_MEM_WARN_PCT = 50
 # WindowServer footprint past this is the long-uptime leak; logout resets it.
 WINDOWSERVER_WARN_KB = 2 * 1024 * 1024
+# macOS's file watcher runs in tens of MB (Apple's own soft limit is 30). Under
+# many builds and simulator tests it only grows: 10 MB to 35 GB in five days.
+FSEVENTSD_WARN_KB = 1024 * 1024
 # Each booted iOS/watchOS simulator runs a whole OS worth of daemons; eight
 # booted at once meant 2,400 processes and load ~980 on a 16GB laptop.
 BOOTED_SIMS_WARN = 3
@@ -331,6 +334,14 @@ def memory_findings(facts: HostFacts) -> list[Finding]:
                     "warn",
                     f"WindowServer footprint {p.rss_kb // 1024}MB — long-uptime leak; "
                     "logging out and back in resets it",
+                )
+            )
+        if p.comm == "fseventsd" and p.rss_kb > FSEVENTSD_WARN_KB:
+            out.append(
+                Finding(
+                    "warn",
+                    f"fseventsd holds {p.rss_kb / 1048576:.1f}GB, normal is under 0.1GB, and it "
+                    "never shrinks — `sudo killall fseventsd` between builds; macOS restarts it",
                 )
             )
     return out

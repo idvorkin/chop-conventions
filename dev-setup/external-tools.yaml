@@ -42,14 +42,6 @@ tools:
     why: Terminal multiplexer for coding agents; drives Codex sessions.
     status: adopted
 
-  - name: herdr-skill
-    kind: agent-skill
-    source: https://github.com/herdrdev/herdr
-    install: npx skills add herdrdev/herdr
-    check: test -d "$HOME/.agents/skills/herdr"
-    why: Teaches the agent to drive the herdr CLI; symlinked into ~/.claude/skills/.
-    status: adopted
-
   - name: treehouse
     kind: binary
     source: https://github.com/kunchenguid/treehouse
@@ -72,8 +64,8 @@ tools:
     source: https://github.com/kunchenguid/lavish-axi
     install: npx skills add kunchenguid/lavish-axi --skill lavish
     check: test -d "$HOME/.agents/skills/lavish"
-    why: Proposed; sibling of quota-axi, not yet evaluated on this setup.
-    status: proposed
+    why: Turns plans, comparisons and reports into HTML pages the user annotates in the browser.
+    status: adopted
 
   - name: cass
     kind: binary

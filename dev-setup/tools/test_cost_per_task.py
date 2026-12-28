@@ -7,10 +7,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cost_per_task import (  # noqa: E402
     Scanner,
+    _build_app,
     find_store,
     load_beads,
     load_prices,
@@ -142,6 +144,19 @@ def test_haiku_long_prompt_tier() -> None:
 def test_model_suffixes_price_as_base() -> None:
     assert price("claude-opus-5-5[1m]", OPUS_IN_1M, PRICES) == pytest.approx(4)
     assert price("claude-opus-5-5-20261101", OPUS_IN_1M, PRICES) == pytest.approx(4)
+
+
+@pytest.mark.parametrize(
+    "model", ["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5"]
+)
+def test_models_in_use_are_priced(model: str) -> None:
+    assert message_cost({"model": model, "usage": OPUS_IN_1M}, PRICES)[1] == 0
+
+
+def test_hide_help_shows_the_literal_hidden() -> None:
+    # Typer's Rich help eats an unescaped [hidden] as a markup tag.
+    result = CliRunner().invoke(_build_app(), ["--help"], terminal_width=200)
+    assert "[hidden]" in result.output
 
 
 def test_unknown_model_is_unpriced_not_free() -> None:

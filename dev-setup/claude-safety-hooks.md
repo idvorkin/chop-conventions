@@ -43,13 +43,16 @@ Same steps but use `~/.claude/` instead of `.claude/` and `$HOME/.claude/hooks/.
 
 ## Commands Blocked
 
+Each command on the line is judged alone (`a && b`, `a | b`, new lines), with git's own options such as `-C <dir>` skipped.
+
 | Command                   | Why Dangerous                            |
 | ------------------------- | ---------------------------------------- |
 | `git checkout -- <files>` | Discards uncommitted changes permanently |
+| `git checkout .`          | Same                                     |
 | `git restore <files>`     | Same as checkout (newer syntax)          |
 | `git reset --hard`        | Destroys all uncommitted changes         |
 | `git clean -f`            | Removes untracked files permanently      |
-| `git push --force` / `-f` | Destroys remote history                  |
+| `git push --force` / `-f` | Destroys remote history (so does `+ref`) |
 | `git branch -D`           | Force-deletes without merge check        |
 | `rm -rf` (non-temp paths) | Recursive deletion                       |
 | `git stash drop/clear`    | Permanently deletes stashed changes      |
@@ -94,8 +97,9 @@ echo '{"tool_name": "Bash", "tool_input": {"command": "git status"}}' | \
 ## Important Notes
 
 - **Restart required**: Claude Code snapshots hooks at startup
-- **Not foolproof**: Regex matching can be bypassed with obfuscation—this catches honest mistakes, not malicious intent
-- **Extend as needed**: Edit `DESTRUCTIVE_PATTERNS` in the script to add more blocked commands
+- **Not foolproof**: this catches honest mistakes, not malicious intent. `git checkout <one word>` is allowed, because the word may be a branch
+- **Extend as needed**: add rules to `judge_git` in the script, with a case in `test_git_safety_guard.py`
+- **Installed as a copy**: after updating this repo, copy the script into each `.claude/hooks/` again
 
 ## Attribution
 

@@ -197,6 +197,14 @@ class TestHostHealth(unittest.TestCase):
         )
         self.assertEqual([f.severity for f in got], ["note"])
 
+    def test_runaway_fseventsd(self) -> None:
+        healthy = _proc(409, rss=42 * 1024, comm="fseventsd")
+        self.assertEqual(self._find(procs=[healthy]), [])
+        got = self._find(procs=[_proc(409, rss=35 * 1024 * 1024, comm="fseventsd")])
+        self.assertEqual([f.severity for f in got], ["warn"])
+        self.assertIn("fseventsd holds 35.0GB", _msgs(got))
+        self.assertIn("sudo killall fseventsd", _msgs(got))
+
 
 if __name__ == "__main__":
     unittest.main()

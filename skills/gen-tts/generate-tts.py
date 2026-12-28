@@ -4,6 +4,7 @@
 # dependencies = ["typer>=0.12"]
 # ///
 # ABOUTME: Python-only Gemini 3.1 Flash TTS generator — single clip or parallel batch.
+# ABOUTME: Goes through OpenRouter; --via google (or GEMINI_VIA=google) calls Google directly.
 # ABOUTME: Stdlib-only core (urllib, wave, struct); Typer for CLI. No requests/httpx/jq/curl deps.
 # ABOUTME: In batch mode, augments the input JSON with _duration_s debug fields.
 #
@@ -33,6 +34,7 @@ import urllib.request
 import wave
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -43,7 +45,19 @@ DEFAULT_VOICE = "Charon"  # Deeper storyteller baritone; matches Larry's vibe.
 # Kept in sync with tts-voice.txt. If you change the shipped default voice,
 # change both and mention it in SKILL.md's voice table.
 
-DEFAULT_API_URL = (
+OPENROUTER_URL = "https://openrouter.ai/api/v1/audio/speech"
+# 3.1 follows style notes written into the text, which the presets rely on.
+# The 3.8 TTS models may read them aloud.
+OPENROUTER_MODEL = "google/gemini-3.1-flash-tts-preview"
+# Zero-retention, no training, this one endpoint and no other.
+OPENROUTER_PROVIDER = {
+    "zdr": True,
+    "data_collection": "deny",
+    "only": ["google-vertex/us-central1"],
+    "allow_fallbacks": False,
+}
+
+GOOGLE_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-3.1-flash-tts-preview:generateContent"
 )
@@ -55,6 +69,19 @@ DEFAULT_BITS_PER_SAMPLE = 16
 
 
 # ----- Data types ---------------------------------------------------------
+
+
+class Via(StrEnum):
+    """Who carries the Gemini call. Chosen explicitly; one never stands in for the other."""
+
+    OPENROUTER = "openrouter"
+    GOOGLE = "google"
+
+
+KEY_NAMES = {
+    Via.OPENROUTER: ("OPEN_ROUTER_KEY", "OPENROUTER_API_KEY"),
+    Via.GOOGLE: ("GOOGLE_API_KEY",),
+}
 
 
 @dataclass
@@ -114,6 +141,19 @@ def parse_env_line(line: str) -> tuple[str, str]:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
         value = value[1:-1]
     return key, value
+
+
+def resolve_route(via: Via, api_url: str | None) -> tuple[str, str]:
+    """Return (url, key) for `via`. Raises TTSError when it can't be used."""
+    if api_url and via is not Via.GOOGLE:
+        # The override speaks Google's format, and must never get OpenRouter's key.
+        raise TTSError("--api-url only works with --via google")
+    for name in KEY_NAMES[via]:
+        if key := os.environ.get(name):
+            url = OPENROUTER_URL if via is Via.OPENROUTER else api_url or GOOGLE_URL
+            return url, key
+    names = " / ".join(KEY_NAMES[via])
+    raise TTSError(f"{names} not found in environment or ~/.env")
 
 
 # ----- Voice + style resolution ------------------------------------------
@@ -277,12 +317,11 @@ def _format_api_error(response: dict) -> str | None:
 
 
 def _post_tts(
-    api_url: str, payload: bytes, api_key: str, timeout: float
-) -> tuple[int, bytes]:
-    """POST JSON payload, return (http_status, body_bytes).
+    api_url: str, payload: bytes, auth: dict[str, str], timeout: float
+) -> tuple[int, bytes, str]:
+    """POST JSON payload, return (http_status, body_bytes, content_type).
 
-    Auth via x-goog-api-key header (not ?key= query string) so the key never
-    leaks into URL access logs, shell traces, or proxy logs.
+    Auth goes in a header (not a ?key= query string) so the key never leaks into URL access logs, shell traces, or proxy logs.
     """
     req = urllib.request.Request(
         api_url,
@@ -290,49 +329,63 @@ def _post_tts(
         method="POST",
         headers={
             "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
+            **auth,
         },
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, resp.read()
+            return resp.status, resp.read(), resp.headers.get("Content-Type") or ""
     except urllib.error.HTTPError as e:
         # HTTPError is a Response-like — read body for the error parser.
         body = e.read() if hasattr(e, "read") else b""
-        return e.code, body
+        return e.code, body, ""
 
 
 def call_gemini_tts(
     text: str,
     voice: str,
+    via: Via,
     api_url: str,
     api_key: str,
     timeout: float = 120.0,
 ) -> tuple[bytes, int]:
-    """Call the Gemini TTS API and return (raw_pcm_bytes, sample_rate).
+    """Call Gemini TTS through `via` and return (raw_pcm_bytes, sample_rate).
 
     Retries once on transient network errors / HTTP 5xx, matching what the
     bash layer did. Raises TTSError with a caller-facing message on failure.
     """
-    body = {
-        "contents": [{"parts": [{"text": text}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {
-                "voiceConfig": {
-                    "prebuiltVoiceConfig": {"voiceName": voice},
-                }
+    body: dict[str, object]
+    if via is Via.OPENROUTER:
+        auth = {"Authorization": f"Bearer {api_key}"}
+        body = {
+            "model": OPENROUTER_MODEL,
+            "input": text,
+            "voice": voice,
+            "response_format": "pcm",
+            "provider": OPENROUTER_PROVIDER,
+        }
+    else:
+        auth = {"x-goog-api-key": api_key}
+        body = {
+            "contents": [{"parts": [{"text": text}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                    "voiceConfig": {
+                        "prebuiltVoiceConfig": {"voiceName": voice},
+                    }
+                },
             },
-        },
-    }
+        }
     payload = json.dumps(body).encode("utf-8")
 
     last_err: str | None = None
     status = 0
     raw = b""
+    content_type = ""
     for attempt in (1, 2):
         try:
-            status, raw = _post_tts(api_url, payload, api_key, timeout)
+            status, raw, content_type = _post_tts(api_url, payload, auth, timeout)
             # Retry on transient 5xx only; 4xx is a hard error.
             if 500 <= status < 600 and attempt == 1:
                 print(
@@ -353,7 +406,11 @@ def call_gemini_tts(
                 continue
             raise TTSError(f"HTTP request failed after retry: {last_err}") from e
 
-    # Parse body as JSON; the API always returns JSON even on error.
+    # OpenRouter answers with the sound itself, and with JSON only on an error.
+    if 200 <= status < 300 and content_type.startswith("audio/"):
+        return _checked_pcm(raw), _extract_sample_rate(content_type)
+
+    # Google always answers in JSON, even on error.
     try:
         response = json.loads(raw.decode("utf-8", errors="replace"))
     except json.JSONDecodeError:
@@ -388,12 +445,15 @@ def call_gemini_tts(
     except Exception as e:
         raise TTSError(f"Failed to base64-decode audio: {e}")
 
+    return _checked_pcm(pcm_bytes), _extract_sample_rate(mime_type)
+
+
+def _checked_pcm(pcm_bytes: bytes) -> bytes:
     if len(pcm_bytes) < 1000:
         raise TTSError(
             f"Decoded audio is only {len(pcm_bytes)} bytes — likely truncated or empty"
         )
-
-    return pcm_bytes, _extract_sample_rate(mime_type)
+    return pcm_bytes
 
 
 # ----- WAV assembly ------------------------------------------------------
@@ -521,7 +581,7 @@ def wav_duration_s(wav_path: str) -> float | None:
 # ----- Single-job driver -------------------------------------------------
 
 
-def generate_one(job: TTSJob, api_url: str, api_key: str) -> TTSResult:
+def generate_one(job: TTSJob, via: Via, api_url: str, api_key: str) -> TTSResult:
     """Generate a single audio file end-to-end (API call + WAV wrap)."""
     style_tag = " +style" if job.style_prompt else ""
     print(
@@ -533,7 +593,7 @@ def generate_one(job: TTSJob, api_url: str, api_key: str) -> TTSResult:
         # Before the API call: a bad speed must not cost a paid request.
         validate_speed(job.speed)
         text = compose_prompt(job.text, job.style_prompt)
-        pcm_bytes, sample_rate = call_gemini_tts(text, job.voice, api_url, api_key)
+        pcm_bytes, sample_rate = call_gemini_tts(text, job.voice, via, api_url, api_key)
         pcm_to_wav(pcm_bytes, job.output, sample_rate)
         if job.speed != 1.0:
             post_process_speed(job.output, job.speed)
@@ -633,10 +693,16 @@ def _build_app() -> "typer.Typer":
                 f"Allowed range: [{MIN_SPEED}, {MAX_SPEED}]."
             ),
         ),
-        api_url: str = typer.Option(
-            DEFAULT_API_URL,
+        via: Via = typer.Option(
+            Via.OPENROUTER,
+            "--via",
+            envvar="GEMINI_VIA",
+            help="Who carries the Gemini call; never falls back to the other",
+        ),
+        api_url: Optional[str] = typer.Option(
+            None,
             "--api-url",
-            help="Override Gemini endpoint URL",
+            help="Override Google's endpoint URL (only with --via google)",
         ),
     ) -> None:
         """Synthesize one clip from --text, --text-file, or stdin."""
@@ -655,12 +721,10 @@ def _build_app() -> "typer.Typer":
         skill_dir = resolve_skill_dir()
         load_env()
 
-        api_key = os.environ.get("GOOGLE_API_KEY")
-        if not api_key:
-            print(
-                "Error: GOOGLE_API_KEY not found in environment or ~/.env",
-                file=sys.stderr,
-            )
+        try:
+            url, api_key = resolve_route(via, api_url)
+        except TTSError as e:
+            print(f"Error: {e}", file=sys.stderr)
             raise typer.Exit(1)
 
         # Resolve text: --text > --text-file > stdin
@@ -697,7 +761,7 @@ def _build_app() -> "typer.Typer":
             style_prompt=resolved_style,
             speed=speed,
         )
-        result = generate_one(job, api_url, api_key)
+        result = generate_one(job, via, url, api_key)
         if not result.success:
             print(f"Error: {result.error}", file=sys.stderr)
             raise typer.Exit(1)
@@ -712,9 +776,9 @@ def _build_app() -> "typer.Typer":
         voice: Optional[str] = typer.Option(
             None,
             help=(
-                "Voice preset name (resolves voices/<name>.txt single-line) or "
-                "literal Gemini voice (e.g. Kore, Puck, Charon). Default: read "
-                "tts-voice.txt"
+                "Default voice for jobs that don't specify their own 'voice' key: "
+                "a preset name (voices/<name>.txt single-line) or a literal Gemini "
+                "voice (e.g. Kore, Puck, Charon). Without it: read tts-voice.txt"
             ),
         ),
         style_prompt: Optional[str] = typer.Option(
@@ -741,10 +805,16 @@ def _build_app() -> "typer.Typer":
                 "Mutually exclusive with --style-prompt / --style-preset"
             ),
         ),
-        api_url: str = typer.Option(
-            DEFAULT_API_URL,
+        via: Via = typer.Option(
+            Via.OPENROUTER,
+            "--via",
+            envvar="GEMINI_VIA",
+            help="Who carries the Gemini call; never falls back to the other",
+        ),
+        api_url: Optional[str] = typer.Option(
+            None,
             "--api-url",
-            help="Override Gemini endpoint URL",
+            help="Override Google's endpoint URL (only with --via google)",
         ),
         max_workers: int = typer.Option(
             4, "--max-workers", help="Parallel batch worker count"
@@ -776,12 +846,10 @@ def _build_app() -> "typer.Typer":
         skill_dir = resolve_skill_dir()
         load_env()
 
-        api_key = os.environ.get("GOOGLE_API_KEY")
-        if not api_key:
-            print(
-                "Error: GOOGLE_API_KEY not found in environment or ~/.env",
-                file=sys.stderr,
-            )
+        try:
+            url, api_key = resolve_route(via, api_url)
+        except TTSError as e:
+            print(f"Error: {e}", file=sys.stderr)
             raise typer.Exit(1)
 
         batch_path = Path(json_file)
@@ -805,7 +873,7 @@ def _build_app() -> "typer.Typer":
             print(f"Error: {e}", file=sys.stderr)
             raise typer.Exit(2)
         for d in raw_jobs:
-            resolved_voice = resolve_voice_preset(skill_dir, d.get("voice"))
+            resolved_voice = resolve_voice_preset(skill_dir, d.get("voice") or voice)
             try:
                 job_style = resolve_style(
                     skill_dir,
@@ -841,7 +909,7 @@ def _build_app() -> "typer.Typer":
         batch_t0 = time.monotonic()
         workers = min(max_workers, len(jobs))
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(generate_one, j, api_url, api_key): j for j in jobs}
+            futures = {pool.submit(generate_one, j, via, url, api_key): j for j in jobs}
             for future in as_completed(futures):
                 result = future.result()
                 if result.output in job_by_output:

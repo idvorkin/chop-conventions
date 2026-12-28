@@ -110,14 +110,12 @@ Stage all new/changed files explicitly. Run prek on them, then ask user to commi
 
 ### Beads Integration
 
-If using [beads](./beads.md) for issue tracking, use `bd hooks install --chain` instead of the old `.githooks/` + `core.hooksPath` approach. This chains bd hooks on top of prek so both run on every commit.
+If using [beads](./beads.md) for issue tracking, use `bd hooks install` instead of the old `.githooks/` + `core.hooksPath` approach. It adds a marked section to each hook and leaves prek's part in place, so both run on every commit.
 
 ```bash
-prek install               # Install prek hook
-bd hooks install --chain   # Chain bd hooks on top
+prek install       # Install prek hook
+bd hooks install   # Add bd's section to it
 ```
-
-This creates the chain: **bd shim** (`.git/hooks/pre-commit`) → **prek** (`.git/hooks/pre-commit.old`).
 
 **Do NOT use `core.hooksPath`** — it conflicts with prek. If a repo has it set, unset it:
 
@@ -131,8 +129,8 @@ git config --local --unset-all core.hooksPath
 # 1. Install prek hook
 prek install
 
-# 2. If using beads, chain bd hooks
-bd hooks install --chain
+# 2. If using beads, add the bd hooks
+bd hooks install
 
 # 3. Run hooks on all files to establish baseline
 prek run --all-files
