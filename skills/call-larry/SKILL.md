@@ -34,6 +34,15 @@ It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a
 
 ## During the call
 
+- **Brief the voice in your first reply of every call.** The call's voice never reads this file, only what you write. Write:
+  "Voice, for this whole call: say only what I write, once. Never say that a message, note or report came in. While you
+  wait, say 'On it' once or nothing." Write it again after the call reconnects, and as soon as the voice breaks it.
+- **Then ask: "Which three things do you want from this call?"** Put them on the call page under `running`, first. News about anything
+  else goes on the page and is not spoken until the user asks or the three are done.
+- **When the user says a thing a second time, your last answer missed it.** Answer only that, in one sentence that starts
+  with yes or no. Never ask the user to repeat what they already said; if it can't be found, say so and offer to write it
+  down now.
+
 - **Answer at once what you can, and ask Larry in the background for the rest.**
   - _Plain knowledge_ (how leather is sewn, what a card means): answer it yourself, looking it up when unsure. Don't
     make the user wait for Larry.
@@ -173,3 +182,22 @@ Live Control off (`live-control off`) if this skill turned it on.
 
 Last, run `call_update.py` again, so the next call starts current: it updates what changed during the call. Tell the user
 only about a part that is still `behind`.
+
+### Wrapping up: retro
+
+Do this before `call_board.py --send`, or whenever the user asks for a retro. It is about how the call answered the user, not about the
+user or what they should have done. Give it to a background agent when the call is still going.
+
+1. Run `call_retro.py`. It lists the moments the user may have been frustrated, with what the voice had just said, and how
+   long questions waited. Its words are hints: read the transcript around each one, and look for the ones it misses, such as
+   the same wish said again in other words, or a request given up.
+2. For each moment, write the time, what the call had just said, the cause, and what it should have said. Tell apart what
+   the session wrote and what the voice added by itself: the first is fixed in this file, the second only by briefing the
+   voice.
+3. Order them by what they cost the user: first by how often they had to say it, then by the minutes lost.
+4. Show one page in large type: the top three as "said / better", then what was asked and never closed on either side, what
+   went well, the topics as a short list in the order they came up, where the focus jumped and what was dropped for it,
+   and **one change** for the next call. Put what isn't closed on the call page too, so that Larry gets it with the rest.
+5. Say the worst one and the change, in one sentence. The page has the rest.
+
+The retro quotes a private call, so it stays on this Mac. A change to this skill takes the rule from it, never the words.
