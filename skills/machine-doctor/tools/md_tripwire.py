@@ -34,6 +34,10 @@ STARTS, WAYS_IN, PORTS, PROTECTION = AREAS = (
 NOT_REVIEWED = "not reviewed"
 KEEP = 168  # snapshots remembered per item: a week of hourly ones
 NO_PROGRAM = "program not readable"
+# Two checks, so that when only lsof works, another user's port is unknown while
+# one of your own can still be gone.
+ALL_PORTS, OWN_PORTS = "open ports", "open ports of your own programs"
+APP_ITEMS = "background items that apps register themselves"  # unread on every Mac
 MISSING, TIMED_OUT = 127, 124  # exit codes _run reports, as a shell would
 
 SYSTEMD_DIRS = (
@@ -139,6 +143,8 @@ class Scan:
     run: Run = _run
     items: dict[str, Found] = field(default_factory=dict)
     unread: dict[str, str] = field(default_factory=dict)
+    # Port numbers the system hands out, new ones at each start of a program.
+    handed_out: range = range(0)
 
     def real(self, path: str) -> Path:
         if path.startswith("~/"):
@@ -254,9 +260,7 @@ def starts_darwin(s: Scan) -> None:
             s.add(f"login:{name}", STARTS, "login item", path or "?", "login items")
     except (ValueError, TypeError):
         s.unread["login items"] = "System Events gave no answer (Automation permission)"
-    s.unread["background items that apps register themselves"] = (
-        "needs root (sfltool dumpbtm)"
-    )
+    s.unread[APP_ITEMS] = "needs root (sfltool dumpbtm)"
 
 
 # --- ways in ---------------------------------------------------------------
@@ -427,6 +431,12 @@ def parse_netstat(text: str) -> list[tuple[str, str, list[int]]]:
     return out
 
 
+def parse_lsof(text: str) -> list[tuple[str, str, list[int]]]:
+    """`lsof -nP -iTCP -sTCP:LISTEN` -> (host, port, pids)."""
+    row = re.compile(r"^\S+\s+(\d+)\s.*\sTCP (\S+):(\d+) \(LISTEN\)$", re.M)
+    return [(host, port, [int(pid)]) for pid, host, port in row.findall(text)]
+
+
 def _program(path: str, cmdline: str) -> str:
     """The program's path; a bare interpreter also gets its script's name."""
     label = app_name(Path(path).name, redact(cmdline))
@@ -458,14 +468,40 @@ def programs_darwin(s: Scan, pids: set[int]) -> dict[int, str]:
     return {p: _program(comm[p], args.get(p, "")) for p in pids if p in comm}
 
 
+def any_port(program: str, who: str) -> str:
+    """The id of a program's ports whose numbers the system picked."""
+    return clean(f"port:any:{program}:{who.replace(' ', '-')}")
+
+
+def handed_out(s: Scan, darwin: bool) -> range:
+    if darwin:
+        return range(49152, 65536)
+    f = (s.read("/proc/sys/net/ipv4/ip_local_port_range", "port range") or "").split()
+    return range(int(f[0]), int(f[1]) + 1) if len(f) == 2 else range(0)
+
+
 def ports(s: Scan, darwin: bool) -> None:
+    s.handed_out = handed_out(s, darwin)
     # ponytail: TCP only. UDP has no "listening" state, so it would be mostly noise.
     cmd = ["netstat", "-anvW", "-p", "tcp"] if darwin else ["ss", "-ltnpH"]
     code, out = s.run(cmd)
-    if code != 0:
-        s.unread["open ports"] = f"{cmd[0]} failed ({code})"
+    check, failed = ALL_PORTS, f"{cmd[0]} failed ({code})" if code else ""
+    # macOS 27 can hide the list: exit 0 and no output, not even the header.
+    if darwin and not code and "(state)" not in out:
+        failed = "netstat listed nothing"
+    if not failed:
+        rows = parse_netstat(out) if darwin else parse_ss(out)
+    elif darwin:
+        code, out = s.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"])
+        rows, check = parse_lsof(out), OWN_PORTS
+        if rows:
+            failed += "; lsof can't see ports of system programs"
+        else:  # it exits 1 both for "none" and for an error
+            s.unread[OWN_PORTS] = f"lsof listed nothing ({code})"
+        s.unread[ALL_PORTS] = failed
+    else:
+        s.unread[ALL_PORTS] = failed
         return
-    rows = parse_netstat(out) if darwin else parse_ss(out)
     pids = {p for _, _, owners in rows for p in owners}
     programs = (programs_darwin if darwin else programs_linux)(s, pids)
     seen: dict[tuple[int, str], set[str]] = {}
@@ -473,10 +509,18 @@ def ports(s: Scan, darwin: bool) -> None:
         if port.isdigit():
             names = {programs.get(p, NO_PROGRAM) for p in owners} or {NO_PROGRAM}
             seen.setdefault((int(port), scope(host)), set()).update(names)
+    floating: dict[tuple[str, str], int] = {}
     for (port, who), names in sorted(seen.items()):
+        if port in s.handed_out and NO_PROGRAM not in names:
+            for name in names:
+                floating[name, who] = floating.get((name, who), 0) + 1
+            continue
         what = f"port {port}, reachable by: {who}"
         value = ", ".join(sorted(names))
-        s.add(f"port:{port}:{who.replace(' ', '-')}", PORTS, what, value, "open ports")
+        s.add(f"port:{port}:{who.replace(' ', '-')}", PORTS, what, value, check)
+    for (name, who), n in floating.items():
+        what = f"{n} ports with a number the system picked, reachable by: {who}"
+        s.add(any_port(name, who), PORTS, what, name, check)
     hidden = sum(NO_PROGRAM in names for names in seen.values())
     if hidden:
         s.unread[f"program behind {hidden} open ports"] = "another user's; needs root"
@@ -599,6 +643,10 @@ class State:
     snapshots: list[int] = field(default_factory=list)
     unread: dict[str, str] = field(default_factory=dict)  # as of the last snapshot
     items: dict[str, Item] = field(default_factory=dict)
+    # Checks that failed in every snapshot so far, and what the last snapshot
+    # accepted from such checks: items per check.
+    never_read: list[str] = field(default_factory=list)
+    first_read: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -606,6 +654,15 @@ class Change:
     kind: str  # new, changed, gone, came and went
     id: str
     item: Item
+
+
+def never_read_before(unread: dict[str, str], items: dict[str, Item]) -> list[str]:
+    """For a list saved before `never_read` existed. That version took a hidden
+    port list for "0 ports". No Mac has none, so a Mac's list without a single
+    port was never read."""
+    if any(i.area == PORTS for i in items.values()):
+        return []
+    return [ALL_PORTS, OWN_PORTS] if {APP_ITEMS, ALL_PORTS} & unread.keys() else []
 
 
 def load(path: Path) -> State:
@@ -620,7 +677,11 @@ def load(path: Path) -> State:
         for key, item in items.items():
             accepted = raw["items"][key]["accepted"]
             item.accepted = Accepted(**accepted) if accepted else None
-        return State(raw["snapshots"], raw["unread"], items)
+        never = raw.get("never_read")
+        if never is None:
+            never = never_read_before(raw["unread"], items)
+        first_read = raw.get("first_read", {})
+        return State(raw["snapshots"], raw["unread"], items, never, first_read)
     except (KeyError, TypeError, AttributeError) as e:
         raise ValueError(f"unexpected contents: {e!r}") from e
 
@@ -638,12 +699,46 @@ def save(path: Path, state: State) -> None:
         raise
 
 
+def fold_numbers(state: State, found: Scan) -> None:
+    """Rename the items of a list saved when every port was kept by number."""
+    for key, old in list(state.items.items()):
+        m = re.fullmatch(r"port:(\d+):(.+)", key)
+        if not m or int(m[1]) not in found.handed_out:
+            continue
+        ok = old.accepted
+
+        def programs(value: str) -> list[str]:
+            # A path may hold a comma itself.
+            whole = any_port(value, m[2]) in found.items
+            return [value] if whole else value.split(", ")
+
+        now, before = programs(old.value), programs(ok.value) if ok else []
+        if NO_PROGRAM in now + before:
+            continue
+        del state.items[key]
+        for program in {*now, *before}:
+            item = state.items.setdefault(
+                any_port(program, m[2]),
+                Item(old.area, old.what, program, old.check, old.first, old.last),
+            )
+            item.first = min(item.first, old.first)
+            item.last = max(item.last, old.last)
+            item.seen = sorted({*item.seen, *old.seen})
+            if ok and program in before:
+                # Of several, keep one that a person accepted.
+                if not item.accepted or item.accepted.why == NOT_REVIEWED:
+                    item.accepted = Accepted(program, ok.by, ok.why, ok.at)
+
+
 def record(state: State, found: Scan, now: int) -> None:
-    """Add one snapshot. The first one becomes the accepted list, not reviewed."""
+    """Add one snapshot. The first one becomes the accepted list, not reviewed;
+    so does the first reading of a check that never worked before."""
+    fold_numbers(state, found)
     first = not state.snapshots
     now = now if first else max(now, state.snapshots[-1] + 1)
     state.snapshots = [*state.snapshots, now][-KEEP:]
     state.unread = dict(found.unread)
+    state.first_read = {}
     for key, f in found.items.items():
         item = state.items.setdefault(
             key, Item(f.area, f.what, f.value, f.check, first=now, last=now)
@@ -652,6 +747,12 @@ def record(state: State, found: Scan, now: int) -> None:
         item.seen.append(now)
         if first:
             item.accepted = Accepted(f.value, "first snapshot", NOT_REVIEWED, now)
+        elif f.check in state.never_read and item.first == now:
+            item.accepted = Accepted(f.value, "first reading", NOT_REVIEWED, now)
+            state.first_read[f.check] = state.first_read.get(f.check, 0) + 1
+    # A check that found something was read, if only in part.
+    still = found.unread.keys() - {f.check for f in found.items.values()}
+    state.never_read = sorted(still if first else still & set(state.never_read))
     for key, item in list(state.items.items()):
         item.seen = [t for t in item.seen if t >= state.snapshots[0]]
         if not item.seen and not item.accepted:
@@ -714,6 +815,10 @@ def render_changes(state: State) -> list[str]:
         ]
     if not lines:
         lines = ["✓ no change in what could be read"]
+    lines += [
+        f"· first reading of {check}: {n} items accepted, {NOT_REVIEWED}"
+        for check, n in sorted(state.first_read.items())
+    ]
     return lines + render_unread(state)
 
 

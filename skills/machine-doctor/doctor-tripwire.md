@@ -27,9 +27,18 @@ $TRIP status --all                    # every item, who accepted it and why
 - **It is a tripwire for clumsy or common attacks.** An intruder with root can hide from it,
   and one with the user's account can edit its list. "No change" is not "safe".
 - **The first snapshot trusts what is there**, marked "not reviewed". Read `status --all`
-  once with the user; something bad from before is on that list.
+  once with the user; something bad from before is on that list. A check that never worked before
+  gets the same treatment the first time it does: "first reading of …: N items accepted, not
+  reviewed". A Mac's list saved with 0 ports by the first version counts as never read.
 - **Read the "couldn't read" lines aloud.** Without root that covers sudo rules, firewall rules,
   other users' keys and cron jobs, and programs behind other users' ports.
+- **Port numbers the system picks are left out.** A program that asks for "any port" gets a new
+  number at each start (macOS 49152 and up; Linux: `net.ipv4.ip_local_port_range`). Those ports are
+  one item per program and reach, with a count. One more such port of the same program with the
+  same reach is not reported. If the program isn't readable, the number stays.
+- **On macOS 27 the port list can be your own programs' only.** There `netstat` can exit
+  cleanly and print nothing. The tripwire then says it couldn't read the open ports and falls back
+  to `lsof`, which doesn't show ports of system programs (remote login, screen sharing).
 - **Accept only what someone can explain**, never a whole list to make it quiet. Ports
   on a dev machine come and go all day; "in N of the last M snapshots" shows which are noise.
 - **Not covered**: a program swapped behind an unchanged start-up item, files that a shell file
