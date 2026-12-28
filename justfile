@@ -1,11 +1,9 @@
 default:
     @just --list
 
-# Every test_*.py under skills/ and dev-setup/ under pytest, in one throwaway uv environment: the system python3 has neither
-# pytest (imported by harden-telegram's kill-test), typer (the watchdog CLI) nor the Telegram bot's deps. Every directory runs, even
-# after a failure.
+# Every test_*.py under skills/ and dev-setup/ but the slow ones, a few directories at a time.
 fast-test:
-    @python3 -c "from pathlib import Path; import subprocess, sys; test_dirs = sorted({str(path.parent) for root in ('skills', 'dev-setup') for path in Path(root).rglob('test_*.py')}); codes = [subprocess.run(['uv', 'run', '--quiet', '--no-project', '--with', 'pytest', '--with', 'typer', '--with', 'python-telegram-bot', '--with', 'aiosqlite', 'python', '-m', 'pytest', '-q', '-m', 'not slow', test_dir]).returncode for test_dir in test_dirs]; sys.exit(0 if all(c == 0 for c in codes) else 1)"
+    @./dev-setup/tools/fast_test.py
 
 test: fast-test
 
