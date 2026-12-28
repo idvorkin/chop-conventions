@@ -8,10 +8,12 @@ fast-test` hook (unittest discover under system Python) runs it.
 """
 
 import importlib.util
+import json
 import socket
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -252,6 +254,79 @@ class JudgeVerdict(unittest.TestCase):
         parts = lv.build_judge_payload("p", "QUJD", "audio/ogg")["contents"][0]["parts"]
         self.assertEqual(parts[1]["inlineData"]["data"], "QUJD")
         self.assertEqual(parts[1]["inlineData"]["mimeType"], "audio/ogg")
+
+
+# ----- judge call (mocked HTTP) -------------------------------------------
+
+
+class VerifyAudio(unittest.TestCase):
+    def _verify(
+        self, response: dict[str, Any], **kw: Any
+    ) -> tuple[tuple[bool, str], urllib.request.Request]:
+        sent: list[urllib.request.Request] = []
+
+        def _open(
+            req: urllib.request.Request, timeout: float | None = None
+        ) -> _FakeResp:
+            sent.append(req)
+            return _FakeResp(200, json.dumps(response).encode(), {})
+
+        with tempfile.TemporaryDirectory() as d:
+            clip = Path(d) / "a.ogg"
+            clip.write_bytes(b"ABC")
+            got = lv.verify_audio(str(clip), "hi", "the-key", opener=_open, **kw)
+        self.assertEqual(len(sent), 1)
+        return got, sent[0]
+
+    def test_openrouter_is_the_default_and_pinned(self) -> None:
+        verdict = '{"ok": true, "reason": "clean"}'
+        got, req = self._verify({"choices": [{"message": {"content": verdict}}]})
+        self.assertEqual(got, (True, "clean"))
+        self.assertEqual(req.full_url, lv.OPENROUTER_JUDGE_URL)
+        self.assertEqual(req.get_header("Authorization"), "Bearer the-key")
+        assert isinstance(req.data, bytes)
+        body = json.loads(req.data)
+        self.assertEqual(
+            body["messages"][0]["content"][1]["input_audio"],
+            {"data": "QUJD", "format": "ogg"},
+        )
+        self.assertEqual(
+            body["provider"],
+            {
+                "zdr": True,
+                "data_collection": "deny",
+                "only": ["google-vertex/global"],
+                "allow_fallbacks": False,
+            },
+        )
+
+    def test_openrouter_error_is_raised(self) -> None:
+        with self.assertRaises(lv.VoiceError) as cm:
+            self._verify({"error": {"code": 402, "message": "Insufficient credits"}})
+        self.assertIn("Insufficient credits", str(cm.exception))
+
+    def test_google_when_asked_for(self) -> None:
+        got, req = self._verify(
+            _judge_response('{"ok": false, "reason": "wrong accent"}'),
+            via=lv.Via.GOOGLE,
+        )
+        self.assertEqual(got, (False, "wrong accent"))
+        self.assertEqual(req.full_url, lv.GOOGLE_JUDGE_URL)
+        self.assertEqual(req.get_header("X-goog-api-key"), "the-key")
+        self.assertIsNone(req.get_header("Authorization"))
+
+    def test_judge_key_never_falls_back_to_google(self) -> None:
+        asked: list[str] = []
+
+        def _load(key_name: str) -> str | None:
+            asked.append(key_name)
+            return "g" if key_name == "GOOGLE_API_KEY" else None
+
+        with unittest.mock.patch.object(lv, "load_key_from_disk", _load):
+            with self.assertRaises(lv.VoiceError):
+                lv.load_judge_key(lv.Via.OPENROUTER)
+            self.assertEqual(asked, ["OPEN_ROUTER_KEY", "OPENROUTER_API_KEY"])
+            self.assertEqual(lv.load_judge_key(lv.Via.GOOGLE), "g")
 
 
 if __name__ == "__main__":

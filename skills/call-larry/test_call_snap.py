@@ -1,5 +1,7 @@
+import subprocess
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import call_snap
 import pytest
@@ -33,6 +35,9 @@ def test_with_the_camera_off_nothing_is_taken_and_the_reason_is_kept(
     assert call_snap.latest() == {"picture": None}
 
 
+@pytest.mark.skipif(
+    not Path("/usr/bin/afplay").exists(), reason="the shutter sound needs macOS"
+)
 def test_a_picture_is_named_by_when_the_word_was_heard(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -40,8 +45,12 @@ def test_a_picture_is_named_by_when_the_word_was_heard(
     camera.write_text('#!/bin/sh\nprintf jpg > "$4"\n')
     camera.chmod(0o755)
     monkeypatch.setattr(call_snap, "LIVE", camera)
-    monkeypatch.setattr(call_snap, "SHUTTER", tmp_path / "silent")
-    monkeypatch.setattr(call_snap, "PLAYER", "true")
+    popen = subprocess.Popen
+
+    def no_afplay(args: list[Any], **kw: Any) -> Any:  # macOS only
+        return popen(["true"] if args[0] == "/usr/bin/afplay" else args, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", no_afplay)
     monkeypatch.setattr(call_snap, "SNAPSHOTS", tmp_path / "s")
     monkeypatch.setattr(call_snap, "LOG", tmp_path / "s" / "log.jsonl")
     row = call_snap.take(datetime(2026, 1, 2, 3, 4, 5))
