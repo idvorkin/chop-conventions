@@ -1,31 +1,12 @@
-# Explainer methodology
+# Building an explainer: code, demos, hosting
 
-Kinds of explainer, runnable demos, scaffolding and hosting. How a page
-is written and what it looks like is in [`SKILL.md`](SKILL.md).
+Loaded on demand from [`SKILL.md`](SKILL.md), which picks the kind of page and says how it is written and looks. This file is
+about what it is made of.
 
-## The core claim
+## Five builds to start from
 
-An explainer is the artifact that falls out of understanding a concept
-well enough to let someone else play with it. The mistake is to treat it
-as a presentation task — design the page, then back-fill content. That
-produces slop. The path that works every time:
-
-1. Do the thing. Run the commands. Break it on purpose. Take notes.
-2. Write the notes down in `docs/research/`.
-3. Build the visualization that the notes demand.
-
-If you cannot do step 1 yet, you cannot do step 3 yet. Research is not
-optional and not delegable to a reader.
-
-## Narrative structure: back up further than you think
-
-Lead from what the reader doesn't know, not from the mechanism
-that makes this explainer interesting. For each concept you'll
-reference, add a "what is it" / "why does it need this property"
-/ "why doesn't the obvious fix work" section above it. Repeat
-until you hit vocabulary a cold reader already owns.
-
-## Archetypes, in depth
+What the page has to do decides the code. A kind can use any of them: a bake-off is usually a catalog, an atlas a timeline. Take
+the code from these repos, not the look. A page of prose with a few controls needs none of them: plain HTML will do.
 
 ### Catalog / artifact-browser
 
@@ -108,27 +89,10 @@ capable.
 **Smell check:** trackers imply the data changes. If the data is
 static, it's a comparison or a catalog.
 
-### Research-dense (the default non-archetype)
+## A mechanism you can run
 
-**When the topic is:** a technical mechanism you've just figured out and
-want to pin down so you can explain it later. Not entertainment — an
-actual artifact of understanding.
-
-**Shape:** plain HTML. Inline CSS + inline JS. Prose paragraphs carry
-the argument; diagrams (PlantUML rendered to SVG) do the heavy
-visualization; `<details>` blocks collapse embedded scenario
-transcripts. `scripts/` directory with reproducible shell commands that
-the page's transcripts are captured from.
-
-**Reference:** [`dolt-explainer`](https://github.com/idvorkin-ai-tools/dolt-explainer)
-— how beads task state and git code share one GitHub fork via
-`refs/dolt/data`, with seven reproducible shell scenarios, six PlantUML
-diagrams, and a research doc.
-
-**Start here unless you have a specific reason to pick one of the
-five archetypes.** The research-dense shape is the cheapest to build,
-the most reusable, and teaches the underlying methodology (research →
-diagrams → page) cleanly.
+For a technical subject with demos, [`dolt-explainer`](https://github.com/idvorkin-ai-tools/dolt-explainer) is the repo to read:
+plain HTML, seven scripts anybody can rerun, and the page shows their real output. See "Scenarios" below.
 
 ## Why two tiers of scaffolding
 
@@ -143,8 +107,8 @@ tells Pages not to preprocess. You push, Pages serves, done.
 **Tier 2 (Vite + React)** pays the build-step cost in exchange for
 real interactivity — animations with timelines and scrubbers, D3
 layouts, Canvas procedural art. Justified for narrative and
-timeline/explorer archetypes. Unjustified for catalogs and most
-comparisons and all research-dense explainers.
+timeline/explorer builds. Unjustified for catalogs, most
+comparisons, and pages of prose.
 
 **When to graduate:** when your inline JS passes ~50 lines and is still
 growing; when you need a real framework (D3, Three.js, React state);

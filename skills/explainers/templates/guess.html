@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Up a fifth, then down a fifth</title>
+    <script
+      src="https://idvorkin-ai-tools.github.io/assets/annotate.js"
+      defer
+    ></script>
+    <!--
+      A guess: the reader picks an answer, and only then sees the right one.
+      To reuse it, copy the <section>, the .guess rules and the script. Replace the question, the answers and the look.
+
+      - data-reply is what that choice gets back. Say whether it is right, and what somebody who picked it was thinking.
+      - .answer must make sense without the reply: with no JavaScript, and in print, it is all the reader gets,
+        under the question and a plain list of the choices.
+      - Nothing is stored or sent. A second tap on another choice shows its reply.
+      - The section after this one explains the idea, for readers who scroll past.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ground: #f4efe6;
+        --ink: #2a1f33;
+        --pick: #5a2d82;
+        --on-pick: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #21182a;
+          --ink: #f3ecf8;
+          --pick: #d3b0f2;
+          --on-pick: #21182a;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 560px;
+        margin: auto;
+      }
+      h2 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 0 0 16px;
+      }
+
+      .guess.live ul {
+        display: grid;
+        gap: 8px;
+        padding: 0;
+        list-style: none;
+      }
+      .guess button {
+        width: 100%;
+        min-height: 48px;
+        padding: 8px 16px;
+        border: 2px solid var(--pick);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        text-align: left;
+      }
+      .guess button[aria-pressed="true"] {
+        background: var(--pick);
+        color: var(--on-pick);
+      }
+      .guess button:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+      .guess [role="status"] {
+        font-weight: 600;
+      }
+      @media screen {
+        .guess.live:not(.told) .answer {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="guess" aria-labelledby="guess-q">
+        <h2 id="guess-q">
+          Up 20%, then down 20%. What does the coat cost now?
+        </h2>
+        <p>
+          A coat costs $100. The shop raises the price by 20%. A month later it
+          takes 20% off.
+        </p>
+        <ul>
+          <li
+            data-reply="Not quite. It feels as if the two cancel out, but they are not 20% of the same price."
+          >
+            $100, the same as before
+          </li>
+          <li data-reply="Right.">Less than $100</li>
+          <li
+            data-reply="Not quite. The second 20% is the bigger one, and it comes off."
+          >
+            More than $100
+          </li>
+        </ul>
+        <p role="status"></p>
+        <div class="answer">
+          <p>
+            It costs $96. The rise is 20% of $100, so $20. The cut is 20% of
+            $120, so $24.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      for (const guess of document.querySelectorAll(".guess")) {
+        const reply = guess.querySelector('[role="status"]');
+        const buttons = [...guess.querySelectorAll("li")].map((li) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.setAttribute("aria-pressed", "false");
+          button.append(...li.childNodes);
+          button.addEventListener("click", () => {
+            for (const b of buttons)
+              b.setAttribute("aria-pressed", String(b === button));
+            reply.textContent = li.dataset.reply;
+            guess.classList.add("told");
+          });
+          li.append(button);
+          return button;
+        });
+        guess.classList.add("live");
+      }
+    </script>
+  </body>
+</html>

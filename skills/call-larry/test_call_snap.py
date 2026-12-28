@@ -33,6 +33,9 @@ def test_with_the_camera_off_nothing_is_taken_and_the_reason_is_kept(
     assert call_snap.latest() == {"picture": None}
 
 
+@pytest.mark.skipif(
+    not Path("/usr/bin/afplay").exists(), reason="the shutter sound needs macOS"
+)
 def test_a_picture_is_named_by_when_the_word_was_heard(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
