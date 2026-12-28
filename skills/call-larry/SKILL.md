@@ -185,7 +185,7 @@ only about a part that is still `behind`.
 
 ### Wrapping up: retro
 
-The last step of a call, or whenever the user asks for a retro. It is about how the call answered the user, not about the
+Do this before `call_board.py --send`, or whenever the user asks for a retro. It is about how the call answered the user, not about the
 user or what they should have done. Give it to a background agent when the call is still going.
 
 1. Run `call_retro.py`. It lists the moments the user may have been frustrated, with what the voice had just said, and how
@@ -196,7 +196,8 @@ user or what they should have done. Give it to a background agent when the call 
    voice.
 3. Order them by what they cost the user: first by how often they had to say it, then by the minutes lost.
 4. Show one page in large type: the top three as "said / better", then what was asked and never closed on either side, what
-   went well, the topics as a short list, and **one change** for the next call.
+   went well, the topics as a short list in the order they came up, where the focus jumped and what was dropped for it,
+   and **one change** for the next call. Put what isn't closed on the call page too, so that Larry gets it with the rest.
 5. Say the worst one and the change, in one sentence. The page has the rest.
 
 The retro quotes a private call, so it stays on this Mac. A change to this skill takes the rule from it, never the words.
