@@ -72,4 +72,5 @@ lead session and also its first builder; everything below still applies, the dis
 - Watch the listener's inbox. For each report: find or write the story, add an `Issues:` line, cut a lane.
 - Phone-only symptom: instrument first (add the log event that would settle it), ship, reproduce, pull logs, then
   fix. Never ship a second guessed fix.
-- Close the issue once the build is on the device, with what was verified where and what the human should notice.
+- Close the issue when its fix is on main, with what was verified where, what the human should notice and anything
+  still to try on the device.

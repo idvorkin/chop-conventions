@@ -150,7 +150,7 @@ When the agent is allowed to merge without a human review:
 1. **Check that CI exists.** Run `ls .github/workflows` and confirm there are workflows. CodeRabbit reports "pass" even when its
    review was rate-limited or skipped, and Copilot can say "unable to review" on quota, so a green or quiet
    check can mean nothing was checked. With no CI, run the local tests on the final tip and say so in the merge note.
-2. **Run one independent review agent** on the branch diff. Brief it on what must not regress (behaviour on
+2. **Run one independent review agent** on the branch diff, unless the no-mistakes pipeline has reviewed it. Brief it on what must not regress (behaviour on
    the old platform, threading, privacy rules, scripts), and ask for file:line, input → wrong outcome, and
    whether each finding is verified or only suspected. On 2026-10-07 one review pass found three real bugs
    after every test had passed.
@@ -161,8 +161,8 @@ When the agent is allowed to merge without a human review:
 
 Close with the evidence. The closing comment names the fixing commit or PR, the level it was verified at (unit, integration, or on
 the real target; for iOS see `ios-test-ladder.md`), and the log line or number that proves it. Put `Fixes #N` in a commit only when that
-verification has already run. Otherwise, close the issue by hand after it has. An issue with no evidence yet
-stays open.
+verification has already run. Close the issue when its fix is on main, with a note of anything still to try on a
+device. An issue with no evidence at all stays open.
 
 ### 6. Keeping PR Updated
 
@@ -200,5 +200,5 @@ gh pr view                  # View current PR
 gh pr checks                # Check CI status
 gh pr comment               # Add comment to PR
 gh pr review                # Start a review
-gh pr merge                 # Merge PR (when approved)
+gh pr merge                 # Merge PR (as guardrails.md says)
 ```
