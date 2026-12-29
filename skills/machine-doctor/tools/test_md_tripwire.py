@@ -62,6 +62,49 @@ ORB = "/Applications/OrbStack.app/Contents/Frameworks/OrbStack Helper.app/Conten
 ORB_HELPER = f"{ORB}/MacOS/OrbStack Helper"
 ORB_NETWORK = f"{ORB}/Frameworks/OrbStack Network Helper.app/Contents/MacOS/OrbStack Network Helper"
 PS_ORBSTACK = f"61512 {ORB_HELPER}\n61514 {ORB_NETWORK}\n"
+# The same Mac, read under Homebrew's Python, where netstat printed nothing. launchd and
+# Tailscale's extension run as root, so lsof leaves them out; nettop names one holder
+# of each OrbStack port. Rows are left out, none is changed but for the user name.
+NETTOP_27 = """\
+,state,
+kernel_task.0,,
+tcp4 127.0.0.1:50807<->127.0.0.1:50762,Established,
+launchd.1,,
+tcp6 ::1.8021<->*.*,Listen,
+tcp4 127.0.0.1:8021<->*:*,Listen,
+io.tailscale.ip.1513,,
+tcp4 127.0.0.1:49166<->*:*,Listen,
+tcp4 127.0.0.1:49166<->127.0.0.1:49171,Established,
+tcp4 *:55989<->*:*,Listen,
+tcp6 *.59801<->*.*,Listen,
+AirPlay Receive.1855,,
+tcp4 *:7000<->*:*,Listen,
+tcp6 *.7000<->*.*,Listen,
+OrbStack Networ.61514,,
+tcp4 127.0.0.1:32222<->*:*,Listen,
+tcp6 ::1.32222<->*.*,Listen,
+tcp4 127.0.0.1:47047<->*:*,Listen,
+"""
+LSOF_27 = """\
+COMMAND     PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+AirPlay    1855 me    6u  IPv4 0x7a894e4d63c9d4e0      0t0  TCP *:7000 (LISTEN)
+AirPlay    1855 me    7u  IPv6 0xcc3f39c62306f35d      0t0  TCP *:7000 (LISTEN)
+OrbStack  61512 me   53u  IPv4  0x17af5063020b1d2      0t0  TCP 127.0.0.1:47047 (LISTEN)
+OrbStack  61512 me  136u  IPv4 0x30862ddc058ae25e      0t0  TCP 127.0.0.1:32222 (LISTEN)
+OrbStack  61512 me  138u  IPv6 0xc7be71f36942e58b      0t0  TCP [::1]:32222 (LISTEN)
+OrbStack  61514 me   10u  IPv4 0x30862ddc058ae25e      0t0  TCP 127.0.0.1:32222 (LISTEN)
+OrbStack  61514 me   11u  IPv6 0xc7be71f36942e58b      0t0  TCP [::1]:32222 (LISTEN)
+OrbStack  61514 me   21u  IPv4  0x17af5063020b1d2      0t0  TCP 127.0.0.1:47047 (LISTEN)
+"""
+AIRPLAY = (
+    "/System/Library/CoreServices/AirPlay Receiver.app/Contents/MacOS/AirPlay Receiver"
+)
+TAILSCALE = (
+    "/Library/SystemExtensions/1422BC31-74AD-4E26-A502-A6FD223B4E4D"
+    "/io.tailscale.ipn.macsys.network-extension.systemextension/Contents/MacOS"
+    "/io.tailscale.ipn.macsys.network-extension"
+)
+PS_27 = f"    1 /sbin/launchd\n 1513 {TAILSCALE}\n 1855 {AIRPLAY}\n{PS_ORBSTACK}"
 # The same Mac: a server on a port the system picked, held by a parent and its child,
 # then by the child alone. OrbStack's 32222 stands for the ports that stay.
 ROW_32222 = LSOF_ORBSTACK.splitlines(keepends=True)[1]
@@ -400,6 +443,61 @@ class TestDarwin(Machine):
             self.assertIn("system programs", s.unread[tw.ALL_PORTS])
             self.assertNotIn(tw.OWN_PORTS, s.unread)
 
+    def macos_27(self) -> None:
+        self.replies |= {
+            "netstat": (0, ""),
+            "lsof": (0, LSOF_27),
+            "nettop": (0, NETTOP_27),
+            "ps -Axo pid=,comm=": (0, PS_27),
+            "ps -Axo pid=,args=": (0, PS_27),
+        }
+
+    def test_ports_of_system_programs_when_netstat_is_empty(self) -> None:
+        """macOS 27 hides them from netstat under Homebrew's or uv's Python, so a new
+        one went unreported."""
+        self.macos_27()
+        s = self.scan(darwin=True)
+        self.assertEqual(
+            self.ports(s),
+            {
+                "port:8021:local": "/sbin/launchd",
+                f"port:any:{TAILSCALE}:local": TAILSCALE,
+                f"port:any:{TAILSCALE}:everyone": TAILSCALE,
+                "port:7000:everyone": AIRPLAY,
+                "port:32222:local": f"{ORB_NETWORK}, {ORB_HELPER}",
+                f"port:any:{ORB_NETWORK}:local": ORB_NETWORK,
+                f"port:any:{ORB_HELPER}:local": ORB_HELPER,
+            },
+        )
+        self.assertFalse({tw.ALL_PORTS, tw.OWN_PORTS} & s.unread.keys())
+
+    def test_failed_nettop_is_said(self) -> None:
+        self.macos_27()
+        for reply in ((0, ",state,\n"), (1, NETTOP_27)):
+            self.replies["nettop"] = reply
+            s = self.scan(darwin=True)
+            self.assertIn("nettop", s.unread[tw.ALL_PORTS])
+            self.assertNotIn("port:8021:local", self.ports(s))
+            self.assertIn("port:7000:everyone", self.ports(s))
+
+    def test_list_saved_before_system_ports_were_read(self) -> None:
+        self.macos_27()
+        del self.replies["nettop"]
+        rows = LSOF_27.splitlines(keepends=True)
+        self.replies["lsof"] = (0, "".join(r for r in rows if "AirPlay" not in r))
+        state = tw.State()
+        self.snap(state)
+        self.replies |= {"nettop": (0, NETTOP_27), "lsof": (0, LSOF_27)}
+        # AirPlay's port opened since. lsof could always see it, so it is a change.
+        new = {"port:7000:everyone": "new"}
+        self.assertEqual(self.snap(state), new)
+        said = f"first reading of {tw.ALL_PORTS}: 3 items accepted"
+        self.assertIn(said, "\n".join(tw.render_changes(state)))
+        # From then on, a port that a system program opens is a change.
+        text = NETTOP_27.replace("127.0.0.1:8021", "*:22")
+        self.replies["nettop"] = (0, text)
+        self.assertEqual(self.snap(state), {**new, "port:22:everyone": "new"})
+
     def test_empty_lsof_is_unread(self) -> None:
         self.replies |= {"netstat": (0, ""), "lsof": (1, "")}
         self.assertIn(tw.OWN_PORTS, self.scan(darwin=True).unread)
@@ -510,16 +608,22 @@ class TestDarwin(Machine):
         self.assertEqual(self.port_changes(state), {})
 
     def ports_read_twice(
-        self, first: str, second: str, ps: tuple[str, str]
+        self,
+        first: str,
+        second: str,
+        ps: tuple[str, str],
+        nettop: tuple[str, str] = ("", ""),
     ) -> dict[str, str]:
-        """The open ports when lsof and ps answer differently the second time."""
-        lists = iter((first, second))
-        names = iter((ps[0], ps[0], ps[1], ps[1]))  # each reading asks ps twice
+        """The open ports when lsof, nettop and ps answer differently the second time."""
+        answers = {
+            "netstat": iter(("", "")),
+            "lsof": iter((first, second)),
+            "nettop": iter(nettop),
+            "ps": iter((ps[0], ps[0], ps[1], ps[1])),  # each reading asks ps twice
+        }
 
         def run(cmd: list[str]) -> tuple[int, str]:
-            if cmd[0] == "netstat":
-                return 0, ""
-            return 0, next(lists if cmd[0] == "lsof" else names)
+            return 0, next(answers[cmd[0]])
 
         s = tw.Scan(root=self.root, home=self.home, run=run)
         tw.ports(s, darwin=True)
@@ -548,6 +652,19 @@ class TestDarwin(Machine):
             self.ports_read_twice(opened, ROW_32222 + ROW_CHILD, ps),
             {"port:32222:local": ORB_HELPER, f"port:any:{PYTHON}:local": PYTHON},
         )
+
+    def test_second_list_without_system_ports_closes_none(self) -> None:
+        """A system program ended during the check. Only another list from nettop can
+        tell that its port closed."""
+        ps = PS_27.replace(f" 1513 {TAILSCALE}\n", "")
+        port = "port:49166:local"
+        closed = NETTOP_27.replace("127.0.0.1:49166<->*:*", "127.0.0.1:49170<->*:*")
+        for second, kept in (("", True), (closed, False)):
+            with self.subTest(kept=kept):
+                got = self.ports_read_twice(
+                    LSOF_27, LSOF_27, (ps, ps), (NETTOP_27, second)
+                )
+                self.assertEqual(got.get(port), tw.NO_PROGRAM if kept else None)
 
     def test_fixed_port_that_closed_during_the_check_is_still_reported(self) -> None:
         """Only numbers that change at each start are noise."""

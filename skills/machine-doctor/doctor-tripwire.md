@@ -39,9 +39,11 @@ $TRIP status --all                    # every item, who accepted it and why
   closed while the check ran: then it is left out. On a Mac this covers the ports from 32768 up
   that OrbStack opens for its Linux machines too, because Linux picked those numbers. Their item
   names OrbStack, not the program in the machine.
-- **On macOS 27 the port list can be your own programs' only.** There `netstat` can exit
-  cleanly and print nothing. The tripwire then says it couldn't read the open ports and falls back
-  to `lsof`, which doesn't show ports of system programs (remote login, screen sharing).
+- **On macOS 27 the port list comes from `nettop`.** There `netstat` exits cleanly but prints
+  nothing when a program with an ad hoc signature started it, such as Homebrew's or uv's Python.
+  Apple's `nettop` still lists every port, those of system programs (remote login, screen sharing)
+  included. Only if `nettop` fails too does the tripwire say it couldn't read the open ports; it
+  then lists the ports of your own programs, from `lsof`.
 - **Accept only what someone can explain**, never a whole list to make it quiet. Ports
   on a dev machine come and go all day; "in N of the last M snapshots" shows which are noise.
 - **Not covered**: a program swapped behind an unchanged start-up item, files that a shell file
