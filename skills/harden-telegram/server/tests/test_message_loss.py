@@ -300,6 +300,9 @@ def test_sigterm_saves_messages_already_taken_from_telegram(
     (tmp_path / "access.json").write_text(
         json.dumps({"dmPolicy": "allowlist", "allowFrom": ["42"]})
     )
-    asyncio.run(asyncio.wait_for(bot.run(tmp_path), 8))
+    # The bot binds bot.sock in its base folder. macOS refuses a socket path of 104 bytes,
+    # which tmp_path alone can exceed, so the base is relative.
+    monkeypatch.chdir(tmp_path)
+    asyncio.run(asyncio.wait_for(bot.run(Path()), 8))
     assert rows(tmp_path) == [("FILE", None, "download_interrupted")] * 2
     assert (tmp_path / "poll.ok").exists()
