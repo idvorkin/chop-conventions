@@ -5,6 +5,8 @@ One pytest per directory (two of them hold a file of the same name), four at a
 time, in one throwaway uv environment: the system python3 has neither pytest,
 typer nor the Telegram bot's deps. numpy, pillow and scipy are for tests that
 skip themselves without them. Every directory runs, even after a failure.
+
+Keep this file to Python 3.9: it starts with the python3 on the path, and Apple's is 3.9.
 """
 
 import subprocess
@@ -38,7 +40,7 @@ def main() -> int:
     )
     failed = []
     with ThreadPoolExecutor(4) as pool:
-        for test_dir, done in zip(dirs, pool.map(run, dirs), strict=True):
+        for test_dir, done in zip(dirs, pool.map(run, dirs)):
             print(f"{test_dir}\n{done.stdout}", flush=True)
             if done.returncode:
                 failed.append(test_dir)
