@@ -54,8 +54,10 @@ with the most free slots. On top of that:
 - wasm and Linux Swift go to the Linux builder.
 - Everything else (docs, specs, web pages, research) goes wherever has more room, which is usually the Linux VM.
   Keep Mac slots for the work only a Mac can do.
-- **CPU admission.** Aim each machine at 80–90% busy (1-minute average). Start a lane only while it is under 70%;
-  pause the lowest-priority lane once it goes over 90%. `BUILD_LANES` and `HOST_LANES` are caps on top of this.
+- **CPU admission.** Aim each machine at 90% busy. Start a lane while it is under that; pause the lowest-priority
+  lane only if it stays over. Keep the number in one script that waits for room before a build, and name the script
+  elsewhere, not the number. How many heavy jobs run at once follows from the machine's memory and CPU, so a small Mac
+  may hold one and a larger one several: `BUILD_LANES` and `HOST_LANES` are caps on top of the CPU limit.
   The hub does not compute this threshold, so the head applies it.
 - **Pool slots, not only build lanes.** A lane needs a free pool slot (treehouse) as well as a build lane, and
   slots run out first when lanes wait on review. Dispatch on free slots.
