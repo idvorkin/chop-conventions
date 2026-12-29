@@ -1,6 +1,6 @@
 # iOS libraries, tools and agent skills
 
-Recommended libraries for Igor's iOS, iPadOS and watchOS apps: SwiftUI apps written mostly by agents, with log-first debugging, host tests before simulators, one simulator at a time, and device deploys through `xcodebuild` and `devicectl`.
+Recommended libraries for Igor's iOS, iPadOS and watchOS apps: SwiftUI apps written mostly by agents, with log-first debugging, host tests before simulators, as many simulators at once as the Mac's memory holds, and device deploys through `xcodebuild` and `devicectl`.
 
 Picked by Igor on 2026-10-11 in a Lavish review, with a second opinion from Codex (GPT-6 Astra): [libraries-review-astra.md](libraries-review-astra.md). This file is canonical; `libraries.html` is the Lavish review page it came from, kept as a snapshot. Stars are GitHub counts from 2026-10-11. Savings are estimates, not measurements: to measure, take a one-week baseline (time from bug report to evidence, deploy cycles per fix, simulator minutes, signing failures by cause, Igor's minutes).
 

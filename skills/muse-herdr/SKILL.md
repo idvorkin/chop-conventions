@@ -79,7 +79,8 @@ the manager. Drive it."
   starting another; otherwise split a pane (`herdr pane split --pane <id> --direction right --cwd <repo>
 --no-focus`). Close panes whose agent is done and whose output is saved.
 - **Never restart the user's own interactive Muse pane**, not even to change its profile.
-- They share the machine: one heavy process at a time, and headless graders count against the same memory.
+- They share the machine: run as many heavy processes at once as its memory and CPU hold, and headless graders count
+  against the same memory.
 
 ## 4. Headless Muse for grinding (grading, labelling, anything with an image)
 

@@ -23,8 +23,8 @@ lead session and also its first builder; everything below still applies, the dis
 
 ## Dispatching
 
-- Native rungs (Mac build, simulator, device) go to a Mac that is up, admits work, is under 70% CPU, and has a
-  free build lane and a free pool slot.
+- Native rungs (Mac build, simulator, device) go to a Mac that is up, admits work, is under the CPU limit
+  ([SKILL.md](SKILL.md), "CPU admission"), and has a free build lane and a free pool slot.
 - Linux rung, wasm, docs and web work go to the Linux builder or whichever machine has more room.
 - Hand a builder the bead id and a one-line ask. It works in a pool slot or its own worktree, never the main
   checkout, and comments only on its bead.
@@ -36,8 +36,8 @@ lead session and also its first builder; everything below still applies, the dis
   the pipeline rebase and re-run the waiting PR from review.
 - One pipeline run per train. Don't push while a run is in flight unless review or test asked for that fix. Never
   restart the pipeline daemon or reboot a machine while runs are active.
-- Review settles in one fix round: round 1 fixes every error and warning; later rounds fix errors only. Two rounds
-  at most, the rest become beads.
+- Review ends by round 3: round 1 fixes every error and warning; round 2 fixes errors only; round 3 fixes nothing, and
+  what it raised becomes beads.
 - At `checks-passed`: the repo's pre-merge check in the branch's own checkout, judged by its exit code (never
   through `tail`), then merge, then confirm the commits are on the canonical main.
 - The pre-merge check also starts the pipeline report, so the run, its rounds and the merge reach the bead's trace
