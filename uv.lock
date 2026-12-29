@@ -6,21 +6,6 @@ resolution-markers = [
     "python_full_version < '3.14'",
 ]
 
-[manifest.dependency-groups]
-dev = [
-    { name = "aiosqlite", specifier = ">=0.19" },
-    { name = "numpy" },
-    { name = "pillow" },
-    { name = "playwright", specifier = "==1.58.0" },
-    { name = "pytest" },
-    { name = "python-telegram-bot", specifier = ">=20.7" },
-    { name = "pyyaml", specifier = ">=6" },
-    { name = "scipy" },
-    { name = "sherpa-onnx", specifier = ">=1.10" },
-    { name = "ty", specifier = "==1.0.0" },
-    { name = "typer", specifier = ">=0.12" },
-]
-
 [[package]]
 name = "aiosqlite"
 version = "0.22.1"
@@ -68,6 +53,43 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/51/33/4cd27639502f010084bcef7a2036391dd637439901341ce1a530f36f6e51/certifi-2026.11.20.tar.gz", hash = "sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e", size = 128901, upload-time = "2026-11-20T23:37:49.522Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl", hash = "sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f", size = 127913, upload-time = "2026-11-20T23:37:48.117Z" },
+]
+
+[[package]]
+name = "chop-conventions"
+version = "0.0.0"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "aiosqlite" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "playwright" },
+    { name = "pytest" },
+    { name = "python-telegram-bot" },
+    { name = "pyyaml" },
+    { name = "scipy" },
+    { name = "sherpa-onnx" },
+    { name = "ty" },
+    { name = "typer" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "aiosqlite", specifier = ">=0.19" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "playwright", specifier = "==1.58.0" },
+    { name = "pytest" },
+    { name = "python-telegram-bot", specifier = ">=20.7" },
+    { name = "pyyaml", specifier = ">=6" },
+    { name = "scipy" },
+    { name = "sherpa-onnx", specifier = ">=1.10" },
+    { name = "ty", specifier = "==1.0.0" },
+    { name = "typer", specifier = ">=0.12" },
 ]
 
 [[package]]

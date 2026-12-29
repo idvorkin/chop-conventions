@@ -1,5 +1,13 @@
-# Type-checking environment only: nothing here is installed or packaged. The scripts keep
-# their own PEP 723 deps; this group mirrors them so ty can resolve third-party imports.
+# Type-checking environment only: nothing here is installed or packaged.
+[project]
+name = "chop-conventions"
+version = "0.0.0"
+# Without a minimum here, uv takes it from whichever Python it finds and rewrites uv.lock to
+# match, which fails the ty commit hook. A minimum on the dependency group does not stop that.
+requires-python = ">=3.12"
+
+# The scripts keep their own PEP 723 deps; this group mirrors them so ty can resolve
+# third-party imports.
 [dependency-groups]
 dev = [
     "ty==1.0.0",
