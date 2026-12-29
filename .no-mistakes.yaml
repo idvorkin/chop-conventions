@@ -15,8 +15,9 @@ commands:
   # so its defaults (tabs, semicolons, double quotes) would rewrite all of server.ts.
   lint: "SKIP=test,biome-check pre-commit run --from-ref \"$(git merge-base HEAD origin/main)\" --to-ref HEAD"
 
-# CI exists but runs no tests: .github/workflows/claude-code-review.yml posts a Claude
-# review comment on every PR, claude.yml answers @claude mentions.
+# No workflow checks a PR: claude.yml only answers @claude mentions. Without this line the
+# gate waits for checks that never come. Remove it when a workflow runs on pull requests.
+no_ci: true
 
 ignore_patterns:
   - "zz-chop-logs/**"
