@@ -14,6 +14,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -39,7 +40,9 @@ def thread_of(reply: str) -> str | None:
 
 MIC = Path.home() / ".local" / "bin" / "mic"
 EAR = str(Path(__file__).resolve().parent / "call_ear.py")
-LIVE_CONTROL = "/Applications/Live Control.app/Contents/Helpers/live-control"
+LIVE_CONTROL_APP = "/Applications/Live Control.app"
+LIVE_CONTROL = f"{LIVE_CONTROL_APP}/Contents/Helpers/live-control"
+OPEN_SECONDS = 15
 
 
 def run(args: list[str], text: str | None = None) -> tuple[bool, str]:
@@ -71,13 +74,37 @@ def switch_mic() -> tuple[bool, str]:
     return run([str(MIC)])
 
 
+def share_screen() -> tuple[bool, str]:
+    """Turn sharing on, opening Live Control first when it is closed: it is no login item, so a restart closes it."""
+    on = [LIVE_CONTROL, "on", "--as", "Claude"]
+    # The words tell a closed app from a running one that gave no answer: `live-control` exits 69 for both.
+    closed = "Live Control is not running"
+    ok, said = run(on)
+    if ok or closed not in said:
+        return ok, said
+    # -g keeps it out of the user's way.
+    opened, why = run(["open", "-g", LIVE_CONTROL_APP])
+    if not opened:
+        return False, f"Live Control is closed and could not be opened: {why}"
+    give_up = time.monotonic() + OPEN_SECONDS
+    while time.monotonic() < give_up:
+        time.sleep(0.5)
+        ok, said = run(on)
+        if ok or closed not in said:
+            return ok, said
+    return (
+        False,
+        f"Live Control was opened but did not answer in {OPEN_SECONDS} seconds",
+    )
+
+
 def main() -> int:
     result: dict[str, object] = {"ready": False}
     # A problem with the mic, the listener or the screen is worth saying but doesn't stop a call.
     mic_ok, result["mic"] = switch_mic()
     result["mic_ok"] = mic_ok
     result["listener_ok"], result["listener"] = run([EAR, "start"])
-    result["screen_ok"], result["screen"] = run([LIVE_CONTROL, "on", "--as", "Claude"])
+    result["screen_ok"], result["screen"] = share_screen()
     reached, answer = run(["larry", "threads", "--limit", "1"])
     result["larry"] = "reachable" if reached else answer
     if reached:

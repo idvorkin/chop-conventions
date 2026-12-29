@@ -25,7 +25,8 @@ sentence, and go on: an old version doesn't stop a call.
 ```
 
 It prints `mic`, `listener`, `screen`, `larry`, `thread` and `ready`. It needs a Mac with macOS 14.4 or later, `larry`
-(the Cockpit) and Live Control; it builds the mic switcher and the listener the first time.
+(the Cockpit) and Live Control; it builds the mic switcher and the listener the first time, and opens Live Control in
+the background when it isn't running.
 
 - **Ready:** say in one sentence which mic is in use, that the call is being recorded and that the screen is shared,
   then ask the user to type `/voice call`. A skill can't start the call itself.
