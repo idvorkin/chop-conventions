@@ -441,6 +441,51 @@ def parse_lsof(text: str) -> list[tuple[str, str, list[int]]]:
     return [(host, port, [int(pid)]) for pid, host, port in row.findall(text)]
 
 
+def parse_nettop(text: str) -> list[tuple[str, str, list[int]]]:
+    """`nettop -L 1 -n -x -m tcp -J state` -> (host, port, pids). A line per program,
+    `name.pid,,`, comes before the lines of its sockets."""
+    out = []
+    pids: list[int] = []
+    for line in text.splitlines():
+        if m := re.match(r"tcp(4|6) (\S+)<->\S+,Listen,", line):
+            host, _, port = m[2].rpartition(":" if m[1] == "4" else ".")
+            out.append((host, port, pids))
+        elif m := re.fullmatch(r".*\.(\d+),,", line):
+            pids = [int(m[1])]
+    return out
+
+
+def read_ports(
+    s: Scan, darwin: bool
+) -> tuple[list[tuple[str, str, list[int], str]], dict[str, str]]:
+    """Every listener as (host, port, pids, check), and what couldn't be read and why."""
+    if not darwin:
+        code, out = s.run(["ss", "-ltnpH"])
+        if code:
+            return [], {ALL_PORTS: f"ss failed ({code})"}
+        return [(*row, ALL_PORTS) for row in parse_ss(out)], {}
+    code, out = s.run(["netstat", "-anvW", "-p", "tcp"])
+    if not code and "(state)" in out:
+        return [(*row, ALL_PORTS) for row in parse_netstat(out)], {}
+    # macOS 27 gives netstat an empty table, exit 0 and not even a header, when one of
+    # the programs that started it is signed ad hoc, as Homebrew's and uv's Python are.
+    # Apple's nettop still gets every port, but names one program for each. lsof names
+    # all of yours that share one, so a list saved from lsof alone keeps matching.
+    failed = f"netstat failed ({code})" if code else "netstat listed nothing"
+    code, out = s.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"])
+    own, unread = [(*row, OWN_PORTS) for row in parse_lsof(out)], {}
+    if not own:  # it exits 1 both for "none" and for an error
+        unread[OWN_PORTS] = f"lsof listed nothing ({code})"
+    code, out = s.run(["nettop", "-L", "1", "-n", "-x", "-m", "tcp", "-J", "state"])
+    every = [] if code else [(*row, ALL_PORTS) for row in parse_nettop(out)]
+    if every:
+        return own + every, unread
+    failed += f"; nettop failed ({code})" if code else "; nettop listed nothing"
+    if own:
+        failed += "; lsof can't see ports of system programs"
+    return own, {**unread, ALL_PORTS: failed}
+
+
 def _program(path: str, cmdline: str) -> str:
     """The program's path; a bare interpreter also gets its script's name."""
     label = app_name(Path(path).name, redact(cmdline))
@@ -496,63 +541,51 @@ def system_picked(numbers: range, port: int, program: str) -> bool:
 def ports(s: Scan, darwin: bool) -> None:
     s.handed_out = handed_out(s, darwin)
     # ponytail: TCP only. UDP has no "listening" state, so it would be mostly noise.
-    cmd = ["netstat", "-anvW", "-p", "tcp"] if darwin else ["ss", "-ltnpH"]
-    parse = parse_netstat if darwin else parse_ss
-    code, out = s.run(cmd)
-    check, failed = ALL_PORTS, f"{cmd[0]} failed ({code})" if code else ""
-    # macOS 27 can hide the list: exit 0 and no output, not even the header.
-    if darwin and not code and "(state)" not in out:
-        failed = "netstat listed nothing"
-    if not failed:
-        rows = parse(out)
-    elif darwin:
-        cmd, parse = ["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"], parse_lsof
-        code, out = s.run(cmd)
-        rows, check = parse(out), OWN_PORTS
-        if rows:
-            failed += "; lsof can't see ports of system programs"
-        else:  # it exits 1 both for "none" and for an error
-            s.unread[OWN_PORTS] = f"lsof listed nothing ({code})"
-        s.unread[ALL_PORTS] = failed
-    else:
-        s.unread[ALL_PORTS] = failed
-        return
+    rows, unread = read_ports(s, darwin)
+    s.unread |= unread
     named = programs_darwin if darwin else programs_linux
-    programs = named(s, {p for _, _, owners in rows for p in owners})
+    programs = named(s, {p for _, _, owners, _ in rows for p in owners})
     # A program can end after the port list was read. Only a second list tells whether
     # its port closed too: a child process may still hold it.
     doubtful = {
         (host, port)
-        for host, port, owners in rows
+        for host, port, owners, _ in rows
         if port.isdigit()
         and int(port) in s.handed_out
         and set(owners) - programs.keys()
     }
     if doubtful:
-        code, out = s.run(cmd)
-        again = parse(out)
-        # An empty list from a Mac is a failed reading, not proof that the ports closed.
-        worked = bool(again) if darwin else code == 0
-        if worked:
+        again, unread_again = read_ports(s, darwin)
+        # A second list that saw less than the first is no proof that a port closed.
+        if unread_again.keys() <= unread.keys():
             again = [row for row in again if row[:2] in doubtful]
             rows = [row for row in rows if row[:2] not in doubtful] + again
-            programs |= named(s, {p for _, _, owners in again for p in owners})
+            programs |= named(s, {p for _, _, owners, _ in again for p in owners})
     seen: dict[tuple[int, str], set[str]] = {}
-    for host, port, owners in rows:
+    # A port that lsof can see was never hidden: the first full list must not accept
+    # it along with the ports of system programs.
+    own: set[tuple[int, str]] = set()
+    for host, port, owners, check in rows:
         if port.isdigit():
             names = {programs.get(p, NO_PROGRAM) for p in owners} or {NO_PROGRAM}
             seen.setdefault((int(port), scope(host)), set()).update(names)
-    floating: dict[tuple[str, str], int] = {}
+            if check == OWN_PORTS:
+                own.add((int(port), scope(host)))
+    floating: dict[tuple[str, str], list[str]] = {}
     for (port, who), names in sorted(seen.items()):
+        check = OWN_PORTS if (port, who) in own else ALL_PORTS
         if all(system_picked(s.handed_out, port, name) for name in names):
             for name in names:
-                floating[name, who] = floating.get((name, who), 0) + 1
+                floating.setdefault((name, who), []).append(check)
             continue
         what = f"port {port}, reachable by: {who}"
         value = ", ".join(sorted(names))
         s.add(f"port:{port}:{who.replace(' ', '-')}", PORTS, what, value, check)
-    for (name, who), n in floating.items():
-        what = f"{n} ports with a number the system picked, reachable by: {who}"
+    for (name, who), checks in floating.items():
+        what = (
+            f"{len(checks)} ports with a number the system picked, reachable by: {who}"
+        )
+        check = OWN_PORTS if OWN_PORTS in checks else ALL_PORTS
         s.add(any_port(name, who), PORTS, what, name, check)
     hidden = sum(NO_PROGRAM in names for names in seen.values())
     if hidden:
