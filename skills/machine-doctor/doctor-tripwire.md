@@ -35,7 +35,10 @@ $TRIP status --all                    # every item, who accepted it and why
 - **Port numbers the system picks are left out.** A program that asks for "any port" gets a new
   number at each start (macOS 49152 and up; Linux: `net.ipv4.ip_local_port_range`). Those ports are
   one item per program and reach, with a count. One more such port of the same program with the
-  same reach is not reported. If the program isn't readable, the number stays.
+  same reach is not reported. If the program isn't readable, the number stays, unless the port
+  closed while the check ran: then it is left out. On a Mac this covers the ports from 32768 up
+  that OrbStack opens for its Linux machines too, because Linux picked those numbers. Their item
+  names OrbStack, not the program in the machine.
 - **On macOS 27 the port list can be your own programs' only.** There `netstat` can exit
   cleanly and print nothing. The tripwire then says it couldn't read the open ports and falls back
   to `lsof`, which doesn't show ports of system programs (remote login, screen sharing).

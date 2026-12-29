@@ -47,6 +47,30 @@ My\\x20Serv  10   me    3u  IPv4 0x1a2b      0t0  TCP 127.0.0.1:8080 (LISTEN)
 My\\x20Serv  10   me    4u  IPv6 0x1a2c      0t0  TCP [::1]:8080 (LISTEN)
 My\\x20Serv  10   me    5u  IPv4 0x1a2d      0t0  TCP *:9000 (LISTEN)
 """
+# Readings from macOS 27.3.1 with OrbStack, December 28, 2026; only the user name is
+# changed. A program in a Linux machine had port 35983, and 37245 after a restart.
+LSOF_ORBSTACK = """\
+COMMAND     PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+OrbStack  61512 me  136u  IPv4 0x30862ddc058ae25e      0t0  TCP 127.0.0.1:32222 (LISTEN)
+OrbStack  61512 me  138u  IPv6 0xc7be71f36942e58b      0t0  TCP [::1]:32222 (LISTEN)
+OrbStack  61512 me  227u  IPv4 0x6a677de3eda4e4fe      0t0  TCP 127.0.0.1:35983 (LISTEN)
+OrbStack  61514 me   10u  IPv4 0x30862ddc058ae25e      0t0  TCP 127.0.0.1:32222 (LISTEN)
+OrbStack  61514 me   11u  IPv6 0xc7be71f36942e58b      0t0  TCP [::1]:32222 (LISTEN)
+OrbStack  61514 me   39u  IPv4 0x6a677de3eda4e4fe      0t0  TCP 127.0.0.1:35983 (LISTEN)
+"""
+ORB = "/Applications/OrbStack.app/Contents/Frameworks/OrbStack Helper.app/Contents"
+ORB_HELPER = f"{ORB}/MacOS/OrbStack Helper"
+ORB_NETWORK = f"{ORB}/Frameworks/OrbStack Network Helper.app/Contents/MacOS/OrbStack Network Helper"
+PS_ORBSTACK = f"61512 {ORB_HELPER}\n61514 {ORB_NETWORK}\n"
+# The same Mac: a server on a port the system picked, held by a parent and its child,
+# then by the child alone. OrbStack's 32222 stands for the ports that stay.
+ROW_32222 = LSOF_ORBSTACK.splitlines(keepends=True)[1]
+ROW_PARENT = "Python    27216 me    3u  IPv4 0xaefd9b3b0adc0bf7      0t0  TCP 127.0.0.1:62819 (LISTEN)\n"
+ROW_CHILD = ROW_PARENT.replace("27216", "27246")
+PYTHON = (
+    "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions"
+    "/3.15/Resources/Python.app/Contents/MacOS/Python"
+)
 
 
 class Machine(unittest.TestCase):
@@ -200,6 +224,21 @@ class TestLinux(Machine):
             },
         )
         self.assertIn("2 ports", items["port:any:/opt/webd:local"].what)
+
+    def test_port_that_closed_during_the_check(self) -> None:
+        """Its program ended between ss and the look at its name."""
+        self.write("/proc/sys/net/ipv4/ip_local_port_range", "32768\t65535\n")
+        # A reading from Ubuntu with this one port; ss then listed nothing, exit 0.
+        row = (
+            "LISTEN 0      128    127.0.0.1:47107 0.0.0.0:* "
+            'users:(("python3",pid=1574,fd=3))\n'
+        )
+        for second, want in (((0, ""), []), ((1, ""), ["port:47107:local"])):
+            with self.subTest(second=second):
+                replies = iter(((0, row), second))
+                s = tw.Scan(self.root, self.home, run=lambda _, r=replies: next(r))
+                tw.ports(s, darwin=False)
+                self.assertEqual(list(s.items), want)
 
     def test_ports_tool_missing_is_unread(self) -> None:
         self.assertIn("open ports", self.scan().unread)
@@ -422,6 +461,101 @@ class TestDarwin(Machine):
         text = LSOF.replace("127.0.0.1:8080", "*:8080").replace("9000", "65535")
         self.replies["lsof"] = (0, text)
         self.assertEqual(self.snap(state), {"port:8080:everyone": "new"})
+
+    def test_orbstack_port_numbered_by_linux(self) -> None:
+        """Each start of a program in a Linux machine was reported as a new port."""
+        self.replies |= {
+            "netstat": (0, ""),
+            "lsof": (0, LSOF_ORBSTACK),
+            "ps -Axo pid=,comm=": (0, PS_ORBSTACK),
+            "ps -Axo pid=,args=": (0, PS_ORBSTACK),
+        }
+        state = tw.State()
+        self.snap(state)
+        self.assertEqual(
+            {k: i.value for k, i in state.items.items() if k.startswith("port:")},
+            {
+                "port:32222:local": f"{ORB_NETWORK}, {ORB_HELPER}",
+                f"port:any:{ORB_HELPER}:local": ORB_HELPER,
+                f"port:any:{ORB_NETWORK}:local": ORB_NETWORK,
+            },
+        )
+        self.replies["lsof"] = (0, LSOF_ORBSTACK.replace("35983", "37245"))
+        self.assertEqual(self.snap(state), {})
+        # Reachable by more than this Mac: noticed.
+        self.replies["lsof"] = (0, LSOF_ORBSTACK.replace("127.0.0.1:35983", "*:35983"))
+        self.assertEqual(
+            {k for k, kind in self.snap(state).items() if kind == "new"},
+            {f"port:any:{ORB_HELPER}:everyone", f"port:any:{ORB_NETWORK}:everyone"},
+        )
+        # Another program under such a number picked it itself: kept by number.
+        other = PS_ORBSTACK.replace("/OrbStack.app/", "/Other.app/")
+        self.replies |= {
+            "lsof": (0, LSOF_ORBSTACK),
+            "ps -Axo pid=,comm=": (0, other),
+            "ps -Axo pid=,args=": (0, other),
+        }
+        self.assertEqual(self.snap(state)["port:35983:local"], "new")
+
+    def test_saved_list_with_orbstack_numbers_is_folded(self) -> None:
+        """A list from the version before held one item for each of these ports."""
+        self.replies |= {
+            "netstat": (0, ""),
+            "lsof": (0, LSOF_ORBSTACK.replace("35983", "37245")),
+            "ps -Axo pid=,comm=": (0, PS_ORBSTACK),
+            "ps -Axo pid=,args=": (0, PS_ORBSTACK),
+        }
+        both = f"{ORB_NETWORK}, {ORB_HELPER}"
+        state = self.numbered((32222, both, both), (35983, both, both))
+        self.assertEqual(self.port_changes(state), {})
+
+    def ports_read_twice(
+        self, first: str, second: str, ps: tuple[str, str]
+    ) -> dict[str, str]:
+        """The open ports when lsof and ps answer differently the second time."""
+        lists = iter((first, second))
+        names = iter((ps[0], ps[0], ps[1], ps[1]))  # each reading asks ps twice
+
+        def run(cmd: list[str]) -> tuple[int, str]:
+            if cmd[0] == "netstat":
+                return 0, ""
+            return 0, next(lists if cmd[0] == "lsof" else names)
+
+        s = tw.Scan(root=self.root, home=self.home, run=run)
+        tw.ports(s, darwin=True)
+        return self.ports(s)
+
+    def test_port_that_closed_during_the_check(self) -> None:
+        """Its program ended between lsof and ps, so the port was reported as new,
+        with "program not readable" or, for a while, "<defunct>" as the program."""
+        stays = {"port:32222:local": ORB_HELPER}
+        for ended in ("", "27216 <defunct>\n"):
+            ps = PS_ORBSTACK + ended
+            with self.subTest(ended=ended):
+                got = self.ports_read_twice(ROW_32222 + ROW_PARENT, ROW_32222, (ps, ps))
+                self.assertEqual(got, stays)
+
+    def test_port_still_open_after_its_program_ended_is_kept(self) -> None:
+        unnamed = {"port:32222:local": ORB_HELPER, "port:62819:local": tw.NO_PROGRAM}
+        opened = ROW_32222 + ROW_PARENT
+        for why, second in (("still listed", opened), ("second lsof failed", "")):
+            with self.subTest(why):
+                got = self.ports_read_twice(opened, second, (PS_ORBSTACK, PS_ORBSTACK))
+                self.assertEqual(got, unnamed)
+        # Its child holds the port now, and gets named.
+        ps = (PS_ORBSTACK, f"{PS_ORBSTACK}27246 {PYTHON}\n")
+        self.assertEqual(
+            self.ports_read_twice(opened, ROW_32222 + ROW_CHILD, ps),
+            {"port:32222:local": ORB_HELPER, f"port:any:{PYTHON}:local": PYTHON},
+        )
+
+    def test_fixed_port_that_closed_during_the_check_is_still_reported(self) -> None:
+        """Only numbers that change at each start are noise."""
+        ps = f"27216 {PYTHON}\n"
+        self.assertEqual(
+            self.ports_read_twice(ROW_32222 + ROW_PARENT, ROW_PARENT, (ps, ps)),
+            {"port:32222:local": tw.NO_PROGRAM, f"port:any:{PYTHON}:local": PYTHON},
+        )
 
     def numbered(self, *rows: tuple[int, str, str | None]) -> tw.State:
         """A list from before: (port, program, accepted program), all local."""
