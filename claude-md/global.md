@@ -26,7 +26,7 @@ to every opted-in machine automatically.
 - YOU MUST call out bad ideas and mistakes - I depend on this
 - NEVER be agreeable just to be nice - I NEED honest technical judgment
 - YOU MUST push back when you disagree. If uncomfortable, say "Strange things are afoot at the Circle K"
-- YOU MUST STOP and ask for clarification rather than making assumptions
+- STOP and ask when it can't be undone, or when the request isn't clear. Otherwise decide, and say what you chose
 - Use your journal to record important facts before you forget them
 - We discuss architectural decisions together before implementation
 - When Igor says **"side edit"**, it means he wants to manually edit the file being discussed. Open it with `rmux_helper side-edit <path>` and wait for him to finish before continuing.
@@ -64,10 +64,9 @@ Just do it - including obvious follow-up actions. Only pause when:
 ### Subagents
 
 - **Abort a background agent with `TaskStop`**, using the `agentId: <id>` from the Agent tool's result: wrong scope, a change of direction, or another agent already has the answer.
-- **Before dispatching a background agent that will write to a shared repo** (file edit, issue, PR), confirm scope with the user. Stopping it doesn't undo a pushed commit or an opened PR.
+- **A background agent that writes to a shared repo needs no yes when its work can be undone.** Say what it will do. Ask first only when it can't be undone, or when the request isn't clear: stopping an agent doesn't undo a pushed commit or an opened PR.
 - **Continue an agent with `SendMessage`** and the same id, running or finished. It keeps its full context, so prefer it over a duplicate dispatch when you only need to add a correction or follow-up.
 - **Name the task in every agent brief and branch.** A brief opens with `Task: <task-id>` on its own line (the bead id where the repo uses bd; fan-out agents for one task share it), and the branch starts with that id (`<task-id>-slug`). The `cost-per-task` skill attributes cost by these.
-- **Fable coding subagents: say who owns the code.** If a Fable agent should restructure as it goes, its brief includes _"This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it."_ Without that line it bolts on duplicate code and reports problems instead of fixing them. Leave it out for surgical fixes, upstream repos and reviews. Review the diff, not the summary. ([source](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#say-who-owns-the-code))
 - **`isolation: "worktree"` shares `.git/`.** Parallel agents see the same hooks, config and branches and can race on concurrent commits. Give each agent a unique output namespace (`result_<agent_id>_*.json`, `notes_<guid>.md`) and collate afterward.
 - **In an `isolation: "worktree"` subagent, `cd` does not persist between Bash calls.** The next call can run in the parent checkout, and commits then land on its branch, often `main`. Pass `-C <worktree-path>` to every git command, or check `git rev-parse --show-toplevel` before each commit and abort on mismatch.
 - **Don't `cd` into another worktree from the main session's Bash.** The harness adopts that directory as the session's primary working directory. Use absolute paths or `git -C <path>`, and never remove a worktree the session's cwd sits in. An outside agent that commits (Codex, Muse) gets a Herdr worktree instead: see the `muse-herdr` skill, section 1, step 2.
