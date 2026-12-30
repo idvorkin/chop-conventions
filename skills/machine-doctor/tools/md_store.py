@@ -17,6 +17,8 @@ DEFAULT_STATE_DIR = Path("~/.local/state/machine-doctor").expanduser()
 # On a Mac that had crashed daily for weeks, macOS's oldest report was 8 days old.
 # These rows are tiny, so they outlast the samples and macOS's own reports.
 CRASH_KEEP_DAYS = 90
+# "How often does this happen" takes months to answer.
+EMERGENCY_KEEP_DAYS = 90
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sample (
@@ -29,6 +31,21 @@ CREATE TABLE IF NOT EXISTS sample (
     nproc         INTEGER,
     is_spike      INTEGER NOT NULL DEFAULT 0,
     thermal       INTEGER                -- macOS thermal pressure 0..4; NULL off-mac
+);
+CREATE TABLE IF NOT EXISTS emergency (
+    started   INTEGER PRIMARY KEY,
+    ended     INTEGER,
+    answer_s  REAL,                      -- at the start; NULL: no answer
+    heaviest  TEXT NOT NULL,
+    noticed   INTEGER,                   -- when the person was told on this Mac
+    sent      INTEGER                    -- when Infinitary's Inbox took the event
+);
+CREATE TABLE IF NOT EXISTS lowered (     -- programs given background priority
+    ts        INTEGER NOT NULL,
+    pid       INTEGER NOT NULL,
+    name      TEXT NOT NULL,
+    put_back  INTEGER,                   -- NULL: still lowered
+    PRIMARY KEY (ts, pid)
 );
 CREATE TABLE IF NOT EXISTS proc_sample (
     ts        INTEGER NOT NULL,
@@ -127,6 +144,9 @@ def insert_sample(
 def prune(conn: sqlite3.Connection, now_ts: int, keep_days: int = 7) -> int:
     cutoff = now_ts - keep_days * 86400
     dropped = conn.execute("DELETE FROM sample WHERE ts < ?", (cutoff,)).rowcount
+    old = (now_ts - EMERGENCY_KEEP_DAYS * 86400,)
+    conn.execute("DELETE FROM emergency WHERE started < ?", old)
+    conn.execute("DELETE FROM lowered WHERE ts < ?", old)
     conn.execute("DELETE FROM proc_sample WHERE ts < ?", (cutoff,))
     conn.execute("DELETE FROM app_sample WHERE ts < ?", (cutoff,))
     conn.execute("DELETE FROM crash WHERE ts < ?", (now_ts - CRASH_KEEP_DAYS * 86400,))
@@ -301,3 +321,84 @@ def procs_at(conn: sqlite3.Connection, ts: int) -> list[ProcSample]:
         )
         for r in rows
     ]
+
+
+@dataclass(frozen=True)
+class Emergency:
+    started: int
+    ended: int | None
+    answer_s: float | None  # None: Infinitary did not answer
+    heaviest: str
+    noticed: int | None
+    sent: int | None
+
+
+def start_emergency(
+    conn: sqlite3.Connection, ts: int, answer_s: float | None, heaviest: str
+) -> None:
+    conn.execute(
+        "INSERT OR REPLACE INTO emergency (started, answer_s, heaviest) VALUES (?,?,?)",
+        (ts, answer_s, heaviest),
+    )
+    conn.commit()
+
+
+def end_emergency(conn: sqlite3.Connection, ts: int) -> None:
+    conn.execute("UPDATE emergency SET ended = ? WHERE ended IS NULL", (ts,))
+    conn.commit()
+
+
+def emergencies_since(conn: sqlite3.Connection, since_ts: int) -> list[Emergency]:
+    rows = conn.execute(
+        "SELECT started, ended, answer_s, heaviest, noticed, sent FROM emergency "
+        "WHERE started >= ? ORDER BY started",
+        (since_ts,),
+    ).fetchall()
+    return [Emergency(*r) for r in rows]
+
+
+def mark_noticed(conn: sqlite3.Connection, started: int, ts: int) -> None:
+    conn.execute("UPDATE emergency SET noticed = ? WHERE started = ?", (ts, started))
+    conn.commit()
+
+
+def mark_sent(conn: sqlite3.Connection, started: int, ts: int) -> None:
+    conn.execute("UPDATE emergency SET sent = ? WHERE started = ?", (ts, started))
+    conn.commit()
+
+
+def insert_lowered(
+    conn: sqlite3.Connection, ts: int, programs: list[tuple[int, str]]
+) -> None:
+    conn.executemany(
+        "INSERT OR REPLACE INTO lowered (ts, pid, name) VALUES (?,?,?)",
+        [(ts, pid, name) for pid, name in programs],
+    )
+    conn.commit()
+
+
+def drop_lowered(conn: sqlite3.Connection, ts: int, pids: list[int]) -> None:
+    conn.executemany(
+        "DELETE FROM lowered WHERE ts = ? AND pid = ?", [(ts, pid) for pid in pids]
+    )
+    conn.commit()
+
+
+def still_lowered(conn: sqlite3.Connection) -> tuple[set[int], int | None]:
+    """(pids, when the first of them was lowered); (empty, None) when none is."""
+    rows = conn.execute("SELECT pid, ts FROM lowered WHERE put_back IS NULL").fetchall()
+    return {r[0] for r in rows}, min((r[1] for r in rows), default=None)
+
+
+def mark_put_back(conn: sqlite3.Connection, ts: int) -> None:
+    conn.execute("UPDATE lowered SET put_back = ? WHERE put_back IS NULL", (ts,))
+    conn.commit()
+
+
+def lowered_in(conn: sqlite3.Connection, e: Emergency) -> tuple[int, int]:
+    """(programs lowered in this emergency, how many of those are still lowered)."""
+    return conn.execute(
+        "SELECT COUNT(*), COUNT(*) - COUNT(put_back) FROM lowered "
+        "WHERE ts >= ? AND ts <= ?",
+        (e.started, e.ended or e.started + 7 * 86400),
+    ).fetchone()
