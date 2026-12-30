@@ -432,3 +432,52 @@ and kept running), hangs, memory kills, and CPU or disk limits.
 
 **What is kept:** name, path, version, times and reason, plus the installed-or-test label. No
 stack traces, no memory contents and no messages from the program.
+
+---
+
+## 9. Overload emergencies
+
+For a Mac whose virtual machine is Infinitary's home: when agents' builds and tests fill the
+processor, Infinitary stops answering and can't pause them itself. `watch` then steps in.
+It is off until `~/.config/machine-doctor/overload.toml` exists:
+
+```toml
+# Any address the Infinitary app itself answers. Use the machine's IP: looking up its
+# name takes about 0.4 seconds, which counts as part of the answer.
+home_url = "https://192.0.2.10:47623/"
+busy_for_seconds = 120    # processor full (under 5% idle) for this long, and
+slow_after_seconds = 1.0  # an answer slower than this, or none in 5 seconds
+# Gets the event on stdin. {id} stays the same when it is sent again.
+event_command = "orb -m infinitary infinitary-axi note - --source machine-doctor --request-id {id}"
+```
+
+Restart `watch` after a change (`launchctl kickstart -k gui/$(id -u)/<label>`), then:
+
+```bash
+~/.claude/skills/machine-doctor/tools/machine_doctor.py overload         # on? how fast is the answer? past emergencies
+~/.claude/skills/machine-doctor/tools/machine_doctor.py overload --try   # show the window and notification, send one event
+```
+
+**What an emergency does**
+
+1. Shows a small window in the top right corner and a notification, once per emergency and at
+   most every 15 minutes, with the Mac's name, the time and the three heaviest groups of
+   programs. While the screen is off or locked it waits, for up to 12 hours. The window closes
+   after two minutes, makes no sound and leaves the keyboard where it was. A Focus holds the
+   notification back without telling the sender; it does not hold back a window.
+2. Gives the test, simulator, browser and build programs that agents started background
+   priority. Agents, terminals, `tmux`, SSH, Tailscale and OrbStack keep theirs. A simulator
+   counts when an agent's program names its device, or when the Simulator app is closed. A
+   new kind of build or test program goes in `WORK` in `tools/md_overload.py`.
+3. Sends one event to Infinitary's Inbox as soon as that answers, for up to an hour.
+
+It ends when the processor has had room for `busy_for_seconds`, and every program gets its
+priority back. A quick answer alone does not end it: the lowered programs are why it is quick.
+Stopping `watch` also puts everything back; after a crash the next `watch` does.
+A second `watch` on the same Mac leaves all of this to the first.
+No program is stopped, and nothing needs administrator rights.
+
+**Don't check with `ping`**: the virtual machine answers it while Infinitary hangs. **Don't use
+`renice`**: only an administrator can undo it. `ps -o pri -p <pid>` shows 4 for a lowered
+program and usually 31 for others; `getpriority` always answers 0 for another program
+(macOS 27).

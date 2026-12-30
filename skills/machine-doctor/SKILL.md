@@ -20,6 +20,7 @@ Diagnose and repair system health. Tiers:
 | `/machine-doctor deep`     | Full probe — git locks, orphaned worktrees, stale servers, MCP                 |
 | `/machine-doctor sleeps`   | macOS: why it slept; who asked for it (`caffeinate` can't block that)          |
 | `/machine-doctor crashes`  | macOS: which programs crashed, how often, tests' listed apart                  |
+| `/machine-doctor overload` | macOS: past overload emergencies, and is their monitor on                      |
 | `/machine-doctor mac`      | macOS runbook — memory pressure, VM memory reclaim, disk, sleep                |
 | `/machine-doctor tripwire` | What changed that looks fishy: start-up items, ways in, open ports, protection |
 
@@ -356,6 +357,7 @@ while it runs (SQLite samples + full-tree spike dumps under
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py servers               # dev servers: port, age, RSS+swap, branch served
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sleeps --since 24h    # macOS: why it slept, who asked for it
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py crashes --since 7d    # macOS: programs that crashed (doctor-macos.md §8)
+~/.claude/skills/machine-doctor/tools/machine_doctor.py overload              # macOS: overload emergencies, what was lowered (doctor-macos.md §9)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sims [--prune]        # macOS: simulator wallpaper caches (doctor-macos.md §2)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py stale                 # macOS: login/launch items and privacy grants of deleted apps (doctor-macos.md §7)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py watch --prune-sims 10m  # also clear shut-down sims' wallpaper caches every 10 min
@@ -391,6 +393,9 @@ Key behaviors:
 - **On macOS it records every crash** within one sample, keeps it 90 days and logs one
   line per program; `report` and `crashes` show them. A crash never goes to
   `--alert-cmd`: that would replace macOS's crash pop-up with another one.
+- **On a Mac with `~/.config/machine-doctor/overload.toml`** a full processor together
+  with a slow or silent Infinitary is an emergency: `watch` tells the person once and
+  lowers the priority of agents' work until it is over (doctor-macos.md §9).
 - **Interval CPU%, not lifetime averages** — a long-lived process that starts spinning
   shows up immediately.
 - Spike triggers (any proc >300% CPU; idle <25% or swap-out sustained 2 samples;

@@ -20,6 +20,7 @@ records history while it runs and answers retroactively:
     machine_doctor.py snapshot --profile gascity   # + Gas City leak hunt
     machine_doctor.py sleeps --since 24h       # macOS: why it slept; who forced it
     machine_doctor.py crashes --since 7d       # macOS: programs that crashed, how often
+    machine_doctor.py overload                 # macOS: overload emergencies and what was done
     machine_doctor.py tripwire snapshot        # what changed that looks fishy? (read-only)
 
 Linux reads /proc; macOS reads ps/top/sysctl/vm_stat and one Mach call, and
@@ -54,6 +55,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import md_crash
+import md_overload
 import md_sims
 import md_stale
 import md_store as store
@@ -867,6 +869,7 @@ def _build_app() -> "typer.Typer":
         try:
             hold_s = parse_duration(hold)
             prune_sims_s = parse_duration(prune_sims)
+            overload_settings = md_overload.load_settings() if IS_DARWIN else None
         except ValueError as e:
             print(e, file=sys.stderr)
             raise typer.Exit(2)
@@ -896,6 +899,22 @@ def _build_app() -> "typer.Typer":
         last_dump_ts = 0
         astate = AlertState()
         host = os.uname().nodename.split(".")[0]
+        monitor = None
+        overload_lock = (
+            md_overload.only_one(Path(f"{db}.overload-lock"))
+            if overload_settings
+            else None
+        )
+        if overload_settings and not overload_lock:
+            print("overload monitor: another watch runs it", flush=True)
+        elif overload_settings:
+            monitor = md_overload.OverloadMonitor(
+                conn, overload_settings, host, cmdlines=_cmdlines, send=send_alert
+            )
+            # launchd stops a job with SIGTERM; leave through `finally`, which puts
+            # lowered programs back.
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+            print(f"overload monitor on: {overload_settings.home_url}", flush=True)
         last_ts = int(time.time())
         last_mono = time.monotonic()
         try:
@@ -909,7 +928,11 @@ def _build_app() -> "typer.Typer":
                 load1 = read_load1()
                 thermal = read_thermal()
                 disk_free = read_disk_free_gb()
-                procs, jmap, _, jt = walk_procs(jmap, jt)
+                # An overloaded Mac can't always list its programs in time. Keep the
+                # last counters then, or the next sample has no CPU figures either.
+                procs, counters, _, read_t = walk_procs(jmap, jt)
+                if counters:
+                    jmap, jt = counters, read_t
                 walk_ms = (time.monotonic() - t0) * 1000
 
                 ts = int(time.time())
@@ -976,6 +999,14 @@ def _build_app() -> "typer.Typer":
                         f"[{time.strftime('%H:%M:%S')}] duplicate sample ts={ts} "
                         "(clock step?) — tick skipped, not overwritten",
                         flush=True,
+                    )
+
+                if monitor:
+                    monitor.tick(
+                        idle_pct=idle,
+                        dt_s=dt,
+                        procs=[p for p in procs if p.pid != SELF_PID],
+                        now=ts,
                     )
 
                 if spiking and (not in_spike or ts - last_dump_ts >= DUMP_THROTTLE_S):
@@ -1052,6 +1083,8 @@ def _build_app() -> "typer.Typer":
         except KeyboardInterrupt:
             print("watch stopped.", file=sys.stderr)
         finally:
+            if monitor:
+                monitor.close(lambda: walk_procs({}, None)[0])
             store.prune(conn, int(time.time()))
             store.prune_spike_dumps(sdir)
 
@@ -1597,6 +1630,65 @@ def _build_app() -> "typer.Typer":
             for path in reader.unreadable:
                 print(f"{NOTE} not read: {path}")
         raise t.Exit(1 if any(g.origin == md_crash.APP for g in groups) else 0)
+
+    @app.command()
+    def overload(
+        since: str = typer.Option("7d", "--since", help="Window: <int><s|m|h|d>."),
+        send_try: bool = typer.Option(
+            False,
+            "--try",
+            help="Also show the window and the notification, and send one event, all "
+            "saying they are only a try.",
+        ),
+        db: str = typer.Option(DEFAULT_DB, "--db"),
+    ) -> None:
+        """macOS: is the overload monitor on, how fast Infinitary answers, and past
+        emergencies with what was done about each."""
+        import typer as t
+
+        if not IS_DARWIN:
+            print("overload is for a Mac: macOS only", file=sys.stderr)
+            raise t.Exit(2)
+        try:
+            since_ts = int(time.time()) - parse_duration(since)
+            settings = md_overload.load_settings()
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            raise t.Exit(2)
+        if settings is None:
+            print(f"{NOTE} off: no {md_overload.SETTINGS}")
+        else:
+            answer_s = md_overload.measure_answer(settings.home_url)
+            print(
+                f"{OK} on: an emergency is a processor that was full for "
+                f"{settings.busy_for_seconds:g}s while Infinitary takes over "
+                f"{settings.slow_after_seconds:g}s to answer, or doesn't\n"
+                f"{NOTE} now: "
+                + ("no answer" if answer_s is None else f"answered in {answer_s:.3f}s")
+            )
+        conn = store.connect(db)
+        for e in store.emergencies_since(conn, since_ts):
+            lowered, still = store.lowered_in(conn, e)
+            end = _ts_label(e.ended) if e.ended else "still going on"
+            print(
+                f"{BAD} {_ts_label(e.started)} to {end}: "
+                f"{md_overload.answer_words(e.answer_s)}; heaviest: "
+                f"{e.heaviest or 'not known'}; lowered {lowered} programs"
+                + (f", {still} not put back yet" if still else "")
+                + ("" if e.noticed else "; no window shown")
+                + ("; event sent" if e.sent else "; no event sent")
+            )
+        if send_try:
+            text = "Nothing is wrong. This shows how an overload would be announced."
+            if not md_overload.can_be_seen():
+                print(f"{NOTE} the screen is off or locked: nobody sees the window")
+            md_overload.tell_person("only a try", text)
+            if settings and settings.event_command:
+                command = settings.event_command.replace(
+                    "{id}", f"overload-try-{int(time.time())}"
+                )
+                sent = send_alert(command, f"Only a try, nothing to do. {text}")
+                print(f"{OK if sent else BAD} event {'' if sent else 'not '}sent")
 
     @app.command()
     def sleeps(
