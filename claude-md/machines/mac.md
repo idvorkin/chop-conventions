@@ -14,6 +14,10 @@ In zsh, `log` is a shell builtin. `log show …` runs the builtin and prints not
 
 **Never run destructive commands without confirmation** — `rm -rf`, `git reset --hard`, `DROP TABLE`, force-push, etc. Show the command and ask before running.
 
-## iOS device builds: one signing build at a time
+## iOS device builds: sign with the key, through BugKit's guard
 
-**Never run two `xcodebuild -allowProvisioningUpdates` builds at once, across all agents** (check first with `pgrep -fl '^[^ ]*xcodebuild .*-allowProvisioningUpdates'`; a bare `pgrep -f xcodebuild` also matches other agents' shells). A concurrent signing build has emptied Xcode's account list, and only Igor can sign back in (Xcode → Settings → Accounts). With no account, builds still sign from cached profiles unless they need a new device or a new capability. After a sign-in, run the build that needs the portal first and alone. Don't trust the `defaults` account key. Details: `~/gits/chop-conventions/deployment/ios-device-signing.md`.
+**Run every `xcodebuild … -allowProvisioningUpdates` through BugKit's `scripts/signing-guard.sh`, and never wrap it in `xcode-signing.lock` yourself.** Builds signed with the App Store Connect key may sign side by side. The guard takes the Mac-wide signing lock itself, and only for a build without the key or one that must sign alone. Set `BUGKIT_SIGN_ALONE=1` for a build that adds a device or a capability.
+
+**This needs a guard whose `scripts/VERSION` is 3 or later; some apps still pin an older BugKit.** With an older one, keep `~/tmp/agent/locks/xcode-signing.lock` around the build, once: many recipes already take it. An older guard also ignores `BUGKIT_SIGN_ALONE`: before a build that adds a device or a capability, check that nothing else is signing: `pgrep -fl '^[^ ]*xcodebuild .*-allowProvisioningUpdates'`.
+
+A build without the key uses Xcode's Apple ID. On a locked Mac it can empty Xcode's account list, and only Igor can sign back in (Xcode → Settings → Accounts). With no account, such builds still sign from cached profiles unless they need a new device or a new capability. After a sign-in, run the build that needs the portal first and alone, with the Mac unlocked. Don't trust the `defaults` account key. Details: `~/gits/chop-conventions/deployment/ios-device-signing.md`.

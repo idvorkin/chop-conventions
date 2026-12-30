@@ -39,7 +39,7 @@ Work lanes are the head's unit; build lanes and host slots are a builder's. Don'
 
 | Role              | Does                                                                                                                                                   | Never                                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| **Head** (1/repo) | splits a request into work lanes; dispatches each to a builder by capacity; owns merge order and the train; says what is on which device; triages bugs | runs two signing builds at once; lets two PRs that edit one file merge out of order                      |
+| **Head** (1/repo) | splits a request into work lanes; dispatches each to a builder by capacity; owns merge order and the train; says what is on which device; triages bugs | runs a build that must sign alone beside another; lets two PRs that edit one file merge out of order     |
 | **Mac builder**   | Xcode, simulators, the Mac build, signing, device installs (cable and network), the over-the-air package                                               | signs with the screen locked without the App Store Connect key; boots simulators outside its build lanes |
 | **Linux builder** | Linux Swift tests (rung 1L), every wasm build and test, token-heavy work (docs, web, research), xtool device builds when every Mac is busy             | reports "no Xcode" as a blocker; it pushes the branch and asks a Mac builder for the Apple rungs         |
 
@@ -190,6 +190,10 @@ Connect API key replaces that login for provisioning, and the screen lock doesn'
   Grabber 4259 and 4273), and Xcode's Apple ID survived. BugKit's `signing-guard.sh` (v0.3.21) lets a build that carries
   all three key flags through on a locked screen; "No Accounts" still stops any build. Builds without the key (cable
   and network installs through Xcode's Apple ID) still wait for an unlock.
+- **Keyed builds sign side by side.** With a guard whose `scripts/VERSION` is 3 or later, only a build without the key
+  or one that must sign alone takes the Mac-wide signing lock, and the guard takes it. An app that pins an older BugKit
+  keeps the lock around its build
+  ([which lock a signing build takes](../../deployment/ios-device-signing.md#which-lock-a-signing-build-takes)).
 
 ## Look things up, don't guess
 
