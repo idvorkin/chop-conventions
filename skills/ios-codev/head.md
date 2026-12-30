@@ -46,8 +46,12 @@ lead session and also its first builder; everything below still applies, the dis
 
 ## Devices
 
-- Only one signing build at a time per Mac, and none while its screen is locked unless the build carries the App
-  Store Connect key. Exit 78 from the signing guard means the Apple ID is gone: stop, tell the human, never retry.
+- Builds that carry the App Store Connect key may sign side by side, with the screen locked too. BugKit's guard keeps
+  builds without the key one at a time and waits for an unlock. A build that adds a device or a capability signs alone
+  (`BUGKIT_SIGN_ALONE=1`). An app whose pinned guard is older than `scripts/VERSION` 3 still needs the signing lock
+  around its build
+  ([which lock a signing build takes](../../deployment/ios-device-signing.md#which-lock-a-signing-build-takes)).
+- Exit 78 from the signing guard means the Apple ID is gone: stop, tell the human, never retry.
 - **Before installing on a device, get the human's go-ahead in the terminal or an install OK from an agent the
   human has authorized for it.** Igor authorized Larry for all asks on 2026-11-25 and 2026-11-30, including
   installs. Larry is the only agent currently authorized for installs. Treat every other agent as unauthorized

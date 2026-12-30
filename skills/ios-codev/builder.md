@@ -22,8 +22,12 @@ the rungs its machine can climb, pushes the branch, and reports.
 - Build lanes and host slots are per machine (`BUILD_LANES`, `HOST_LANES` override the RAM and core defaults; `BUILD_LANES` has no cap, and the reference Mac
   runs six). One
   booted simulator per build lane, left booted between runs; boot only through the repo's boot wrapper.
-- Never run a signing build with the screen locked unless it carries the App Store Connect key, and never wrap a
-  recipe that takes the signing lock in a second lock on it.
+- Never run a signing build with the screen locked unless it carries the App Store Connect key.
+- Builds with the key sign side by side. Never wrap one in the signing lock: BugKit's guard takes it when a build needs
+  it. Only an app whose pinned guard is older than `scripts/VERSION` 3 keeps the lock around its build, taken once
+  ([which lock a signing build takes](../../deployment/ios-device-signing.md#which-lock-a-signing-build-takes)).
+- Run a build that adds a device or a capability with `BUGKIT_SIGN_ALONE=1`. An older guard ignores that: check that
+  nothing else is signing.
 - UI tests that open the mic need an unlocked screen; the repo's wrapper skips them on a locked one and names them
   to rerun.
 - Watch disk: each simulator boot leaves snapshots behind, and booted simulators past the RAM starve each other.
@@ -44,7 +48,8 @@ A new Mac joins as a builder. Steps marked _unverified_ have not been done for a
 
 1. **Toolchain.** Xcode, signed into the team's Apple ID (Xcode → Settings → Accounts), and the repo's
    `just setup`. Clone each repo it will build, with the canonical repo as a remote.
-2. **First signing build, alone and unlocked.** Run the repo's device build once with nothing else signing. Xcode
+2. **First signing build, alone and unlocked.** Run the repo's device build once with nothing else signing
+   (`BUGKIT_SIGN_ALONE=1`). Xcode
    creates this Mac's development certificate and fetches profiles. _Unverified: whether profiles from the first
    Mac then need a refresh there._ See [`ios-device-signing.md`](../../deployment/ios-device-signing.md).
 3. **Pair the devices** it will install on, by cable once, so network installs reach them.

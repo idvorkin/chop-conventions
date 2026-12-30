@@ -43,9 +43,11 @@ Rules that go with the names:
   included; `deploy` installs main. Device ids never go in a public repo: `device phone` and `device ipad` read
   the id from a gitignored `*.local` file or the environment (`DEVICE=`). A repo that records installs (a deploys
   ledger) records `device` installs there too.
-- **The signing lock.** The target is that `device` and `ota` take `~/tmp/agent/locks/xcode-signing.lock`
-  themselves, so nobody wraps them. Not every app does yet; until it does, its AGENTS.md says who holds the lock,
-  and the table below marks it.
+- **Locks.** `device` holds its own app's lock (`~/tmp/agent/locks/install-<bundle-id>.lock`) from generation to
+  launch, and the device's lock (`device-<udid>.lock`) while it installs. Neither `device` nor `ota` takes
+  `xcode-signing.lock`: BugKit's guard does, and only for a build without the App Store Connect key or one that must
+  sign alone. Not every app is there yet. While an app pins a guard older than `scripts/VERSION` 3, the signing lock stays
+  around its build, and its AGENTS.md says who holds it.
 - **Not a vocabulary job** (a repo's own name is fine): the scripts the vocabulary recipes call
   (context-grabber's `native-lint-format`, `native-build-device`), and the app's own tools (`analyze`, `score`,
   `head`, `screenshots`, `timer-cues`), and a Mac app's reads of its own log (audio-debugger's `session-log`,
@@ -77,27 +79,26 @@ Aliases come in two kinds:
 
 After the 2026-12-14 alignment. `—`: the app doesn't do that job. A retired name is in brackets after the new one.
 
-| Recipe                          | context-grabber                   | exercise-analyzer    | think-a-card-trainer                                | magic-monitor-native        | audio-debugger       | hand-control | voice-keyboard |
-| ------------------------------- | --------------------------------- | -------------------- | --------------------------------------------------- | --------------------------- | -------------------- | ------------ | -------------- |
-| `setup`                         | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
-| `fmt`                           | yes [`native-format`]             | yes [`format`]       | yes                                                 | yes                         | yes                  | yes          | —              |
-| `lint`                          | yes                               | yes                  | yes (SwiftLint only; `fmt-check` is swift-format's) | yes                         | yes                  | yes          | —              |
-| `test`                          | yes (picks what the branch needs) | yes                  | yes                                                 | yes                         | yes                  | yes          | yes            |
-| `test-full`                     | yes [`native-test`]               | yes                  | yes                                                 | yes                         | yes                  | yes          | —              |
-| `test-linux`                    | yes                               | yes                  | yes                                                 | yes                         | —                    | —            | —              |
-| `build`                         | iOS sim                           | iOS sim              | iOS sim                                             | Mac app                     | Mac app              | Mac app      | —              |
-| `run`                           | Mac app                           | sim                  | sim                                                 | Mac app                     | Mac app              | Mac app      | —              |
-| `install`                       | —                                 | —                    | —                                                   | yes                         | yes                  | yes          | —              |
-| `test-sim`                      | yes [`native-test-sim`]           | yes                  | —                                                   | yes, iPad [`ipad-selftest`] | yes [`ios-selftest`] | —            | yes            |
-| `test-ui`                       | through `test-ladder`             | yes                  | —                                                   | —                           | —                    | —            | —              |
-| `selftest`                      | —                                 | —                    | —                                                   | yes                         | yes                  | yes          | —              |
-| `device`                        | phone, ipad [`native-run-device`] | phone [`run-device`] | phone [`run-device`]                                | ipad [`ipad`]               | phone [`iphone`]     | —            | phone          |
-| `deploy`                        | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
-| `ota`                           | yes                               | yes                  | —                                                   | —                           | yes                  | —            | yes            |
-| `pull-logs`                     | yes                               | yes                  | yes                                                 | —                           | —                    | —            | yes            |
-| `bugs-check`                    | yes                               | yes                  | yes                                                 | —                           | —                    | —            | —              |
-| `pre-merge`                     | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
-| `device` holds the signing lock | itself                            | the caller           | the caller                                          | itself                      | itself               | —            | the caller     |
+| Recipe       | context-grabber                   | exercise-analyzer    | think-a-card-trainer                                | magic-monitor-native        | audio-debugger       | hand-control | voice-keyboard |
+| ------------ | --------------------------------- | -------------------- | --------------------------------------------------- | --------------------------- | -------------------- | ------------ | -------------- |
+| `setup`      | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
+| `fmt`        | yes [`native-format`]             | yes [`format`]       | yes                                                 | yes                         | yes                  | yes          | —              |
+| `lint`       | yes                               | yes                  | yes (SwiftLint only; `fmt-check` is swift-format's) | yes                         | yes                  | yes          | —              |
+| `test`       | yes (picks what the branch needs) | yes                  | yes                                                 | yes                         | yes                  | yes          | yes            |
+| `test-full`  | yes [`native-test`]               | yes                  | yes                                                 | yes                         | yes                  | yes          | —              |
+| `test-linux` | yes                               | yes                  | yes                                                 | yes                         | —                    | —            | —              |
+| `build`      | iOS sim                           | iOS sim              | iOS sim                                             | Mac app                     | Mac app              | Mac app      | —              |
+| `run`        | Mac app                           | sim                  | sim                                                 | Mac app                     | Mac app              | Mac app      | —              |
+| `install`    | —                                 | —                    | —                                                   | yes                         | yes                  | yes          | —              |
+| `test-sim`   | yes [`native-test-sim`]           | yes                  | —                                                   | yes, iPad [`ipad-selftest`] | yes [`ios-selftest`] | —            | yes            |
+| `test-ui`    | through `test-ladder`             | yes                  | —                                                   | —                           | —                    | —            | —              |
+| `selftest`   | —                                 | —                    | —                                                   | yes                         | yes                  | yes          | —              |
+| `device`     | phone, ipad [`native-run-device`] | phone [`run-device`] | phone [`run-device`]                                | ipad [`ipad`]               | phone [`iphone`]     | —            | phone          |
+| `deploy`     | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
+| `ota`        | yes                               | yes                  | —                                                   | —                           | yes                  | —            | yes            |
+| `pull-logs`  | yes                               | yes                  | yes                                                 | —                           | —                    | —            | yes            |
+| `bugs-check` | yes                               | yes                  | yes                                                 | —                           | —                    | —            | —              |
+| `pre-merge`  | yes                               | —                    | —                                                   | —                           | —                    | —            | —              |
 
 Each app's own PR is the record of what moved; its AGENTS.md lists the recipes. An empty cell is a gap, not a
 decision: fill it with the job's name above when the app gains the job.
