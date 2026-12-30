@@ -102,8 +102,8 @@ stream wakes the session when an answer lands.
    notification) is adopted by one app first and seen working on a device. Only then do the other apps take that
    version: host tests and builds stay green while a button that does nothing on the device ships everywhere.
 6. **Bugs.** BugKit's listener files shake reports and crashes as GitHub issues. The head finds or writes the
-   story, hands the fix out as one work lane, and closes the issue once the build is on the device, saying what was
-   verified where. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
+   story, hands the fix out as one work lane, and closes the issue when its fix is on main, saying what was
+   verified where and what is still to try on the device. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
    fixed in bug-kit.
 
 ## Machine time, and working through the night
