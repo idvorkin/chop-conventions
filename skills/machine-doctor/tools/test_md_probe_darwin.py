@@ -7,6 +7,8 @@ Run from this directory: python3 -m unittest
 import unittest
 
 from md_probe import (
+    net_between,
+    parse_nettop,
     Hazard,
     MemInfo,
     SpikeConfig,
@@ -472,6 +474,37 @@ class TestDisks(unittest.TestCase):
         self.assertEqual(
             select_mounts(parse_df(DF)),
             {"/": 41, "/System/Volumes/Data": 91, "/Volumes/SD 4G 1": 84},
+        )
+
+
+class TestNettop(unittest.TestCase):
+    TEXT = """,bytes_in,bytes_out,
+claude.14741,300,900,
+udp4 192.168.1.5:61833<->34.186.249.240:3478,100,800,
+tcp6 2601::5.50000<->2607:6bc0::10.443,200,100,
+tcp4 127.0.0.1:8021<->127.0.0.1:9000,50,50,
+tcp4 127.0.0.1:8021<->*:*,,
+Microsoft Edge H.77,0,0,
+udp4 *:5353<->*:*,10,10,
+"""
+
+    def test_keeps_only_connections_that_leave(self) -> None:
+        flows = parse_nettop(self.TEXT)
+        self.assertEqual(
+            sorted(flows.values()),
+            [("34.186.249.240:3478", 100, 800), ("[2607:6bc0::10]:443", 200, 100)],
+        )
+        self.assertEqual({(pid, name) for pid, name, _ in flows}, {(14741, "claude")})
+
+    def test_counts_what_moved_between_two_reads(self) -> None:
+        key, new = (1, "helper", "a"), (1, "helper", "b")
+        prev = {key: ("x:443", 10, 20)}
+        cur = {key: ("x:443", 15, 20), new: ("x:443", 1, 2)}
+        self.assertEqual(net_between(prev, cur, {1: "App"}), {("App", "x:443"): (6, 2)})
+        self.assertEqual(net_between(cur, cur, {}), {})
+        # The counter went back: a new connection on the same ports.
+        self.assertEqual(
+            net_between(prev, {key: ("x:443", 3, 4)}, {}), {("helper", "x:443"): (3, 4)}
         )
 
 

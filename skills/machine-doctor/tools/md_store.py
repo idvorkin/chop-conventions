@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS app_sample (
     nprocs    INTEGER,
     PRIMARY KEY (ts, app)
 );
+CREATE TABLE IF NOT EXISTS net_hour (
+    hour      INTEGER NOT NULL,          -- unix seconds, start of the hour
+    app       TEXT NOT NULL,
+    dest      TEXT NOT NULL,             -- address:port, never what was sent
+    bytes_in  INTEGER NOT NULL,
+    bytes_out INTEGER NOT NULL,
+    PRIMARY KEY (hour, app, dest)
+);
 CREATE INDEX IF NOT EXISTS idx_app_peak  ON app_sample(app, mem_kb);
 CREATE INDEX IF NOT EXISTS idx_proc_ts   ON proc_sample(ts);
 CREATE INDEX IF NOT EXISTS idx_proc_comm ON proc_sample(comm);
@@ -110,11 +118,37 @@ def insert_sample(
     conn.commit()
 
 
+def add_net(
+    conn: sqlite3.Connection, ts: int, moved: dict[tuple[str, str], tuple[int, int]]
+) -> None:
+    conn.executemany(
+        "INSERT INTO net_hour VALUES (?,?,?,?,?) ON CONFLICT (hour, app, dest) DO UPDATE SET "
+        "bytes_in = bytes_in + excluded.bytes_in, bytes_out = bytes_out + excluded.bytes_out",
+        [(ts - ts % 3600, app, dest, i, o) for (app, dest), (i, o) in moved.items()],
+    )
+    conn.commit()
+
+
+def net_report(
+    conn: sqlite3.Connection, since_ts: int, top: int = 10, app: str = ""
+) -> list[tuple[str, str, int, int]]:
+    """[(app, destination, bytes in, bytes out)], the most bytes first; one app's
+    destinations when app is given (any case). Counts whole hours, so the hour
+    that since_ts falls in is included in full."""
+    return conn.execute(
+        """SELECT app, dest, SUM(bytes_in), SUM(bytes_out) FROM net_hour
+           WHERE hour >= ? AND (? = '' OR app = ? COLLATE NOCASE)
+           GROUP BY app, dest ORDER BY SUM(bytes_in + bytes_out) DESC LIMIT ?""",
+        (since_ts - since_ts % 3600, app, app, top),
+    ).fetchall()
+
+
 def prune(conn: sqlite3.Connection, now_ts: int, keep_days: int = 7) -> int:
     cutoff = now_ts - keep_days * 86400
     dropped = conn.execute("DELETE FROM sample WHERE ts < ?", (cutoff,)).rowcount
     conn.execute("DELETE FROM proc_sample WHERE ts < ?", (cutoff,))
     conn.execute("DELETE FROM app_sample WHERE ts < ?", (cutoff,))
+    conn.execute("DELETE FROM net_hour WHERE hour < ?", (cutoff,))
     conn.commit()
     return dropped
 
