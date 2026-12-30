@@ -7,8 +7,10 @@ a dict, not a plugin framework (N=2).
 
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
+import md_crash
 from md_probe import (
     JEKYLL_RE,
     DevServer,
@@ -61,6 +63,8 @@ SIM_POSTERS_WARN_KB = 5 * 1024 * 1024
 # Footprint of everything under CoreSimulator. It spreads over hundreds of
 # small processes, so no per-process sort shows it; 10+ GB has been seen.
 SIM_MEM_WARN_KB = 6 * 1024 * 1024
+# Programs named one by one in the crash findings; `crashes` lists them all.
+CRASHES_SHOWN = 8
 
 
 @dataclass(frozen=True)
@@ -103,6 +107,8 @@ class HostFacts:
     stale_unchecked: list[str] = field(
         default_factory=list
     )  # checks that could not run
+    crashes: list[md_crash.CrashGroup] = field(default_factory=list)  # macOS, 24h
+    crashes_unread: list[str] = field(default_factory=list)  # folders and reports
 
 
 def classify_dolt(cwd: str) -> str:
@@ -297,6 +303,7 @@ def generic_findings(facts: HostFacts) -> list[Finding]:
     out += power_findings(facts)
     out += sim_findings(facts)
     out += stale_item_findings(facts)
+    out += crash_findings(facts.crashes, facts.crashes_unread)
     return out
 
 
@@ -449,6 +456,37 @@ def stale_item_findings(facts: HostFacts) -> list[Finding]:
             f"items, cron jobs or privacy grants ({shown}) — `machine_doctor.py stale` lists them",
         ),
     ]
+
+
+def crash_findings(
+    groups: list[md_crash.CrashGroup], unread: Sequence[str] = ()
+) -> list[Finding]:
+    """A program in use that keeps crashing is a warning; one or two crashes, and
+    whatever tests and agents crashed, are notes."""
+    out: list[Finding] = []
+    apps = [g for g in groups if g.origin == md_crash.APP]
+    for g in apps[:CRASHES_SHOWN]:
+        out.append(Finding("warn" if g.repeats else "note", md_crash.one_line(g)))
+    if len(apps) > CRASHES_SHOWN:
+        out.append(
+            Finding(
+                "note",
+                f"{len(apps) - CRASHES_SHOWN} more programs crashed — "
+                "`machine_doctor.py crashes` lists them",
+            )
+        )
+    tests = [g for g in groups if g.origin == md_crash.TEST]
+    if tests:
+        out.append(Finding("note", md_crash.tests_line(tests)))
+    if unread:
+        out.append(
+            Finding(
+                "note",
+                f"{len(unread)} crash report file(s) or folder(s) could not be read, "
+                f"such as {unread[0]}",
+            )
+        )
+    return out
 
 
 def power_findings(facts: HostFacts) -> list[Finding]:

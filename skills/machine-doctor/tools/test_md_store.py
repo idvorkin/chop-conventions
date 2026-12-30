@@ -7,11 +7,14 @@ from pathlib import Path
 from collections.abc import Iterable, Sequence
 from typing import TypedDict, Unpack
 
+from md_crash import Crash
 from md_probe import ProcSample
 from md_store import (
     SampleRow,
     connect,
+    crashes_since,
     dump_path_for,
+    insert_crashes,
     insert_sample,
     app_report,
     apps_at,
@@ -99,6 +102,30 @@ class TestPrune(unittest.TestCase):
         self.assertEqual(
             conn.execute("SELECT COUNT(*) FROM proc_sample").fetchone()[0], 1
         )
+
+
+class TestCrashes(unittest.TestCase):
+    """Intent: nothing is lost once macOS's crash pop-ups are off (owner's ask,
+    December 2026), and one crash is never counted twice."""
+
+    def test_same_report_once_but_twins_both_and_kept_past_the_samples(self) -> None:
+        conn = connect(":memory:")
+        day = 86400
+        # Two copies of one test program that died in the same instant, as macOS
+        # recorded them on 2026-12-26; only their start times differ.
+        twins = [
+            Crash(30 * day, 30 * day - s, "xctest", "/x/xctest", "27.3", "r", "test")
+            for s in (0.1810, 0.1797)
+        ]
+        old = Crash(1 * day, 1 * day, "eza", "/opt/homebrew/*/eza", "", "r", "app")
+        self.assertEqual(insert_crashes(conn, [old, *twins]), [old, *twins])
+        self.assertEqual(insert_crashes(conn, [old, *twins]), [])
+        self.assertEqual(crashes_since(conn, 2 * day), twins)
+
+        prune(conn, now_ts=60 * day)  # samples keep 7 days, crashes 90
+        self.assertEqual(len(crashes_since(conn, 0)), 3)
+        prune(conn, now_ts=100 * day)
+        self.assertEqual(crashes_since(conn, 2 * day), crashes_since(conn, 0))
 
 
 class TestSpikeDumps(unittest.TestCase):
