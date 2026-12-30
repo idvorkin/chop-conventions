@@ -1,6 +1,6 @@
 ---
 name: machine-doctor
-description: Diagnose and fix system health issues on Linux and macOS — rogue processes, memory pressure and swap, VMs/containers starving the host, full disks, thermal throttling, unexplained sleeps, macOS DNS/network failures, Gas Town and Gas City runaway agents, stale dev servers, and orphaned git state — plus a read-only tripwire ("does anything look fishy? are we under attack?") and historical forensics ("who was hot at 7:16?", "why did it sleep at 22:22?") via the vendored machine_doctor.py recorder. Use when the machine is slow, unresponsive, keeps sleeping, or something feels wrong — now or earlier.
+description: Diagnose and fix system health issues on Linux and macOS — rogue processes, memory pressure and swap, VMs/containers starving the host, full disks, thermal throttling, unexplained sleeps, programs that keep crashing (macOS), macOS DNS/network failures, Gas Town and Gas City runaway agents, stale dev servers, and orphaned git state — plus a read-only tripwire ("does anything look fishy? are we under attack?") and historical forensics ("who was hot at 7:16?", "why did it sleep at 22:22?") via the vendored machine_doctor.py recorder. Use when the machine is slow, unresponsive, keeps sleeping, or something feels wrong — now or earlier.
 allowed-tools: Bash, Read, Glob, Grep
 ---
 
@@ -19,6 +19,7 @@ Diagnose and repair system health. Tiers:
 | `/machine-doctor network`  | macOS DNS and API connectivity diagnosis and recovery                          |
 | `/machine-doctor deep`     | Full probe — git locks, orphaned worktrees, stale servers, MCP                 |
 | `/machine-doctor sleeps`   | macOS: why it slept; who asked for it (`caffeinate` can't block that)          |
+| `/machine-doctor crashes`  | macOS: which programs crashed, how often, tests' listed apart                  |
 | `/machine-doctor mac`      | macOS runbook — memory pressure, VM memory reclaim, disk, sleep                |
 | `/machine-doctor tripwire` | What changed that looks fishy: start-up items, ways in, open ports, protection |
 
@@ -55,6 +56,7 @@ column is where the fix lives.
 | Deleted-app leftovers | no login item, launch item or privacy grant without its app | apps dragged to the Trash                                | §7, `stale`   |
 | Sim wallpaper caches  | under 5 GB across devices                                   | iOS 27 keeps ~300 MB of snapshots per boot, never evicts | §2, `sims`    |
 | Thermal               | no CPU speed limit or thermal pressure                      | sustained load                                           | find the load |
+| Crashes               | no installed program crashed 3 times in a day               | a Homebrew upgrade that removed a library it needs       | §8, `crashes` |
 | Sleep / wake          | no thermal sleeps; forced ones named (often the user)       | heat; a script calling `pmset sleepnow`                  | §5, `sleeps`  |
 
 ---
@@ -353,6 +355,7 @@ while it runs (SQLite samples + full-tree spike dumps under
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py mem                   # RSS by app with TOTAL (Tier 1b)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py servers               # dev servers: port, age, RSS+swap, branch served
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sleeps --since 24h    # macOS: why it slept, who asked for it
+~/.claude/skills/machine-doctor/tools/machine_doctor.py crashes --since 7d    # macOS: programs that crashed (doctor-macos.md §8)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sims [--prune]        # macOS: simulator wallpaper caches (doctor-macos.md §2)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py stale                 # macOS: login/launch items and privacy grants of deleted apps (doctor-macos.md §7)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py watch --prune-sims 10m  # also clear shut-down sims' wallpaper caches every 10 min
@@ -385,6 +388,9 @@ Key behaviors:
   emergency sleeps it missed are posted too. CPU and swap spikes only dump,
   never alert — builds cause them all day. Any stdin-reading command works,
   e.g. `--alert-cmd 'terminal-notifier -title machine-doctor'` or a chat CLI.
+- **On macOS it records every crash** within one sample, keeps it 90 days and logs one
+  line per program; `report` and `crashes` show them. A crash never goes to
+  `--alert-cmd`: that would replace macOS's crash pop-up with another one.
 - **Interval CPU%, not lifetime averages** — a long-lived process that starts spinning
   shows up immediately.
 - Spike triggers (any proc >300% CPU; idle <25% or swap-out sustained 2 samples;

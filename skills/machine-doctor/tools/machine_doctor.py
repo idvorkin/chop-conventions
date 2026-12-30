@@ -19,6 +19,7 @@ records history while it runs and answers retroactively:
     machine_doctor.py mem                      # RSS grouped by app, with a TOTAL row
     machine_doctor.py snapshot --profile gascity   # + Gas City leak hunt
     machine_doctor.py sleeps --since 24h       # macOS: why it slept; who forced it
+    machine_doctor.py crashes --since 7d       # macOS: programs that crashed, how often
     machine_doctor.py tripwire snapshot        # what changed that looks fishy? (read-only)
 
 Linux reads /proc; macOS reads ps/top/sysctl/vm_stat and one Mach call, and
@@ -52,6 +53,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import md_crash
 import md_sims
 import md_stale
 import md_store as store
@@ -109,7 +111,9 @@ from md_probe import (
 from profiles import (
     PROFILES,
     USER_SOCKETS,
+    Finding,
     HostFacts,
+    crash_findings,
     dev_server_findings,
     fold_wrappers,
     is_deleted_cwd,
@@ -153,6 +157,8 @@ REPORT_EXCLUDE = frozenset({"machine_doctor"})
 
 # How far back snapshot looks for forced/thermal sleeps.
 SLEEP_LOOKBACK = timedelta(hours=24)
+# The window for crashes in snapshot and in watch's log.
+CRASH_LOOKBACK_S = 24 * 3600
 CATCHER = Path(__file__).resolve().parent / "sleep-catcher.sh"
 CATCHER_LOG = Path("~/Library/Logs/sleep-catcher/sleep-catcher.log").expanduser()
 
@@ -707,6 +713,9 @@ def collect_facts(
         }
         facts.stale_items, facts.stale_unchecked = md_stale.read_stale(_run)
         facts.sim_mem_kb = sum(p.rss_kb for p in procs if p.app == "iOS Simulator")
+        reader = md_crash.CrashReader()
+        facts.crashes = md_crash.group(reader.read(time.time() - CRASH_LOOKBACK_S))
+        facts.crashes_unread = reader.unreadable
 
     facts.cmdlines = {pid: _cmdline(pid) for pid in _pids_named("gc")}
     for p in procs:
@@ -778,6 +787,35 @@ def _watch_prune_sims(
     return sum(kb for _, kb in cleared)
 
 
+def _finding_line(f: Finding) -> str:
+    return f"{ {'fail': BAD, 'warn': WARN}.get(f.severity, NOTE) } {f.message}"
+
+
+def _watch_crashes(conn: sqlite3.Connection, reader: md_crash.CrashReader) -> None:
+    """One `watch` pass over the crash reports: store the new ones and log them.
+
+    They never go to --alert-cmd. macOS's own crash pop-ups are switched off on
+    purpose, and an alert per crash would bring them back."""
+    try:
+        new = store.insert_crashes(conn, reader.read())
+        since = time.time() - CRASH_LOOKBACK_S
+        day = md_crash.group(store.crashes_since(conn, since))
+    except sqlite3.Error as e:
+        reader.forget()
+        print(f"[{time.strftime('%H:%M:%S')}] crashes not stored: {e}", flush=True)
+        return
+    fresh = {(c.origin, c.name, c.path) for c in new if c.ts >= since}
+    older = sum(c.ts < since for c in new)
+    if older:
+        print(
+            f"[{time.strftime('%H:%M:%S')}] stored {older} crashes from before "
+            "the last 24h",
+            flush=True,
+        )
+    for f in crash_findings([g for g in day if (g.origin, g.name, g.path) in fresh]):
+        print(f"[{time.strftime('%H:%M:%S')}] {_finding_line(f)}", flush=True)
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -837,6 +875,9 @@ def _build_app() -> "typer.Typer":
         sdir = Path(state_dir)
         store.prune(conn, int(time.time()))
         store.prune_spike_dumps(sdir)
+        crash_reader = md_crash.CrashReader() if IS_DARWIN else None
+        if crash_reader:
+            _watch_crashes(conn, crash_reader)
 
         cfg = SpikeConfig(cpu_pct=spike_cpu)
         sstate = SpikeState()
@@ -1003,6 +1044,8 @@ def _build_app() -> "typer.Typer":
                 if prune_sims_s and t0 - last_sims_prune >= prune_sims_s:
                     last_sims_prune = t0
                     _watch_prune_sims()
+                if crash_reader:
+                    _watch_crashes(conn, crash_reader)
                 in_spike = spiking
                 cpu_prev, pswp_prev = cpu_cur, pswp_cur
                 last_ts, last_mono = ts, t0
@@ -1069,6 +1112,11 @@ def _build_app() -> "typer.Typer":
             print(
                 f"\n{spikes} spike sample(s) in window — dumps in {state_dir}/spikes/"
             )
+        crashed = crash_findings(md_crash.group(store.crashes_since(conn, since_ts)))
+        if crashed:
+            print("\ncrashes in window:")
+        for f in crashed:
+            print(_finding_line(f))
 
     @app.command()
     def at(
@@ -1472,8 +1520,7 @@ def _build_app() -> "typer.Typer":
         if not findings:
             print(f"{OK} no findings")
         for f in findings:
-            mark = {"fail": BAD, "warn": WARN}.get(f.severity, NOTE)
-            print(f"{mark} {f.message}")
+            print(_finding_line(f))
         raise t.Exit(1 if failures else 0)
 
     @app.command()
@@ -1503,6 +1550,53 @@ def _build_app() -> "typer.Typer":
             print(line)
         for f in findings:
             print(f"{WARN if f.severity == 'warn' else NOTE} {f.message}")
+
+    @app.command()
+    def crashes(
+        since: str = typer.Option("24h", "--since", help="Window: <int><s|m|h|d>."),
+        every: bool = typer.Option(
+            False,
+            "--all",
+            help="Every program tests and agents crashed, not the top 10.",
+        ),
+        as_json: bool = typer.Option(False, "--json"),
+        db: str = typer.Option(DEFAULT_DB, "--db"),
+    ) -> None:
+        """macOS: programs that crashed, from macOS's own reports and what `watch`
+        recorded. Exit 1 if an installed app or tool did."""
+        import typer as t
+
+        if not IS_DARWIN:
+            print("crashes reads macOS's crash reports: macOS only", file=sys.stderr)
+            raise t.Exit(2)
+        try:
+            since_ts = time.time() - parse_duration(since)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            raise t.Exit(2)
+        conn = store.connect(db)
+        reader = md_crash.CrashReader()
+        store.insert_crashes(conn, reader.read(since_ts))
+        groups = md_crash.group(store.crashes_since(conn, since_ts))
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "crashes": [
+                            dataclasses.asdict(g) | {"repeats": g.repeats}
+                            for g in groups
+                        ],
+                        "unreadable": reader.unreadable,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(f"crashes in the last {since}\n")
+            print("\n".join(md_crash.render(groups, None if every else 10)))
+            for path in reader.unreadable:
+                print(f"{NOTE} not read: {path}")
+        raise t.Exit(1 if any(g.origin == md_crash.APP for g in groups) else 0)
 
     @app.command()
     def sleeps(

@@ -10,9 +10,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from md_crash import Crash
 from md_probe import ProcSample
 
 DEFAULT_STATE_DIR = Path("~/.local/state/machine-doctor").expanduser()
+# On a Mac that had crashed daily for weeks, macOS's oldest report was 8 days old.
+# These rows are tiny, so they outlast the samples and macOS's own reports.
+CRASH_KEEP_DAYS = 90
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sample (
@@ -42,6 +46,16 @@ CREATE TABLE IF NOT EXISTS app_sample (
     mem_kb    INTEGER,                   -- summed footprint (macOS) / RSS (Linux)
     nprocs    INTEGER,
     PRIMARY KEY (ts, app)
+);
+CREATE TABLE IF NOT EXISTS crash (
+    ts        REAL NOT NULL,             -- unix seconds, with macOS's fraction
+    started   REAL NOT NULL,
+    name      TEXT NOT NULL,
+    path      TEXT NOT NULL,
+    version   TEXT,
+    reason    TEXT,
+    origin    TEXT,                      -- md_crash.APP or TEST
+    PRIMARY KEY (ts, started, name, path)
 );
 CREATE INDEX IF NOT EXISTS idx_app_peak  ON app_sample(app, mem_kb);
 CREATE INDEX IF NOT EXISTS idx_proc_ts   ON proc_sample(ts);
@@ -115,8 +129,32 @@ def prune(conn: sqlite3.Connection, now_ts: int, keep_days: int = 7) -> int:
     dropped = conn.execute("DELETE FROM sample WHERE ts < ?", (cutoff,)).rowcount
     conn.execute("DELETE FROM proc_sample WHERE ts < ?", (cutoff,))
     conn.execute("DELETE FROM app_sample WHERE ts < ?", (cutoff,))
+    conn.execute("DELETE FROM crash WHERE ts < ?", (now_ts - CRASH_KEEP_DAYS * 86400,))
     conn.commit()
     return dropped
+
+
+def insert_crashes(conn: sqlite3.Connection, crashes: Sequence[Crash]) -> list[Crash]:
+    """The ones that were not stored yet; the same report can be offered again."""
+    new = [
+        c
+        for c in crashes
+        if conn.execute(
+            "INSERT OR IGNORE INTO crash VALUES (?,?,?,?,?,?,?)",
+            (c.ts, c.started, c.name, c.path, c.version, c.reason, c.origin),
+        ).rowcount
+    ]
+    conn.commit()
+    return new
+
+
+def crashes_since(conn: sqlite3.Connection, since_ts: float) -> list[Crash]:
+    rows = conn.execute(
+        "SELECT ts, started, name, path, version, reason, origin FROM crash "
+        "WHERE ts >= ? ORDER BY ts, started",
+        (since_ts,),
+    ).fetchall()
+    return [Crash(*r) for r in rows]
 
 
 @dataclass(frozen=True)

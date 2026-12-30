@@ -390,3 +390,45 @@ folders named after the app (`Application Support/Arc`); only bundle IDs are mat
 deleting it**. Registering an empty stand-in app with the same bundle ID does not help
 `tccutil` either (tried on macOS 27). `sudo sfltool dumpbtm` prints macOS's own record of
 background items; it shows home folders as `/Users/<uid>/…`, which does not mean the path is missing.
+
+---
+
+## 8. Crashes
+
+```bash
+~/.claude/skills/machine-doctor/tools/machine_doctor.py crashes             # last 24 hours
+~/.claude/skills/machine-doctor/tools/machine_doctor.py crashes --since 30d --all
+```
+
+It reads the crash reports macOS writes to `~/Library/Logs/DiagnosticReports` and
+`/Library/Logs/DiagnosticReports`, which macOS writes with its "quit unexpectedly" pop-up on
+or off. The second folder needs an administrator account, not `sudo`; without one it is
+listed as not read. One row per program: times, first, last, version, reason and path. `⚠`
+marks three or more crashes in the window. Exit 1 means an installed program crashed.
+
+`snapshot` shows the last 24 hours: a warning for each installed program that keeps crashing,
+a note for one or two crashes, and one note for everything tests and agents crashed.
+
+**`watch` keeps the history.** It stores each new crash within one sample, for 90 days, which
+is longer than macOS keeps its reports. It says so in its own log and never through
+`--alert-cmd`. A `watch` that was running before an update still runs the old code, so restart it.
+
+**Installed or test?** Installed means apps, Homebrew tools, macOS itself, and programs in
+`~/bin`, `~/.local/bin`, `~/.cargo/bin`, `~/go/bin`, `~/Applications` or a launch agent. Tests
+means simulators, test runners, scratch folders, and anything a coding agent or its runner
+started, even an installed browser. macOS hides the middle of a path under the home folder
+(`/Users/USER/*/name`), so a program there that is not installed counts as something built
+here. What stays unclear counts as installed. A new agent runner goes in `AGENT_RUNNERS` in
+`tools/md_crash.py`.
+
+**Not listed, because nothing quit:** `ExcUserFault_*` reports (the program reported a fault
+and kept running), hangs, memory kills, and CPU or disk limits.
+
+| Reason                            | Meaning                                                                                                          |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `Library missing: <file>`         | The program cannot start. One upgrade can break several programs; `brew upgrade` or a reinstall brings them back |
+| `XPC_EXIT_REASON_SIGTERM_TIMEOUT` | Did not stop in time and was killed. Common when a simulator shuts down; harmless there                          |
+| anything else                     | A bug in the program. Console → Crash Reports has the stack trace                                                |
+
+**What is kept:** name, path, version, times and reason, plus the installed-or-test label. No
+stack traces, no memory contents and no messages from the program.
