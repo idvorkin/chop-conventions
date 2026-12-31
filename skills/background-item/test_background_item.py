@@ -45,7 +45,7 @@ def install(
     return mac.run(sys.executable, tool, "install", "--name", name, "-", text=text)
 
 
-def status(mac: ScratchMac) -> dict[str, object]:
+def status(mac: ScratchMac) -> dict[str, Any]:
     done = mac.run(sys.executable, TOOL, "status", LABEL)
     [item] = json.loads(done.stdout)
     assert done.returncode == (1 if item["problems"] else 0)
