@@ -1,6 +1,6 @@
 ---
 name: machine-doctor
-description: Diagnose and fix system health issues on Linux and macOS — rogue processes, memory pressure and swap, VMs/containers starving the host, full disks, thermal throttling, unexplained sleeps, programs that keep crashing (macOS), macOS DNS/network failures, Gas Town and Gas City runaway agents, stale dev servers, and orphaned git state — plus a read-only tripwire ("does anything look fishy? are we under attack?") and historical forensics ("who was hot at 7:16?", "why did it sleep at 22:22?") via the vendored machine_doctor.py recorder. Use when the machine is slow, unresponsive, keeps sleeping, or something feels wrong — now or earlier.
+description: Diagnose and fix system health issues on Linux and macOS — rogue processes, memory pressure and swap, VMs/containers starving the host, full disks, thermal throttling, unexplained sleeps, programs that keep crashing (macOS), background items that macOS shows only as uv, python or sh, macOS DNS/network failures, Gas Town and Gas City runaway agents, stale dev servers, and orphaned git state — plus a read-only tripwire ("does anything look fishy? are we under attack?") and historical forensics ("who was hot at 7:16?", "why did it sleep at 22:22?") via the vendored machine_doctor.py recorder. Use when the machine is slow, unresponsive, keeps sleeping, or something feels wrong — now or earlier.
 allowed-tools: Bash, Read, Glob, Grep
 ---
 
@@ -55,6 +55,7 @@ column is where the fix lives.
 | File watcher          | `fseventsd` under 100 MB; warns over 1 GB                   | many builds and simulator tests; it never shrinks        | §3            |
 | Simulators            | only sims a running build uses; under 6 GB footprint        | test pipelines that boot a device per run, never shut it | §2            |
 | Deleted-app leftovers | no login item, launch item or privacy grant without its app | apps dragged to the Trash                                | §7, `stale`   |
+| Background item names | none shown as `uv`, `python3`, `sh` or another launcher     | a plist whose first program is the launcher              | §10, `names`  |
 | Sim wallpaper caches  | under 5 GB across devices                                   | iOS 27 keeps ~300 MB of snapshots per boot, never evicts | §2, `sims`    |
 | Thermal               | no CPU speed limit or thermal pressure                      | sustained load                                           | find the load |
 | Crashes               | no installed program crashed 3 times in a day               | a Homebrew upgrade that removed a library it needs       | §8, `crashes` |
@@ -360,6 +361,7 @@ while it runs (SQLite samples + full-tree spike dumps under
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py overload              # macOS: overload emergencies, what was lowered (doctor-macos.md §9)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py sims [--prune]        # macOS: simulator wallpaper caches (doctor-macos.md §2)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py stale                 # macOS: login/launch items and privacy grants of deleted apps (doctor-macos.md §7)
+~/.claude/skills/machine-doctor/tools/machine_doctor.py names                 # macOS: background items shown as uv, python3 or sh (doctor-macos.md §10)
 ~/.claude/skills/machine-doctor/tools/machine_doctor.py watch --prune-sims 10m  # also clear shut-down sims' wallpaper caches every 10 min
 ```
 

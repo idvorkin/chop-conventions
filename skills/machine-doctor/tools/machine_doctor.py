@@ -21,6 +21,7 @@ records history while it runs and answers retroactively:
     machine_doctor.py sleeps --since 24h       # macOS: why it slept; who forced it
     machine_doctor.py crashes --since 7d       # macOS: programs that crashed, how often
     machine_doctor.py overload                 # macOS: overload emergencies and what was done
+    machine_doctor.py names                    # macOS: background items shown as uv, python, sh
     machine_doctor.py tripwire snapshot        # what changed that looks fishy? (read-only)
 
 Linux reads /proc; macOS reads ps/top/sysctl/vm_stat and one Mach call, and
@@ -55,6 +56,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import md_crash
+import md_names
 import md_overload
 import md_sims
 import md_stale
@@ -714,6 +716,7 @@ def collect_facts(
             if d.poster_kb
         }
         facts.stale_items, facts.stale_unchecked = md_stale.read_stale(_run)
+        facts.poor_names = md_names.read_names(_run)
         facts.sim_mem_kb = sum(p.rss_kb for p in procs if p.app == "iOS Simulator")
         reader = md_crash.CrashReader()
         facts.crashes = md_crash.group(reader.read(time.time() - CRASH_LOOKBACK_S))
@@ -1373,6 +1376,25 @@ def _build_app() -> "typer.Typer":
             raise t.Exit(1)
         if not skipped:
             print(f"{OK} no leftovers and no rogue background programs")
+
+    @app.command()
+    def names() -> None:
+        """macOS: background items shown as uv, python, sh or a script's file name.
+        Read-only. Exit 1 if one goes by the name of what starts it."""
+        import typer as t
+
+        if not IS_DARWIN:
+            print("names: macOS only", file=sys.stderr)
+            raise t.Exit(2)
+        items = md_names.read_names(_run)
+        for i in sorted(items, key=lambda i: not i.launcher):
+            print(f"{WARN if i.launcher else NOTE} {md_names.one_line(i)}")
+        if not items:
+            print(f"{OK} every launch item goes by a name of its own")
+            return
+        print(f"\n{md_names.HOW_TO}\nMore: doctor-macos.md §10")
+        if any(i.launcher for i in items):
+            raise t.Exit(1)
 
     trip = typer.Typer(
         no_args_is_help=True,

@@ -142,20 +142,27 @@ def owned(program: str) -> bool:
     return p.name not in INTERPRETERS and any(p.is_relative_to(r) for r in OWNED_ROOTS)
 
 
-def launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
-    """(plist path, label, program or "") of each launch item that can be read."""
+def launch_items(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, dict, list[str]]]:
+    """(plist path, contents, command line) of each launch item that can be read. Not
+    the ones an app starts from inside itself (BundleProgram)."""
     for path in (p for d in dirs if d.is_dir() for p in sorted(d.glob("*.plist"))):
         try:
             with path.open("rb") as fh:
                 plist = plistlib.load(fh)
         except (OSError, ValueError, plistlib.InvalidFileException):
-            continue  # unreadable is not evidence that it is stale
+            continue  # unreadable says nothing about the item
         if not isinstance(plist, dict) or "BundleProgram" in plist:
             continue
         raw = plist.get("ProgramArguments")
         args = [str(a) for a in raw] if isinstance(raw, list) else []
         if plist.get("Program"):
             args = [str(plist["Program"]), *args[1:]]
+        yield path, plist, args
+
+
+def launch_programs(dirs: tuple[Path, ...]) -> Iterator[tuple[Path, str, str]]:
+    """(plist path, label, program or "") of each launch item that can be read."""
+    for path, plist, args in launch_items(dirs):
         yield path, str(plist.get("Label") or path.stem), real_program(args)
 
 

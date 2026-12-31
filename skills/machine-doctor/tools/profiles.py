@@ -20,6 +20,7 @@ from md_probe import (
     fmt_age,
     thermal_name,
 )
+from md_names import PoorName
 from md_stale import StaleItem
 
 # The human's own tmux sockets. Never a Gas City leak — flagging these trains
@@ -107,6 +108,7 @@ class HostFacts:
     stale_unchecked: list[str] = field(
         default_factory=list
     )  # checks that could not run
+    poor_names: list[PoorName] = field(default_factory=list)  # macOS
     crashes: list[md_crash.CrashGroup] = field(default_factory=list)  # macOS, 24h
     crashes_unread: list[str] = field(default_factory=list)  # folders and reports
 
@@ -303,6 +305,7 @@ def generic_findings(facts: HostFacts) -> list[Finding]:
     out += power_findings(facts)
     out += sim_findings(facts)
     out += stale_item_findings(facts)
+    out += name_findings(facts.poor_names)
     out += crash_findings(facts.crashes, facts.crashes_unread)
     return out
 
@@ -456,6 +459,29 @@ def stale_item_findings(facts: HostFacts) -> list[Finding]:
             f"items, cron jobs or privacy grants ({shown}) — `machine_doctor.py stale` lists them",
         ),
     ]
+
+
+def name_findings(items: list[PoorName]) -> list[Finding]:
+    """Items macOS shows as their launcher are a warning, as a script's file name a note."""
+    out: list[Finding] = []
+    for severity, what, group in (
+        ("warn", "a bare launcher", [i for i in items if i.launcher]),
+        ("note", "a script's file name", [i for i in items if not i.launcher]),
+    ):
+        if not group:
+            continue
+        by_name: dict[str, list[str]] = {}
+        for i in group:
+            by_name.setdefault(i.shown, []).append(i.label)
+        shown = "; ".join(f"{n}: {', '.join(ls)}" for n, ls in sorted(by_name.items()))
+        out.append(
+            Finding(
+                severity,
+                f"{len(group)} background item{'s' * (len(group) > 1)} that macOS shows "
+                f"as {what} ({shown}) — `machine_doctor.py names`",
+            )
+        )
+    return out
 
 
 def crash_findings(
