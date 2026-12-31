@@ -15,7 +15,8 @@ Rules that name one person's machines and devices are not here: they are in the 
 `docs/build-turn.md` (builds, devices, stalled PRs) and `skill/worker-brief.md` (what every worker on that Mac keeps to).
 
 Runbooks, loaded on demand: [`head.md`](head.md) for the head session, [`builder.md`](builder.md) for a builder
-session and for adding a Mac. Every app's `just` recipes share one vocabulary (`fmt`, `lint`, `test`, `test-full`,
+session and for adding a Mac, and [`locked-mac.md`](locked-mac.md) before you wait for an unlock or blame the lock.
+Every app's `just` recipes share one vocabulary (`fmt`, `lint`, `test`, `test-full`,
 `build`, `test-sim`, `device`, `deploy`, `ota`, `pull-logs`, `bugs-check`, `pre-merge`…): [`recipes.md`](recipes.md). Signing traps are in
 [`deployment/ios-device-signing.md`](../../deployment/ios-device-signing.md); where a bug-reporting bug gets fixed
 is in the BugKit README ("Where a bug gets fixed").
@@ -184,11 +185,7 @@ Connect API key replaces that login for provisioning, and the screen lock doesn'
   `xcodebuild … -allowProvisioningUpdates -authenticationKeyPath <p8> -authenticationKeyID <id> -authenticationKeyIssuerID <issuer>`
 - **What it doesn't cover:** codesign uses the development certificate in the login keychain. Installing on a device
   needs no Apple credential, only a profile that lists the device. A brand-new device has to be registered once.
-- **Status (2026-12-01, proven):** on a locked Mac, a keyed archive and export succeeded and published (Context
-  Grabber 4259 and 4273), and Xcode's Apple ID survived. BugKit's `signing-guard.sh` (v0.3.21) lets a build that carries
-  all three key flags through on a locked screen; "No Accounts" still stops any build. Installs don't wait for an unlock
-  either: on 2026-12-30 a keyed build signed and installed on an iPhone while the Mac was locked. Only a build that
-  signs through Xcode's Apple ID, without the key, needs the Mac unlocked.
+- **What works on a locked Mac, iPhone or iPad,** from signing to simulator sound: [`locked-mac.md`](locked-mac.md).
 - **Keyed builds sign side by side.** With a guard whose `scripts/VERSION` is 3 or later, only a build without the key
   or one that must sign alone takes the Mac-wide signing lock, and the guard takes it. An app that pins an older BugKit
   keeps the lock around its build
