@@ -68,9 +68,8 @@ owns its merges. A head that also builds follows everything below; the dispatch 
   another route to install.
 - A deploy restarts the app. Check the human isn't using the device before installing, and say so when you do.
   Name the devices: `just deploy --only ipad,phone`.
-- A **locked device** still installs, but its launch is refused (10002): the app opens on unlock, and until then
-  the build check says NO SESSION YET. deploy-all exits 79 when the destination device is locked and 80 when the
-  Mac stayed locked.
+- A **locked device** still installs. Until the app opens after an unlock, the build check says NO SESSION YET.
+  deploy-all's exits 79 and 80, and the rest of what works locked: [`locked-mac.md`](locked-mac.md).
 - A device in state `unavailable` is asleep or off the network, not a signing problem. Wait for it with a visible
   background poll, then deploy.
 - Before saying which build a device runs, run the repo's build check.

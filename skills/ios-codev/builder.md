@@ -22,14 +22,15 @@ the rungs its machine can climb, pushes the branch, and reports.
 - Build lanes and host slots are per machine (`BUILD_LANES`, `HOST_LANES` override the RAM and core defaults; `BUILD_LANES` has no cap, and the reference Mac
   runs six). One
   booted simulator per build lane, left booted between runs; boot only through the repo's boot wrapper.
-- Never run a signing build with the screen locked unless it carries the App Store Connect key.
+- Never run a signing build with the screen locked unless it carries the App Store Connect key. What else a locked Mac
+  can do: [`locked-mac.md`](locked-mac.md).
 - Builds with the key sign side by side. Never wrap one in the signing lock: BugKit's guard takes it when a build needs
   it. Only an app whose pinned guard is older than `scripts/VERSION` 3 keeps the lock around its build, taken once
   ([which lock a signing build takes](../../deployment/ios-device-signing.md#which-lock-a-signing-build-takes)).
 - Run a build that adds a device or a capability with `BUGKIT_SIGN_ALONE=1`. An older guard ignores that: check that
   nothing else is signing.
-- UI tests that open the mic need an unlocked screen; the repo's wrapper skips them on a locked one and names them
-  to rerun.
+- UI tests that open the mic work on a locked Mac while it is fully awake. A repo's wrapper may still skip them there
+  and name them to rerun.
 - Watch disk: each simulator boot leaves snapshots behind, and booted simulators past the RAM starve each other.
 
 ## On the Linux VM

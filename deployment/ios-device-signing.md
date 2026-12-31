@@ -24,8 +24,8 @@ xcrun devicectl device process launch --device <udid> <bundle-id>
 
 - The locks around these steps: ["Which lock a signing build takes"](#which-lock-a-signing-build-takes).
 - Run the signing build outside the Claude Code sandbox (`dangerouslyDisableSandbox: true`).
-- `devicectl` needs no account. A launch error "device was not, or could not be, unlocked" (10002) means a
-  locked device; the install already succeeded.
+- `devicectl` needs no account. A locked device still takes the install; only the launch fails (10002):
+  [what works locked](../skills/ios-codev/locked-mac.md).
 
 ## Which builds need the account
 
@@ -124,7 +124,3 @@ BugKit checkout the app uses, usually its pinned one:
 
 BugKit has the whole list and a recipe to copy:
 [docs/ops/deploying.md, "Which lock a build takes"](https://github.com/idvorkin/bug-kit/blob/main/docs/ops/deploying.md#which-lock-a-build-takes).
-
-An install via `devicectl` that ends with CoreDeviceError 10002 ("device was not, or could not be, unlocked")
-succeeded. The device was locked, so only the launch failed. Report "installed, launches when unlocked" and
-don't rebuild.
