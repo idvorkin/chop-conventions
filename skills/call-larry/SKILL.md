@@ -137,9 +137,10 @@ Give a job to one place only: when it moves, stop the work here first and say wh
 ## The mic switcher
 
 `mic` uses an external microphone (USB, Thunderbolt, HDMI) as the Mac's default input whenever one is connected, and
-leaves out Bluetooth, phone and virtual ones. The script runs it. `~/.local/bin/mic install` also runs it at login and
-each time a mic is plugged in; `mic list` shows every input, `mic uninstall` undoes the install. A call may keep the
-mic it started with, so run it before the call.
+leaves out Bluetooth, phone and virtual ones. While Private Mic is the input it changes nothing: Private Mic listens to
+the external mic itself and can leave out everyone but its owner. The script runs it. `~/.local/bin/mic install` also runs
+it at login and each time a mic is plugged in; `mic list` shows every input, `mic uninstall` undoes the install. A call
+may keep the mic it started with, so run it before the call.
 
 ## The second listener
 

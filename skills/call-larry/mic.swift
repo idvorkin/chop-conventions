@@ -9,6 +9,8 @@
 // External means USB, Thunderbolt, FireWire, PCI or DisplayPort/HDMI. Left out on purpose: Bluetooth (using a
 // headset's mic drops its sound to call quality), a phone's Continuity mic, and virtual devices such as Camo.
 // `watch` acts only when a mic is connected, so picking another input by hand afterwards sticks.
+// Private Mic is never switched away from: it listens to the external mic itself and can leave out everyone but its
+// owner, so on that mic directly the whole room would be heard.
 import CoreAudio
 import Foundation
 
@@ -26,6 +28,8 @@ struct Input {
 }
 
 let system = AudioObjectID(kAudioObjectSystemObject)
+/// Private Mic's device UID. Its name is no use here: older versions of its driver call it Logical Mic.
+let privateMic = "com.idvorkin.logicalmic"
 
 func address(_ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal)
     -> AudioObjectPropertyAddress
@@ -72,12 +76,13 @@ func say(_ line: String) {
     fflush(stdout)
 }
 
-/// Switch to one of `mics` unless an external mic is already in use. Returns false only when a switch failed.
+/// Switch to one of `mics` unless Private Mic or an external mic is in use. Returns false only when a switch failed.
 @discardableResult
 func prefer(_ mics: [Input]) -> Bool {
-    let now = current(), all = inputs()
-    let name = all.first { $0.id == now }?.name ?? "no input"
-    if all.contains(where: { $0.id == now && $0.external }) {
+    let now = current()
+    let inUse = inputs().first { $0.id == now }
+    let name = inUse?.name ?? "no input"
+    if let inUse, inUse.external || inUse.uid == privateMic {
         say("already on \(name)")
         return true
     }
