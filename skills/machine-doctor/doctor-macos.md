@@ -447,8 +447,9 @@ It is off until `~/.config/machine-doctor/overload.toml` exists:
 home_url = "https://192.0.2.10:47623/"
 busy_for_seconds = 120    # processor full (under 5% idle) for this long, and
 slow_after_seconds = 1.0  # an answer slower than this, or none in 5 seconds
-# Gets the event on stdin. {id} stays the same when it is sent again.
-event_command = "orb -m infinitary infinitary-axi note - --source machine-doctor --request-id {id}"
+# Gets the event on stdin, which the last "-" stands for; anywhere else it is refused.
+# {id} stays the same when the event is sent again.
+event_command = "orb -m infinitary infinitary-axi note --source machine-doctor --request-id {id} -"
 ```
 
 Restart `watch` after a change (`launchctl kickstart -k gui/$(id -u)/<label>`), then:
