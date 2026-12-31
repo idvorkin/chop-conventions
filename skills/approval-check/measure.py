@@ -9,8 +9,9 @@
 
 CASES has one JSON object per line: `id`, `expected` ("needed", "not_needed", or anything else for a card that asked
 for no yes), `ask`, `owner_said` (a list) and `rules` (a list of `id` and `text`), all as they stood when the ask went
-up. Such cases are private, so none are in this repository. Jev's numbers are kept in FILE and not asked for twice, so
-other lines and another `judge` can be tried on them for nothing. After a change to a question, start a new FILE.
+up. Such cases are private, so none are in this repository; before a run, take out keys and whatever the owner would
+not hand to an outside model. Jev's numbers are kept in FILE and not asked for twice, so other lines and another
+`judge` can be tried on them for nothing. After a change to a question, start a new FILE.
 """
 
 import argparse
@@ -43,6 +44,7 @@ def ask_jev(cases: list[Json], readings: Path) -> dict[str, Json]:
     """Jev's numbers by case id. Each is written down as it comes, so a stopped run goes on where it was."""
     known = {r["id"]: r["got"] for r in read_lines(readings)}
     url, token = check.cockpit()
+    spent: list[float] = []
 
     def one(case: Json) -> tuple[str, Json | str]:
         said = "\n".join(case["owner_said"])
@@ -51,7 +53,7 @@ def ask_jev(cases: list[Json], readings: Path) -> dict[str, Json]:
         if len(case["ask"]) > check.MAX_ASK:
             return case["id"], "too long"
         try:
-            jev = check.through_cockpit(url, token, about=case["id"][:120])
+            jev = check.through_cockpit(url, token, about=case["id"][:120], spent=spent)
             return case["id"], check.read_jev(case["ask"], rules_of(case), said, jev)
         except check.NoAnswer as no:
             return case["id"], str(no)
@@ -64,6 +66,7 @@ def ask_jev(cases: list[Json], readings: Path) -> dict[str, Json]:
             known[case_id] = got
             out.write(json.dumps({"id": case_id, "got": got}) + "\n")
             out.flush()
+    print(f"{len(spent)} requests, ${sum(spent):.4f}")
     return known
 
 

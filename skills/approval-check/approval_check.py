@@ -429,7 +429,10 @@ def cockpit() -> tuple[str, str]:
     return url.rstrip("/"), token
 
 
-def through_cockpit(url: str, token: str, about: str = "") -> Ask:
+def through_cockpit(
+    url: str, token: str, about: str = "", spent: list[float] | None = None
+) -> Ask:
+    """Asks Jev through the Cockpit. `spent` collects what each request cost, in dollars."""
     opener = urllib.request.build_opener(_NoRedirect)
 
     def ask(state: Json, questions: Json) -> Json:
@@ -461,6 +464,8 @@ def through_cockpit(url: str, token: str, about: str = "") -> Ask:
                 else "an unknown shape"
             )
             raise NoAnswer(f"The Cockpit has no answer from Jev ({said}).")
+        if spent is not None:
+            spent.append(float(got.get("cost_usd") or 0))
         return got["answers"]
 
     return ask
