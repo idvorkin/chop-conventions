@@ -12,45 +12,45 @@
 
 ## Workflow Steps
 
-### 2. Create Feature Branch
+### 1. Create Feature Branch
 
-After the issue is created and agreed upon:
+An issue is optional; start once the request is clear:
 
 ```bash
 # Create and switch to a new branch
-git checkout -b feature/issue-NUMBER-brief-description
+git checkout -b feature/brief-description
 
 # Or if you prefer separate commands
-git branch feature/issue-NUMBER-brief-description
-git checkout feature/issue-NUMBER-brief-description
+git branch feature/brief-description
+git checkout feature/brief-description
 
-# Add a comment on the issue that you're working on it
-gh issue comment NUMBER --body "Working on this via PR #PR_NUMBER"
+# If there is an issue, say on it that you're working on it
+gh issue comment NUMBER --body "Working on this in branch feature/brief-description"
 ```
 
-### 3. Development Process
+### 2. Development Process
 
 - Make changes following clean-code.md guidelines
 - Commit frequently following clean-commits.md guidelines
 - Run tests after each significant change
 - Keep commits atomic and logical
 
-### 4. Create Pull Request
+### 3. Create Pull Request
 
 When ready to create the PR:
 
 ```bash
 # Push branch to remote
-git push -u origin feature/issue-NUMBER-brief-description
+git push -u origin feature/brief-description
 
-# Create PR linking to issue. Shape the body per the details-summary rule in
+# Create the PR. Shape the body per the details-summary rule in
 # claude-md/global.md: a short human summary on top, this template inside the fold.
 gh pr create --title "Brief description" --body "$(cat <<'EOF'
 ## Summary
 [1-3 bullet points summarizing the changes]
 
 ## Related Issue
-Fixes #NUMBER
+[Fixes #NUMBER, or leave this section out if there is no issue]
 
 ## Changes Made
 - Specific change 1
@@ -58,7 +58,7 @@ Fixes #NUMBER
 - ...
 
 ## How to Test
-[Copy test plan from issue or provide updated instructions]
+[Steps to run, and what they should show]
 
 ## Checklist
 - [ ] Tests pass
@@ -68,7 +68,7 @@ EOF
 )"
 ```
 
-### 5. PR Review Process
+### 4. PR Review Process
 
 During code review:
 
@@ -96,9 +96,10 @@ During code review:
    gh pr checks
    ```
 
-### 5a. When an agent merges its own PR
+### 4a. When an agent merges its own PR
 
-When the agent is allowed to merge without a human review:
+The "Merging a pull request" line in [guardrails.md](./guardrails.md) says when a merge needs Igor's yes first. When the
+agent merges without a human review:
 
 1. **Check that CI exists.** Run `ls .github/workflows` and confirm there are workflows. CodeRabbit reports "pass" even when its
    review was rate-limited or skipped, and Copilot can say "unable to review" on quota, so a green or quiet
@@ -110,21 +111,21 @@ When the agent is allowed to merge without a human review:
 3. Fix the findings, review your own fixes, then merge. For stacks, follow the stacked-PR rule in
    `claude-md/global.md`.
 
-### 5b. Closing issues
+### 4b. Closing issues
 
 Close with the evidence. The closing comment names the fixing commit or PR, the level it was verified at (unit, integration, or on
 the real target; for iOS see `ios-test-ladder.md`), and the log line or number that proves it. Put `Fixes #N` in a commit only when that
 verification has already run. Close the issue when its fix is on main, with a note of anything still to try on a
 device. An issue with no evidence at all stays open.
 
-### 6. Keeping PR Updated
+### 5. Keeping PR Updated
 
 - Keep the PR branch up to date with main
 
   ```bash
   git checkout main
   git pull origin main
-  git checkout feature/issue-NUMBER-brief-description
+  git checkout feature/brief-description
   git merge main  # or rebase if preferred
   ```
 
@@ -135,17 +136,16 @@ device. An issue with no evidence at all stays open.
 
 ## Important Reminders
 
-- **Include "How to Test" section** in every issue and PR
+- **Include "How to Test" section** in every PR
 - **Use `gh` commands** for all GitHub interactions
 - **Check test output** before and after making changes
-- **Never merge without passing tests** and either an approved human review or the self-merge checklist in 5a
+- **Never merge without passing tests**, a yes where the merge line in [guardrails.md](./guardrails.md) asks for one, and
+  either an approved human review or the self-merge checklist in 4a
 
 ## Quick Reference
 
 ```bash
 # Common gh commands for PR workflow
-gh issue create              # Create new issue
-gh issue list               # List open issues
 gh pr create                # Create PR
 gh pr view                  # View current PR
 gh pr checks                # Check CI status
