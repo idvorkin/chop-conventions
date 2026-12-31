@@ -17,7 +17,8 @@ anything or run another command. The same text has the same id, and Infinitary r
 
 ## Set up
 
-Both Macs need this skill, `uv` and Tailscale. The names, port and key below are made up; the real ones go only in
+Both Macs need this skill, `uv` and Tailscale. The other Mac also needs the `background-item` skill beside this
+one, and what that asks for. The names, port and key below are made up; the real ones go only in
 `~/.config/call-larry/infinitary.toml` on each Mac.
 
 **1. The Mac with the calls.** Make the key, and write the settings:
@@ -50,7 +51,8 @@ Infinitary's Settings, Integrations shows, and `"note"`. The Infinitary command 
 ~/.claude/skills/call-larry/infinitary_call_receiver.py install
 ```
 
-It starts now and at each login, with no administrator rights. Run `install` again after its settings or the skill change.
+It starts now and at each login, with no administrator rights, and macOS shows it as Infinitary Call Receiver.
+Run `install` again after its settings or the skill change.
 
 **3. Try it** from the Mac with the calls, not during a call or a recording:
 

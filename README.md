@@ -84,6 +84,7 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `ammon`                  | machine | Look up the current time in Denmark for Ammon                                                                        |
 | `architect-review`       | machine | Iterative architect review passes on design specs, tracking convergence                                              |
+| `background-item`        | machine | Install, show or remove a macOS background item under its own small signed app, so macOS shows its real name         |
 | `background-usage`       | machine | Show Claude plan usage (week, per model, pace) via quota-axi                                                         |
 | `build-bd-static`        | machine | Build a static `bd` fallback when Homebrew is unavailable or not portable enough                                     |
 | `bulk`                   | machine | Bulk-parallel CLIs — fan out N `gh`/`bd`/`up-to-date`/file calls in one command                                      |

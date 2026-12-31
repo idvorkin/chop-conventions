@@ -18,7 +18,6 @@ import argparse
 import getpass
 import json
 import os
-import plistlib
 import re
 import shutil
 import subprocess
@@ -37,9 +36,11 @@ from typing import Any
 
 import infinitary_send as sender
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "background-item"))
+import background_item  # noqa: E402
+
 NAME = "infinitary-call-receiver"
 LABEL = f"com.{getpass.getuser()}.{NAME}"
-PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOG = Path.home() / "Library" / "Logs" / f"{NAME}.log"
 TAILSCALE_APP = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 
@@ -217,24 +218,18 @@ def run() -> str | None:
     return None
 
 
-def launchctl(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["launchctl", *args], capture_output=True, text=True, timeout=30, check=False
-    )
-
-
 def uninstall() -> str | None:
-    launchctl("bootout", f"gui/{os.getuid()}/{LABEL}")
-    PLIST.unlink(missing_ok=True)
+    try:
+        background_item.uninstall(LABEL)
+    except background_item.Refused as why:
+        return str(why)
     return None
 
 
 def install() -> str | None:
     load()
-    uninstall()
     job = {
         "Label": LABEL,
-        # The script itself comes first: macOS names a login item after its program.
         "ProgramArguments": [str(Path(__file__).resolve()), "run"],
         "EnvironmentVariables": {
             "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -245,14 +240,11 @@ def install() -> str | None:
         "StandardOutPath": str(LOG),
         "StandardErrorPath": str(LOG),
     }
-    PLIST.write_bytes(plistlib.dumps(job))
-    # A job that is still stopping can't be loaded again yet.
-    for _ in range(10):
-        loaded = launchctl("bootstrap", f"gui/{os.getuid()}", str(PLIST))
-        if loaded.returncode == 0:
-            return None
-        time.sleep(1)
-    return f"the login job did not load: {loaded.stderr.strip()}"
+    try:
+        background_item.install("Infinitary Call Receiver", job)
+    except background_item.Refused as why:
+        return str(why)
+    return None
 
 
 def main() -> int:
