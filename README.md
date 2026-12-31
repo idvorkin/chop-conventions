@@ -83,6 +83,7 @@ Machine-level skills go in `~/.claude/skills/` and are available everywhere. Pro
 | Skill                    | Scope   | Description                                                                                                          |
 | ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `ammon`                  | machine | Look up the current time in Denmark for Ammon                                                                        |
+| `approval-check`         | machine | Ask Jev whether a draft ask needs the owner's approval at all, by their standing rules and words                     |
 | `architect-review`       | machine | Iterative architect review passes on design specs, tracking convergence                                              |
 | `background-item`        | machine | Install, show or remove a macOS background item under its own small signed app, so macOS shows its real name         |
 | `background-usage`       | machine | Show Claude plan usage (week, per model, pace) via quota-axi                                                         |
