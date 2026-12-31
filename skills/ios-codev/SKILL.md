@@ -7,9 +7,9 @@ allowed-tools: Bash, Read
 # iOS co-development: one head, many builders
 
 An iOS repo is worked by one **head** session and any number of **builders**. The head decides what gets built
-and in what order; builders do the work their machine is good at. Today the setup is one Mac whose lead session
-is head and builder at once, plus a Linux VM builder. More Macs (minis) join as builders; nothing about a repo
-changes when they do.
+and in what order; builders do the work their machine is good at. Head is a role, not a standing session: whichever
+session hands out a repo's work and owns its merges is that repo's head. The builders are a Mac and a Linux VM. More
+Macs (minis) join as builders; nothing about a repo changes when they do.
 
 Rules that name one person's machines and devices are not here: they are in the private `idvorkin/mac-driver` repo, in
 `docs/build-turn.md` (builds, devices, stalled PRs) and `skill/worker-brief.md` (what every worker on that Mac keeps to).
@@ -290,7 +290,7 @@ These have not run with more than one Mac yet. Decide before the second Mac take
 - **The deploys ledger is a file on one Mac.** A second Mac's installs are invisible to the build check there.
 - **One BugKit listener per device.** Which Mac runs it, and how the others see its inbox.
 - **One over-the-air watcher per repo.** Which Mac runs it.
-- **Where the head sits** once it stops being the Mac's lead session (a Mac, or the Linux VM).
+- **Where the head sits** (a Mac, or the Linux VM).
 - **Device pairing.** A network install needs the device paired with that Mac; whether every Mac pairs every
   device or only one Mac installs.
 - **xtool installs from Linux** are not in any deploys ledger.
