@@ -6,57 +6,11 @@
 ## Core Principles
 
 - **Never make changes directly on the main branch** (in human-supervised repos)
-- Always create an issue first and iterate with the user until requirements are clear
+- Ask the user only when the request isn't clear
 - Use the `gh` CLI for all GitHub operations
-- Include test plans in every issue and PR
+- Include a test plan in every PR
 
 ## Workflow Steps
-
-### 1. Create and Refine Issue
-
-Before starting any work:
-
-1. **Draft the issue with the user**
-
-   - Discuss the problem/feature with the user
-   - Create a draft issue description
-   - Iterate on the issue until you're confident you understand:
-     - What needs to be done
-     - Why it's needed
-     - Success criteria
-     - Edge cases and constraints
-
-2. **Issue Template**
-
-   ```markdown
-   ## Problem/Feature Description
-
-   [Clear description of what needs to be done]
-
-   ## Acceptance Criteria
-
-   - [ ] Specific requirement 1
-   - [ ] Specific requirement 2
-   - [ ] ...
-
-   ## How to Test
-
-   1. Step-by-step testing instructions
-   2. Expected results
-   3. Edge cases to verify
-
-   ## Additional Context
-
-   [Any relevant information, links, or considerations]
-   ```
-
-3. **Create the issue**
-   ```bash
-   gh issue create --title "Brief descriptive title" --body "$(cat <<'EOF'
-   [Issue content from template above]
-   EOF
-   )"
-   ```
 
 ### 2. Create Feature Branch
 
@@ -126,8 +80,7 @@ During code review:
 
 2. **After fixing review comments**
 
-   - Ask the user: "Should I update the review comment to show it's been addressed?"
-   - If yes, respond to the comment explaining what was changed
+   - Respond to the comment explaining what was changed
 
    ```bash
    gh pr comment --body "Fixed: [explanation of change]"
@@ -182,11 +135,9 @@ device. An issue with no evidence at all stays open.
 
 ## Important Reminders
 
-- **Always iterate with the user** on issue creation until requirements are crystal clear
 - **Include "How to Test" section** in every issue and PR
 - **Use `gh` commands** for all GitHub interactions
 - **Check test output** before and after making changes
-- **Ask before updating review comments** - some teams prefer different approaches
 - **Never merge without passing tests** and either an approved human review or the self-merge checklist in 5a
 
 ## Quick Reference

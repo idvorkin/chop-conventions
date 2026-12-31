@@ -86,9 +86,9 @@ done
 exit 0
 ```
 
-## Actions Requiring Explicit "YES" (Human-Supervised Mode)
+## Actions Requiring a Yes (Human-Supervised Mode)
 
-In human-supervised repositories, these actions require the user to type "YES" (uppercase):
+In human-supervised repositories, these actions need the user's yes:
 
 | Action                               | Why                                      |
 | ------------------------------------ | ---------------------------------------- |
@@ -96,17 +96,17 @@ In human-supervised repositories, these actions require the user to type "YES" (
 | Deleting branches with unmerged work | Prevents accidental work loss            |
 | Major refactoring                    | Architectural decisions need human input |
 
-**Note:** For these actions, phrases like "go ahead" or "do it" are NOT sufficient. The user must explicitly type "YES". Merges follow `guardrails.md`, where any plain yes counts.
+**Note:** Any plain yes that names the action counts. Merges follow `guardrails.md`.
 
 ## Actions Allowed Without Approval (AI-Tools Mode)
 
 In AI-tools repositories, agents can:
 
-| Action                         | Condition           |
-| ------------------------------ | ------------------- |
-| Merge to main                  | After tests pass    |
-| Create/delete feature branches | As needed for work  |
-| Revert broken commits          | To quickly fix main |
+| Action                         | Condition                                 |
+| ------------------------------ | ----------------------------------------- |
+| Merge to main                  | As the merge line in `guardrails.md` says |
+| Create/delete feature branches | As needed for work                        |
+| Revert broken commits          | To quickly fix main                       |
 
 ## Syncing Between Modes
 
