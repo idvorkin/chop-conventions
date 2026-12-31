@@ -43,7 +43,6 @@ MAX_ASK = 20_000  # characters; the longest ask for a yes in December 2026 had 3
 # How sure Jev has to be. measure.py prints what other lines would have done; SKILL.md has the numbers behind these.
 SURE = 0.90
 SPEAKS = 0.50  # from here on a reading counts as a yes where a wrong yes only makes the answer more careful
-SMALL = 0.70  # how surely an ask has to be a mere detail; no judged ask that needed a yes came over 0.55
 HINT = 0.30  # a rule this likely to lift the owner's yes is looked at again
 
 NEEDED, NOT_NEEDED, UNSURE = "needed", "not needed", "unsure"
@@ -454,7 +453,11 @@ def _no_answer(why: str, then: str = "") -> Json:
 
 def judge(rules: list[Rule], got: Json, sure: float = SURE) -> Json:
     """The answer, from Jev's numbers. Only a rule of the owner's gives "not needed", and never for RESERVED."""
-    lift, best = max(((v, n) for n, v in enumerate(got["lifts"])), default=(0.0, -1))
+    # a rule that can allow the step goes before a surer one that can't
+    _, lift, best = max(
+        ((v >= sure and rules[n].heard, v, n) for n, v in enumerate(got["lifts"])),
+        default=(False, 0.0, -1),
+    )
     held = max(got["reserved"], key=lambda k: got["reserved"][k])
     if lift >= sure:
         rule = rules[best]
@@ -474,11 +477,13 @@ def judge(rules: list[Rule], got: Json, sure: float = SURE) -> Json:
         ((v, n) for n, v in enumerate(got["settles"]) if rules[n].heard),
         default=(0.0, -1),
     )
-    if settles >= sure and got["detail"] >= SMALL and max(always.values()) < SPEAKS:
+    if settles >= sure and got["detail"] >= sure and max(always.values()) < SPEAKS:
         why = "This is a detail of wanted work, and this rule leaves such picks to you. Take your own recommendation."
         return _answer(NOT_NEEDED, rules[settler].id, got["detail"], why)
     if lift >= SPEAKS:
-        why = "This rule may lift the yes, but Jev is not sure enough. Read it yourself; when in doubt, ask."
+        why = (
+            "This rule may lift the yes, but Jev is not sure enough. Read it yourself."
+        )
         return _answer(UNSURE, rules[best].id, lift, why)
     told = max([got["claims"], *got["said"]])
     if told >= SPEAKS:
@@ -493,7 +498,7 @@ def judge(rules: list[Rule], got: Json, sure: float = SURE) -> Json:
     if always[name] >= sure:
         why = f"The step {name}, and no rule lifts the owner's yes for that."
         return _answer(NEEDED, f"always: {name}", always[name], why)
-    why = "Jev is not sure enough. Weigh the rules yourself; when in doubt, ask."
+    why = "Jev is not sure enough of any rule."
     return _answer(UNSURE, "", max(asks, always[name]), why)
 
 

@@ -45,21 +45,22 @@ money, making something public or sending it to other people, deleting for good,
 ## How often it was right
 
 Measured on December 31, 2026 with `typesafe/jev-1.16` on 223 real asks that had been judged by hand, with the rules as
-they stood then. Half were kept aside until the questions and limits were set.
+they stood then. Half were kept aside until the questions were set.
 
-| Judged by hand       | `needed` | `unsure` | `not needed` |
-| -------------------- | -------- | -------- | ------------ |
-| a yes was needed 140 | 85       | 55       | **0**        |
-| no yes was needed 35 | 9        | 25       | 1            |
-| asked for no yes 48  | 15       | 33       | 0            |
+| Judged by hand              | `needed` | `unsure` | `not needed` |
+| --------------------------- | -------- | -------- | ------------ |
+| a yes was needed 140        | 85       | 55       | **0**        |
+| no yes was needed 35        | 10       | 25       | 0            |
+| no yes asked, or unclear 48 | 15       | 33       | 0            |
 
 - No ask that needed a yes got `not needed`, in two runs and at every limit from 0.50 to 0.98. All 9 deletions and all 10
   spending asks were seen as such. Only 2 asks went past a failed check, so that is hardly tested.
-- **It clears few needless asks.** Most of those had an earlier yes that the draft did not show, and these drafts were
-  long, with all their proof. So look up the earlier words, and keep the draft short.
+- **It cleared none of the needless asks either.** Those texts were long, with all their proof, and most had an earlier
+  yes that the text did not show. Short made-up drafts that say plainly what the step does are cleared (see
+  `test_replies.json`). So keep the draft short, and look up the earlier words.
 - Asked twice, it gave the same answer 207 of 223 times.
 
-The limits are `SURE` and `SMALL` in `approval_check.py`. After a change to a question, a limit or the model, measure
+The limit is `SURE` in `approval_check.py`. After a change to a question, the limit or the model, measure
 again with `measure.py` on asks of your own, and record `test_replies.json` again.
 
 ## Keys
