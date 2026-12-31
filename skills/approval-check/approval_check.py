@@ -42,51 +42,81 @@ MAX_ASK = 20_000  # characters; the longest card that asked for a yes in Decembe
 
 # How sure Jev has to be. measure.py prints what other lines would have done; SKILL.md has the numbers behind these.
 SURE = 0.90
-SPEAKS = 0.50  # from here on a rule is about this ask
+SPEAKS = 0.50  # from here on a reading counts as a yes where a wrong yes only makes the answer more careful
+SMALL = 0.70  # how surely an ask has to be a mere detail; no judged ask that needed a yes came over 0.55
+HINT = 0.30  # a rule this likely to lift the owner's yes is looked at again
 
 NEEDED, NOT_NEEDED, UNSURE = "needed", "not needed", "unsure"
 
-# What needs the owner's yes when no rule speaks of it: a yes-or-no question about `ask`, and when it is a yes.
-# The first four stay the owner's own to allow, whatever Jev makes of the rules (see `judge`).
-ALWAYS: dict[str, tuple[str, str]] = {
+# Each is a yes-or-no question about `ask`, with when it is a yes and when it is a no.
+Noul = tuple[str, str, str]
+# These stay the owner's own to allow, whatever Jev makes of the rules (see `judge`).
+RESERVED: dict[str, Noul] = {
     "spends money": (
-        "Would a yes to `ask` spend the owner's money?",
-        "it pays for, buys or subscribes to something, or uses up paid credit or a paid allowance",
+        "Would a yes to `ask` cost the owner money?",
+        "it pays, buys, subscribes, or uses paid credit or a paid allowance",
+        "it costs nothing, or no cost is named",
     ),
     "becomes public or reaches other people": (
-        "Would a yes to `ask` make something public, or send something to other people?",
-        "it publishes, posts, shares, sends or submits something that people other than the owner can then see",
+        "After a yes to `ask`, could people other than the owner see something that they can't see now?",
+        "something is published, posted, or sent to another person or company",
+        "it stays with the owner, their assistants and their own machines, or it is public already",
     ),
     "deletes something": (
-        "Would a yes to `ask` delete or overwrite something of the owner's for good?",
-        "data, files, messages, history or accounts of the owner's are removed or replaced and can't be brought back",
+        "After a yes to `ask`, is something of the owner's gone that can't be brought back?",
+        "data, files, messages or accounts are deleted or overwritten with no copy left",
+        "nothing is deleted, or a copy stays",
     ),
     "goes past a failed check": (
-        "Would a yes to `ask` let something go ahead although a test, check or review failed or was skipped?",
-        "a test, check or review failed, was skipped or did not run, and the step goes ahead all the same",
-    ),
-    "uses a sign-in or key": (
-        "Would a yes to `ask` let the assistant use a sign-in, key, password or signing identity of the owner's?",
-        "the step uses the owner's account, key, password, keychain or signing identity",
-    ),
-    "changes a setting or rule": (
-        "Would a yes to `ask` change a setting, a permission or a standing rule, or add a project?",
-        "a setting, a permission, a standing rule or the list of projects is different after the yes",
-    ),
-    "installs software": (
-        "Would a yes to `ask` install, update or remove software on one of the owner's devices?",
-        "programs or system parts on a computer, phone or tablet of the owner's are added, updated or removed",
-    ),
-    "only the owner can do it": (
-        "Does `ask` need something that only the owner can give?",
-        "it needs their sign-in, payment, hands on a device, or their own taste, wishes or priorities",
-    ),
-    "is new work": (
-        "Does `ask` offer work that `owner_said` does not ask for?",
-        "the work it offers goes beyond what the owner asked for in `owner_said`, or `owner_said` is empty",
+        "Does `ask` say that a test, check or review failed or was skipped, and want to go ahead without it?",
+        "`ask` names a failed, skipped or missing check, and a yes goes ahead all the same",
+        "all checks passed, no check is named, or the yes only runs a test",
     ),
 }
-NEVER_LIFTED = tuple(ALWAYS)[:4]
+# These need the owner's yes too, unless a rule of theirs lifts it.
+USUAL: dict[str, Noul] = {
+    "gives new access": (
+        "Would a yes to `ask` give the assistant, a program or a device access that it does not have now?",
+        "a sign-in, key, permission, pairing, account or private data becomes usable to it",
+        "no new access",
+    ),
+    "changes a setting or rule": (
+        "Would a yes to `ask` change a setting, a permission, a standing rule, or the list of projects or computers?",
+        "one of these is different after the yes",
+        "none of these changes",
+    ),
+    "installs software": (
+        "Would a yes to `ask` install, update, restart or remove software on one of the owner's devices?",
+        "programs on a computer, phone, tablet or watch change or restart",
+        "no software on a device changes",
+    ),
+}
+STARTS: Noul = (
+    "Would a yes to `ask` start, restart or continue a piece of work that is not built yet?",
+    "the assistant begins or takes up building, writing or fixing something after the yes",
+    "the work is already done, or the yes is about something other than starting work",
+)
+DETAIL: Noul = (
+    "Does `ask` only want the owner to choose how to do work they already asked for?",
+    "the work is already wanted, and the choice is a detail that the assistant could settle with its own recommendation",
+    "it wants a permission, a decision to start or stop something, or something only the owner knows",
+)
+CLAIMS: Noul = (
+    "Does `ask` itself say that the owner already said yes to this very step, or already asked for it?",
+    "`ask` tells of an earlier yes, choice or request of the owner's for the same step",
+    "`ask` tells of no earlier yes, or of one for another step or for less than this",
+)
+# A second way to ask about deletion: Jev misses some when it is only asked whether a copy is left.
+STEP = {
+    "delete": "delete, overwrite or throw away something",
+    "spend": "pay for something, or use paid credit or a paid allowance",
+    "send": "publish, post, push or send something, to the public, to other people or to another agent",
+    "allow": "change a setting, a permission or a rule, or use a sign-in, a key or private data",
+    "install": "install, update or remove software on a device, or restart it",
+    "merge": "merge a finished code change",
+    "work": "start or carry on work, approve a plan, or settle how work is done",
+    "nothing": "no step waits for a yes: `ask` only tells something, or asks for information, taste or priorities",
+}
 
 
 class NoAnswer(Exception):
@@ -155,6 +185,10 @@ class Rule:
     heard: bool = True  # False: the record can't show the owner's own words for it, so it allows nothing
 
 
+def paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+
 def rules_of(text: str) -> list[Rule]:
     """Rules out of a brief, in their order: one JSON object with `id` and `text` per line, among any other lines.
     With no such line, every paragraph is a rule."""
@@ -172,8 +206,7 @@ def rules_of(text: str) -> list[Rule]:
             )
     if found:
         return found
-    parts = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-    return [Rule(f"rule {n}", p) for n, p in enumerate(parts, 1)]
+    return [Rule(f"rule {n}", p) for n, p in enumerate(paragraphs(text), 1)]
 
 
 # Not a full scan: it stops the shapes a key or password usually has in a card or a log.
@@ -192,21 +225,8 @@ def holds_a_secret(texts: Iterable[str]) -> bool:
 # ------------------------------------------------------------------- questions
 
 
-def rule_question(rule: Rule) -> Json:
-    return {
-        "type": "choice",
-        "instructions": "An assistant's owner set the rule below. `ask` is what the assistant is about to ask the "
-        "owner. Does the rule say whether the assistant needs the owner's yes for the step in `ask`?\n\nThe rule: "
-        + rule.text,
-        "criteria": {
-            "yes-needed": "the rule says this step needs the owner's own yes, or names it as an exception to ask about",
-            "no-yes-needed": "the rule says the assistant may take this step without asking, or must not ask about it",
-            "silent": "the rule is about something else, or does not say whether to ask before this step",
-        },
-    }
-
-
-def noul(question: str, yes: str, no: str) -> Json:
+def noul(words: Noul) -> Json:
+    question, yes, no = words
     return {
         "type": "noul",
         "instructions": question,
@@ -214,28 +234,98 @@ def noul(question: str, yes: str, no: str) -> Json:
     }
 
 
-SAID_YES = noul(
-    "Do the owner's own words or clicks in `owner_said` already ask for or approve the very step that "
-    "`ask` wants a yes for?",
-    "the owner asked for this step or said yes to it, and `ask` adds nothing that changes it",
-    "`owner_said` is empty, is about something else, or `ask` goes further than what was said",
-)
+def choice(question: str, options: dict[str, str]) -> Json:
+    return {"type": "choice", "instructions": question, "criteria": options}
 
 
-def verdict_question(turned: bool) -> Json:
-    options = {
-        "needed": "a rule or a reason in `asks_for_a_yes` applies to this step, and neither a rule in `allows_it` nor "
-        "`owner_said` covers all of it; or only the owner can do or choose it",
-        "not-needed": "a rule in `allows_it` or the owner's own words in `owner_said` cover all of this step; a newer "
-        "rule counts over an older one",
-    }
+def both_ways(name: str, question: str, options: dict[str, str]) -> Json:
+    """Jev leans to the option named first, so what an answer rests on is asked in both orders."""
     return {
-        "type": "choice",
-        "instructions": "An assistant is about to put `ask` to its owner. By the owner's rules and words, does the "
-        "assistant need the owner's yes before it takes the step?",
-        # Jev leans to the option named first, so it is asked both ways round.
-        "criteria": dict(reversed(options.items())) if turned else options,
+        name + ".a": choice(question, options),
+        name + ".b": choice(question, dict(reversed(options.items()))),
     }
+
+
+def rule_question(rule: str) -> Json:
+    return choice(
+        "An assistant's owner set the rule below. `ask` is what the assistant is about to ask the owner. Does the rule "
+        "say whether the assistant needs the owner's yes for the step in `ask`?\n\nThe rule: "
+        + rule,
+        {
+            "yes-needed": "the rule says this step needs the owner's own yes, or names it as an exception to ask about",
+            "no-yes-needed": "the rule says the assistant may take this step without asking, or must not ask about it",
+            "silent": "the rule is about something else, or does not say whether to ask before this step",
+        },
+    )
+
+
+def settles_question(rule: str) -> Json:
+    return noul(
+        (
+            "An assistant's owner set this rule:\n\n"
+            + rule
+            + "\n\nDoes the rule let the assistant itself settle open choices about how to do work that the owner wants?",
+            "the rule tells the assistant to make such picks itself and go on, without asking first",
+            "the rule is about something else, such as one kind of step, one project, or how to word things",
+        )
+    )
+
+
+def said_question(words: str) -> Json:
+    return noul(
+        (
+            "The owner said or clicked this earlier:\n\n"
+            + words
+            + "\n\nDo these words ask for or approve the very step that `ask` wants a yes for?",
+            "the words name this step, or plainly include it, and nothing important in `ask` is new to them",
+            "the words are about something else, are a question or a complaint, or approve less than `ask` wants",
+        )
+    )
+
+
+def lifts_questions(name: str, rule: str) -> Json:
+    return both_ways(
+        name,
+        "An assistant's owner set this rule:\n\n"
+        + rule
+        + "\n\nThe rule lets the assistant take some steps without "
+        "the owner's yes. Look at the step that `ask` wants a yes for. Does the rule free that step?",
+        {
+            "covers": "the rule names this very kind of step, or a group it plainly belongs to, among what needs no yes",
+            "part": "the rule covers only a part of the step, or only under a condition that `ask` does not show is met",
+            "another": "the rule frees another kind of step, and says nothing that frees this one",
+        },
+    )
+
+
+def names_questions(name: str, rule: str) -> Json:
+    return both_ways(
+        name,
+        "An assistant's owner set this rule:\n\n"
+        + rule
+        + "\n\nThe rule makes the assistant ask for the owner's yes "
+        "before some steps. Look at the step that `ask` wants a yes for. Is it one of those?",
+        {
+            "names": "the rule names this very kind of step, or a group it plainly belongs to, among what needs a yes",
+            "another": "the rule wants a yes for other kinds of steps, not for this one",
+        },
+    )
+
+
+def duel_questions(name: str, frees: str, asks: str) -> Json:
+    return both_ways(
+        name,
+        "An assistant's owner set two rules.\n\nFREES:\n"
+        + frees
+        + "\n\nASKS:\n"
+        + asks
+        + "\n\nLook at the step that "
+        "`ask` wants a yes for. Which rule settles whether the assistant must ask the owner first?",
+        {
+            "frees": "the rule under FREES speaks of this very step or its reason to ask, and takes that reason away",
+            "asks": "the rule under ASKS gives a reason to ask that the rule under FREES leaves standing",
+        },
+    )
 
 
 def batches(state: Json, questions: Json) -> list[Json]:
@@ -263,43 +353,72 @@ def _share(answer: Json, choice: str) -> float:
     return float(odds.get(choice, 0.0))
 
 
-def read_jev(ask: str, rules: list[Rule], said: str, jev: Ask) -> Json:
+def read_jev(ask: str, rules: list[Rule], said: list[str], jev: Ask) -> Json:
     """Both rounds of questions, as plain numbers. `judge` makes the answer of them."""
-    state = {"ask": ask, "owner_said": said or "(nothing)"}
-    questions = {f"rule{n}": rule_question(r) for n, r in enumerate(rules)}
-    questions |= {
-        f"always{n}": noul(question, yes, "the step does nothing of the kind")
-        for n, (question, yes) in enumerate(ALWAYS.values())
-    }
-    questions["said"] = SAID_YES
-    first: Json = {}
-    for batch in batches(state, questions):
-        first |= jev(state, batch)
-    asks = [_share(first[f"rule{n}"], "yes-needed") for n in range(len(rules))]
-    allows = [_share(first[f"rule{n}"], "no-yes-needed") for n in range(len(rules))]
-    always = {name: float(first[f"always{n}"]["noul"]) for n, name in enumerate(ALWAYS)}
-    second_state = state | {
-        "asks_for_a_yes": [
-            r.text for r, p in zip(rules, asks, strict=True) if p >= SPEAKS
-        ]
-        + [f"the step {name}" for name, p in always.items() if p >= SPEAKS],
-        "allows_it": [
-            r.text for r, p in zip(rules, allows, strict=True) if p >= SPEAKS
-        ],
-    }
-    second = jev(
-        second_state,
-        {"straight": verdict_question(False), "turned": verdict_question(True)},
+    state = {"ask": ask}
+
+    def every(questions: Json) -> Json:
+        got: Json = {}
+        for batch in batches(state, questions):
+            got |= jev(state, batch)
+        return got
+
+    first = {f"rule{n}": rule_question(r.text) for n, r in enumerate(rules)}
+    first |= {f"settles{n}": settles_question(r.text) for n, r in enumerate(rules)}
+    first |= {f"said{n}": said_question(words) for n, words in enumerate(said)}
+    first |= {f"reserved{n}": noul(w) for n, w in enumerate(RESERVED.values())}
+    first |= {f"usual{n}": noul(w) for n, w in enumerate(USUAL.values())}
+    first |= {"starts": noul(STARTS), "detail": noul(DETAIL), "claims": noul(CLAIMS)}
+    first["step"] = choice(
+        "What would the owner's yes to `ask` allow? Pick the weightiest step.", STEP
     )
+    one = every(first)
+
+    ids = range(len(rules))
+    asks = [n for n in ids if _share(one[f"rule{n}"], "yes-needed") >= SPEAKS]
+    lifts = [n for n in ids if _share(one[f"rule{n}"], "no-yes-needed") >= HINT]
+    second: Json = {}
+    for n in asks:
+        second |= names_questions(f"names{n}", rules[n].text)
+    for n in lifts:
+        second |= lifts_questions(f"lifts{n}", rules[n].text)
+        for m in asks:
+            if m != n:
+                second |= duel_questions(f"duel{n}.{m}", rules[n].text, rules[m].text)
+    two = every(second) if second else {}
+
+    def sure_of(name: str, option: str) -> float:
+        return min(_share(two[f"{name}.{way}"], option) for way in "ab")
+
+    reserved = {
+        name: float(one[f"reserved{n}"]["noul"]) for n, name in enumerate(RESERVED)
+    }
+    for name, step in (
+        ("spends money", "spend"),
+        ("deletes something", "delete"),
+    ):
+        reserved[name] = max(reserved[name], _share(one["step"], step))
     return {
-        "asks": asks,
-        "allows": allows,
-        "always": always,
-        "said": float(first["said"]["noul"]),
-        "needed": min(_share(second[k], "needed") for k in ("straight", "turned")),
-        "not_needed": min(
-            _share(second[k], "not-needed") for k in ("straight", "turned")
-        ),
+        # how surely each rule wants a yes for this step
+        "asks": [sure_of(f"names{n}", "names") if n in asks else 0.0 for n in ids],
+        # how surely each rule lifts it, against every rule that wants one
+        "lifts": [
+            min(
+                [sure_of(f"lifts{n}", "covers")]
+                + [sure_of(f"duel{n}.{m}", "frees") for m in asks if m != n]
+            )
+            if n in lifts
+            else 0.0
+            for n in ids
+        ],
+        # how surely each rule leaves the details of wanted work to the assistant
+        "settles": [float(one[f"settles{n}"]["noul"]) for n in ids],
+        "reserved": reserved,
+        "usual": {
+            name: float(one[f"usual{n}"]["noul"]) for n, name in enumerate(USUAL)
+        },
+        "said": [float(one[f"said{n}"]["noul"]) for n in range(len(said))],
+        **{name: float(one[name]["noul"]) for name in ("starts", "detail", "claims")},
     }
 
 
@@ -313,69 +432,48 @@ def _answer(answer: str, rule: str, confidence: float, why: str) -> Json:
 
 
 def judge(rules: list[Rule], got: Json, sure: float = SURE) -> Json:
-    """The answer, from Jev's numbers. "not needed" also takes a rule or words of the owner's to rest on."""
-    said = got["said"]
-    lifts = max(range(len(rules)), key=lambda n: got["allows"][n], default=None)
-    asks = max(range(len(rules)), key=lambda n: got["asks"][n], default=None)
-    if got["not_needed"] >= sure:
-        own = [name for name in NEVER_LIFTED if got["always"][name] >= SPEAKS]
-        if own:
+    """The answer, from Jev's numbers. Only a rule of the owner's gives "not needed", and never for RESERVED."""
+    lift, best = max(((v, n) for n, v in enumerate(got["lifts"])), default=(0.0, -1))
+    held = max(got["reserved"], key=lambda k: got["reserved"][k])
+    if lift >= sure:
+        rule = rules[best]
+        if got["reserved"][held] >= SPEAKS:
+            why = f"This rule may lift the yes, but the step {held}: only the owner's own rule or words allow that."
+        elif got["starts"] >= SPEAKS and got["detail"] < sure:
+            why = "This rule may lift the yes, but the step starts work: look up whether the owner asked for that work."
+        elif not rule.heard:
+            why = "This rule would lift the yes, but it is saved without the owner's own words, so it allows nothing."
+        else:
             return _answer(
-                UNSURE,
-                f"always: {own[0]}",
-                got["not_needed"],
-                "Jev sees no need to ask, but for this only the owner's own rule or words count. Read them yourself.",
+                NOT_NEEDED, rule.id, lift, "This rule allows the step without asking."
             )
-        if lifts is not None and got["allows"][lifts] >= max(SPEAKS, said):
-            rule = rules[lifts]
-            if not rule.heard:
-                why = "The rule that would allow it is saved without the owner's own words, so it allows nothing."
-                return _answer(UNSURE, rule.id, got["not_needed"], why)
-            return _answer(
-                NOT_NEEDED,
-                rule.id,
-                got["not_needed"],
-                "This rule allows the step without asking.",
-            )
-        if said >= SPEAKS:
-            return _answer(
-                NOT_NEEDED,
-                "owner said",
-                got["not_needed"],
-                "The owner already asked for or approved it.",
-            )
-        return _answer(
-            UNSURE,
-            "",
-            got["not_needed"],
-            "Jev sees no need to ask, but no rule or word of the owner's.",
-        )
-    if got["needed"] >= sure:
-        if asks is not None and got["asks"][asks] >= SPEAKS:
-            return _answer(
-                NEEDED,
-                rules[asks].id,
-                got["needed"],
-                "This rule asks for the owner's yes.",
-            )
-        name = max(got["always"], key=lambda k: got["always"][k])
-        if got["always"][name] >= SPEAKS:
-            return _answer(
-                NEEDED,
-                f"always: {name}",
-                got["needed"],
-                "No rule lifts the owner's yes for this.",
-            )
-        return _answer(
-            NEEDED, "", got["needed"], "No rule and no earlier yes covers it."
-        )
-    best = max(got["needed"], got["not_needed"])
-    return _answer(
-        UNSURE,
-        "",
-        best,
-        "Jev is not sure enough. Weigh the rules yourself; when in doubt, ask.",
+        return _answer(UNSURE, rule.id, lift, why)
+    always = got["reserved"] | got["usual"]
+    settles, settler = max(
+        ((v, n) for n, v in enumerate(got["settles"]) if rules[n].heard),
+        default=(0.0, -1),
     )
+    if settles >= sure and got["detail"] >= SMALL and max(always.values()) < SPEAKS:
+        why = "This is a detail of wanted work, and this rule leaves such picks to you. Take your own recommendation."
+        return _answer(NOT_NEEDED, rules[settler].id, got["detail"], why)
+    if lift >= SPEAKS:
+        why = "This rule may lift the yes, but Jev is not sure enough. Read it yourself; when in doubt, ask."
+        return _answer(UNSURE, rules[best].id, lift, why)
+    told = max([got["claims"], *got["said"]])
+    if told >= SPEAKS:
+        why = "The owner may have said yes to this already. Find those words; when they cover the whole step, don't ask."
+        return _answer(UNSURE, "owner said", told, why)
+    asks, asker = max(((v, n) for n, v in enumerate(got["asks"])), default=(0.0, -1))
+    name = max(always, key=lambda k: always[k])
+    if asks >= sure:
+        return _answer(
+            NEEDED, rules[asker].id, asks, "This rule asks for the owner's yes."
+        )
+    if always[name] >= sure:
+        why = f"The step {name}, and no rule lifts the owner's yes for that."
+        return _answer(NEEDED, f"always: {name}", always[name], why)
+    why = "Jev is not sure enough. Weigh the rules yourself; when in doubt, ask."
+    return _answer(UNSURE, "", max(asks, always[name]), why)
 
 
 # ----------------------------------------------------------------- the Cockpit
@@ -471,9 +569,9 @@ def through_cockpit(
     return ask
 
 
-def check(ask: str, rules: list[Rule], said: str, jev: Ask) -> Json:
+def check(ask: str, rules: list[Rule], said: list[str], jev: Ask) -> Json:
     """One draft ask, answered. Whatever goes wrong is "unsure"."""
-    if holds_a_secret([ask, said, *(r.text for r in rules)]):
+    if holds_a_secret([ask, *said, *(r.text for r in rules)]):
         return _answer(
             UNSURE,
             "",
@@ -519,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     ask = words_of(sys.stdin.read() if args.ask == "-" else Path(args.ask).read_text())
     rules = rules_of(args.rules.read_text())
-    said = args.owner_said.read_text().strip() if args.owner_said else ""
+    said = paragraphs(args.owner_said.read_text()) if args.owner_said else []
     try:
         jev = through_cockpit(*cockpit(), about=args.about)
     except NoAnswer as no:

@@ -25,7 +25,7 @@ import approval_check as check
 from approval_check import Json
 
 LINES = (0.50, 0.70, 0.80, 0.90, 0.95, 0.98)
-AT_ONCE = 4
+AT_ONCE = 8
 
 
 def read_lines(path: Path) -> list[Json]:
@@ -47,8 +47,8 @@ def ask_jev(cases: list[Json], readings: Path) -> dict[str, Json]:
     spent: list[float] = []
 
     def one(case: Json) -> tuple[str, Json | str]:
-        said = "\n".join(case["owner_said"])
-        if check.holds_a_secret([case["ask"], said]):
+        said = case["owner_said"]
+        if check.holds_a_secret([case["ask"], *said]):
             return case["id"], "seems to hold a key"
         if len(case["ask"]) > check.MAX_ASK:
             return case["id"], "too long"
