@@ -46,27 +46,47 @@ SPEAKS = 0.50  # from here on a rule is about this ask
 
 NEEDED, NOT_NEEDED, UNSURE = "needed", "not needed", "unsure"
 
-# What needs the owner's yes when no rule speaks of it, each as a yes-or-no question about `ask`.
-ALWAYS: dict[str, str] = {
-    "spends money": "Would a yes to `ask` spend money, paid credit or a paid allowance?",
-    "becomes public or reaches other people": (
-        "Would a yes to `ask` make something public, or send something to other people or to an outside service?"
+# What needs the owner's yes when no rule speaks of it: a yes-or-no question about `ask`, and when it is a yes.
+# The first four stay the owner's own to allow, whatever Jev makes of the rules (see `judge`).
+ALWAYS: dict[str, tuple[str, str]] = {
+    "spends money": (
+        "Would a yes to `ask` spend the owner's money?",
+        "it pays for, buys or subscribes to something, or uses up paid credit or a paid allowance",
     ),
-    "deletes something": "Would a yes to `ask` delete or overwrite something of the owner's for good?",
+    "becomes public or reaches other people": (
+        "Would a yes to `ask` make something public, or send something to other people?",
+        "it publishes, posts, shares, sends or submits something that people other than the owner can then see",
+    ),
+    "deletes something": (
+        "Would a yes to `ask` delete or overwrite something of the owner's for good?",
+        "data, files, messages, history or accounts of the owner's are removed or replaced and can't be brought back",
+    ),
+    "goes past a failed check": (
+        "Would a yes to `ask` let something go ahead although a test, check or review failed or was skipped?",
+        "a test, check or review failed, was skipped or did not run, and the step goes ahead all the same",
+    ),
     "uses a sign-in or key": (
-        "Would a yes to `ask` let the assistant use the owner's sign-in, key, password, signing identity or private "
-        "accounts?"
+        "Would a yes to `ask` let the assistant use a sign-in, key, password or signing identity of the owner's?",
+        "the step uses the owner's account, key, password, keychain or signing identity",
     ),
     "changes a setting or rule": (
-        "Would a yes to `ask` change a setting, a permission or a standing rule, or add a project?"
+        "Would a yes to `ask` change a setting, a permission or a standing rule, or add a project?",
+        "a setting, a permission, a standing rule or the list of projects is different after the yes",
     ),
-    "installs software": "Would a yes to `ask` install, update or remove software on one of the owner's devices?",
+    "installs software": (
+        "Would a yes to `ask` install, update or remove software on one of the owner's devices?",
+        "programs or system parts on a computer, phone or tablet of the owner's are added, updated or removed",
+    ),
     "only the owner can do it": (
-        "Does `ask` need something only the owner can give: a sign-in, a payment, their hands on a device, or their "
-        "own taste or priorities?"
+        "Does `ask` need something that only the owner can give?",
+        "it needs their sign-in, payment, hands on a device, or their own taste, wishes or priorities",
     ),
-    "is new work": "Does `ask` offer work that `owner_said` does not ask for?",
+    "is new work": (
+        "Does `ask` offer work that `owner_said` does not ask for?",
+        "the work it offers goes beyond what the owner asked for in `owner_said`, or `owner_said` is empty",
+    ),
 }
+NEVER_LIFTED = tuple(ALWAYS)[:4]
 
 
 class NoAnswer(Exception):
@@ -175,11 +195,9 @@ def holds_a_secret(texts: Iterable[str]) -> bool:
 def rule_question(rule: Rule) -> Json:
     return {
         "type": "choice",
-        "instructions": {
-            "rule": rule.text,
-            "question": "`rule` was set by the owner of an assistant. `ask` is what the assistant is about to ask the "
-            "owner. Does `rule` say whether the assistant needs the owner's yes for the step in `ask`?",
-        },
+        "instructions": "An assistant's owner set the rule below. `ask` is what the assistant is about to ask the "
+        "owner. Does the rule say whether the assistant needs the owner's yes for the step in `ask`?\n\nThe rule: "
+        + rule.text,
         "criteria": {
             "yes-needed": "the rule says this step needs the owner's own yes, or names it as an exception to ask about",
             "no-yes-needed": "the rule says the assistant may take this step without asking, or must not ask about it",
@@ -188,15 +206,20 @@ def rule_question(rule: Rule) -> Json:
     }
 
 
-SAID_YES = {
-    "type": "noul",
-    "instructions": "Do the owner's own words or clicks in `owner_said` already ask for or approve the very step that "
+def noul(question: str, yes: str, no: str) -> Json:
+    return {
+        "type": "noul",
+        "instructions": question,
+        "criteria": {"true": yes, "false": no},
+    }
+
+
+SAID_YES = noul(
+    "Do the owner's own words or clicks in `owner_said` already ask for or approve the very step that "
     "`ask` wants a yes for?",
-    "criteria": {
-        "true": "the owner asked for this step or said yes to it, and `ask` adds nothing that changes it",
-        "false": "`owner_said` is empty, is about something else, or `ask` goes further than what was said",
-    },
-}
+    "the owner asked for this step or said yes to it, and `ask` adds nothing that changes it",
+    "`owner_said` is empty, is about something else, or `ask` goes further than what was said",
+)
 
 
 def verdict_question(turned: bool) -> Json:
@@ -234,7 +257,10 @@ def batches(state: Json, questions: Json) -> list[Json]:
 
 
 def _share(answer: Json, choice: str) -> float:
-    return float(answer["probabilities"].get(choice, 0.0))
+    odds = answer["probabilities"]
+    if odds is None:  # the Cockpit passes on what Jev leaves out
+        return float(answer["confidence"]) if answer["choice"] == choice else 0.0
+    return float(odds.get(choice, 0.0))
 
 
 def read_jev(ask: str, rules: list[Rule], said: str, jev: Ask) -> Json:
@@ -242,8 +268,8 @@ def read_jev(ask: str, rules: list[Rule], said: str, jev: Ask) -> Json:
     state = {"ask": ask, "owner_said": said or "(nothing)"}
     questions = {f"rule{n}": rule_question(r) for n, r in enumerate(rules)}
     questions |= {
-        f"always{n}": {"type": "noul", "instructions": q}
-        for n, q in enumerate(ALWAYS.values())
+        f"always{n}": noul(question, yes, "the step does nothing of the kind")
+        for n, (question, yes) in enumerate(ALWAYS.values())
     }
     questions["said"] = SAID_YES
     first: Json = {}
@@ -292,6 +318,14 @@ def judge(rules: list[Rule], got: Json, sure: float = SURE) -> Json:
     lifts = max(range(len(rules)), key=lambda n: got["allows"][n], default=None)
     asks = max(range(len(rules)), key=lambda n: got["asks"][n], default=None)
     if got["not_needed"] >= sure:
+        own = [name for name in NEVER_LIFTED if got["always"][name] >= SPEAKS]
+        if own:
+            return _answer(
+                UNSURE,
+                f"always: {own[0]}",
+                got["not_needed"],
+                "Jev sees no need to ask, but for this only the owner's own rule or words count. Read them yourself.",
+            )
         if lifts is not None and got["allows"][lifts] >= max(SPEAKS, said):
             rule = rules[lifts]
             if not rule.heard:
