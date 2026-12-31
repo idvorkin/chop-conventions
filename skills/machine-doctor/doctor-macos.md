@@ -482,3 +482,39 @@ No program is stopped, and nothing needs administrator rights.
 `renice`**: only an administrator can undo it. `ps -o pri -p <pid>` shows 4 for a lowered
 program and usually 31 for others; `getpriority` always answers 0 for another program
 (macOS 27).
+
+---
+
+## 10. Background items by their real name
+
+```bash
+~/.claude/skills/machine-doctor/tools/machine_doctor.py names
+```
+
+System Settings and the "can run in the background" notice show a launch item as **the file
+name of the first program in its plist**, whatever that goes on to start. So `uv run --script
+mate.py` is "uv", and nobody can tell what it is or whether it may be switched off. `names`
+lists these items with what each really runs, and prints how to name them. It changes nothing.
+
+| Mark | First program in the plist                           | macOS shows         |
+| ---- | ---------------------------------------------------- | ------------------- |
+| `⚠`  | a launcher: `uv`, `python3`, `node`, `sh`, `env`, …  | that launcher       |
+| `·`  | a script, even one whose first line calls `env` `uv` | `machine_doctor.py` |
+| none | a program or app with a name of its own              | that name           |
+
+`snapshot` gives one warning for the first kind and one note for the second. A launcher that
+is missing here goes in `LAUNCHERS` in `tools/md_names.py`.
+
+**`AssociatedBundleIdentifiers` alone does not help.** With it macOS shows the app's name, but
+only if that app is installed and the first program is signed by the same team. An item with
+the key and an unsigned launcher is still listed. The other way round, a signed program
+without the key shows as software from the person who signed it. The fix that `names` prints
+therefore has both. **It is untried**: nobody has loaded a new item that way yet. Changing or
+reloading an item is the user's decision, so ask first.
+
+**Not covered:** items that apps register themselves, because reading those needs root
+(`sudo sfltool dumpbtm`). What macOS called an item lately can be read without root:
+
+```bash
+/usr/bin/log show --last 6h --predicate 'process == "backgroundtaskmanagementd" AND eventMessage CONTAINS "type=legacy"' | grep -o 'name=.*' | sort -u
+```
