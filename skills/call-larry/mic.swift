@@ -123,24 +123,22 @@ func watch() -> Never {
 
 let label = "com.idvorkin.mic"
 let home = FileManager.default.homeDirectoryForCurrentUser
-let plist = home.appending(path: "Library/LaunchAgents/\(label).plist")
 let installed = home.appending(path: ".local/bin/mic")
 let log = home.appending(path: "Library/Logs/mic.log")
 
-@discardableResult
-func launchctl(_ args: String...) -> Int32 {
-    let p = Process()
-    p.executableURL = URL(filePath: "/bin/launchctl")
+/// Runs the background-item skill next to this one: it keeps the job under an app of its own, with a name macOS can show.
+func backgroundItem(_ args: String..., job: Data = Data()) throws {
+    let skill = home.appending(path: ".claude/skills/call-larry").resolvingSymlinksInPath()
+    let input = Pipe(), p = Process()
+    p.executableURL = skill.deletingLastPathComponent().appending(path: "background-item/background_item.py")
     p.arguments = args
-    p.standardError = FileHandle.nullDevice
-    do { try p.run() } catch { return -1 }
+    p.standardInput = input
+    try p.run()
+    try input.fileHandleForWriting.write(contentsOf: job)
+    try input.fileHandleForWriting.close()
     p.waitUntilExit()
-    return p.terminationStatus
-}
-
-func uninstall() {
-    launchctl("bootout", "gui/\(getuid())/\(label)")
-    try? FileManager.default.removeItem(at: plist)
+    // It has said why.
+    guard p.terminationStatus == 0 else { exit(1) }
 }
 
 func install() throws {
@@ -148,21 +146,13 @@ func install() throws {
         say("build it first: swiftc -O mic.swift -o \(installed.path)")
         exit(1)
     }
-    uninstall()
     let job: [String: Any] = [
         "Label": label, "ProgramArguments": [installed.path, "watch"], "RunAtLoad": true, "KeepAlive": true,
         "StandardOutPath": log.path, "StandardErrorPath": log.path,
     ]
-    try PropertyListSerialization.data(fromPropertyList: job, format: .xml, options: 0).write(to: plist)
-    for _ in 0..<10 {  // bootout finishes a moment after it returns
-        if launchctl("bootstrap", "gui/\(getuid())", plist.path) == 0 {
-            say("installed: \(label), log at \(log.path)")
-            return
-        }
-        usleep(300_000)
-    }
-    say("launchctl would not start \(label)")
-    exit(1)
+    let plist = try PropertyListSerialization.data(fromPropertyList: job, format: .xml, options: 0)
+    try backgroundItem("install", "--name", "Microphone Switcher", "-", job: plist)
+    say("installed: \(label), log at \(log.path)")
 }
 
 switch CommandLine.arguments.dropFirst().first {
@@ -173,7 +163,7 @@ case "list":
 case "watch": watch()
 case "install": try install()
 case "uninstall":
-    uninstall()
+    try backgroundItem("uninstall", label)
     say("removed \(label)")
 default:
     say("usage: mic [list | watch | install | uninstall]")

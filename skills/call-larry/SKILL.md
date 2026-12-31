@@ -163,8 +163,8 @@ Infinitary reads what comes this way as news, never as the user's yes. An approv
 `mic` uses an external microphone (USB, Thunderbolt, HDMI) as the Mac's default input whenever one is connected, and
 leaves out Bluetooth, phone and virtual ones. While Private Mic is the input it changes nothing: Private Mic listens to
 the external mic itself and can leave out everyone but its owner. The script runs it. `~/.local/bin/mic install` also runs
-it at login and each time a mic is plugged in; `mic list` shows every input, `mic uninstall` undoes the install. A call
-may keep the mic it started with, so run it before the call.
+it at login and each time a mic is plugged in, as Microphone Switcher, through the `background-item` skill; `mic list`
+shows every input, `mic uninstall` undoes the install. A call may keep the mic it started with, so run it before the call.
 
 ## The second listener
 
