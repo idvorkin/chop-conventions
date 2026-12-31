@@ -186,8 +186,9 @@ Connect API key replaces that login for provisioning, and the screen lock doesn'
   needs no Apple credential, only a profile that lists the device. A brand-new device has to be registered once.
 - **Status (2026-12-01, proven):** on a locked Mac, a keyed archive and export succeeded and published (Context
   Grabber 4259 and 4273), and Xcode's Apple ID survived. BugKit's `signing-guard.sh` (v0.3.21) lets a build that carries
-  all three key flags through on a locked screen; "No Accounts" still stops any build. Builds without the key (cable
-  and network installs through Xcode's Apple ID) still wait for an unlock.
+  all three key flags through on a locked screen; "No Accounts" still stops any build. Installs don't wait for an unlock
+  either: on 2026-12-30 a keyed build signed and installed on an iPhone while the Mac was locked. Only a build that
+  signs through Xcode's Apple ID, without the key, needs the Mac unlocked.
 - **Keyed builds sign side by side.** With a guard whose `scripts/VERSION` is 3 or later, only a build without the key
   or one that must sign alone takes the Mac-wide signing lock, and the guard takes it. An app that pins an older BugKit
   keeps the lock around its build
