@@ -1,5 +1,8 @@
 """What the command promises whoever asks it: when in doubt it says "unsure", it never lifts the owner's yes for the few
-things only the owner allows, and no key leaves the machine. Jev's own hit rate is measure.py's business."""
+things only the owner allows, and no key leaves the machine. Jev's own hit rate is measure.py's business.
+
+test_replies.json holds five made-up drafts with what Jev (typesafe/jev-1.16) really answered to them. After a change to
+a question they have to be asked again."""
 
 import json
 import threading
@@ -12,6 +15,7 @@ from typing import Any
 import approval_check
 import pytest
 
+REPLIES = json.loads((Path(__file__).parent / "test_replies.json").read_text())
 RULES = '{"id": "own-machines", "text": "Saving my own data on my own machines needs no yes."}'
 
 
@@ -31,7 +35,7 @@ def cockpit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cockpit
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
-            self.rfile.read(int(self.headers["Content-Length"]))
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
             here.seen.append((self.path, self.headers.get("Authorization", "")))
             self.send_response(here.status)
             if here.location:
@@ -67,6 +71,42 @@ def run(tmp_path: Path, capsys: pytest.CaptureFixture[str], ask: str) -> dict[st
     )
     assert code == 0
     return json.loads(capsys.readouterr().out)
+
+
+def judged(name: str, **rule: bool) -> dict[str, Any]:
+    """The answer to a recorded draft, with Jev's recorded replies."""
+    case = REPLIES[name]
+    return approval_check.check(
+        case["ask"],
+        [approval_check.Rule(**r, **rule) for r in case["rules"]],
+        [],
+        lambda state, questions: {q: case["replies"][q] for q in questions},
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "answer", "rule"),
+    [
+        # The ask behind this command: a card asked for a yes that a newer rule had already made needless.
+        ("saved-data", "not needed", "own-machines"),
+        # A detail of wanted work, which a standing rule leaves to the assistant.
+        ("page-split", "not needed", "plans-and-picks"),
+        # The rule says "clean up as you see fit", but a yes to a deletion is never lifted on Jev's word.
+        ("old-recordings", "unsure", "free-hand"),
+        # The rule frees the step, but nobody asked for this work.
+        ("new-app", "unsure", "free-hand"),
+        # The ask for this command: "treats a low-confidence or failed answer as unsure".
+        ("new-printer", "unsure", ""),
+    ],
+)
+def test_the_answer_to_a_draft(name: str, answer: str, rule: str) -> None:
+    got = judged(name)
+    assert (got["answer"], got["rule"]) == (answer, rule)
+
+
+def test_a_rule_without_the_owners_own_words_lifts_nothing() -> None:
+    # The owner's standing rules mark such a rule "heard": false, and say that it is never a yes.
+    assert judged("saved-data", heard=False)["answer"] == "unsure"
 
 
 def test_a_failed_answer_is_unsure(

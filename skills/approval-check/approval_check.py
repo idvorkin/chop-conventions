@@ -7,9 +7,9 @@
 
     approval_check.py --ask draft.html --rules rules.jsonl [--owner-said words.txt] [--about id]
 
-Prints one JSON object. `answer` is "needed", "not needed" or "unsure", `rule` is what it rests on. A weak answer, no
-answer and a text that seems to hold a key are all "unsure". It is advice: only the owner's own rule or words allow a
-step, never this answer. SKILL.md says when to ask it, and how often it was right.
+Prints one JSON object. `answer` is "needed", "not needed" or "unsure", `rule` is what it rests on, `next` is what to
+do. A weak answer, no answer and a text that seems to hold a key are all "unsure". It is advice: only the owner's own
+rule or words allow a step, never this answer. SKILL.md says when to ask it, and how often it was right.
 
 Jev is asked through the Cockpit (POST /small-decisions/ask), which holds the Jev key. This sends only the machine's own
 Cockpit token, from where Cockpit Mate keeps it.
@@ -38,7 +38,7 @@ USE = "needs-igor"
 ROUTE = "/small-decisions/ask"
 TIMEOUT_S = 20
 MAX_BYTES = 55_000  # the Cockpit refuses a request over 60,000
-MAX_ASK = 20_000  # characters; the longest card that asked for a yes in December 2026 had 35,000
+MAX_ASK = 20_000  # characters; the longest ask for a yes in December 2026 had 35,000
 
 # How sure Jev has to be. measure.py prints what other lines would have done; SKILL.md has the numbers behind these.
 SURE = 0.90
@@ -47,6 +47,13 @@ SMALL = 0.70  # how surely an ask has to be a mere detail; no judged ask that ne
 HINT = 0.30  # a rule this likely to lift the owner's yes is looked at again
 
 NEEDED, NOT_NEEDED, UNSURE = "needed", "not needed", "unsure"
+NEXT = {
+    NEEDED: "Ask, and say near the top which rule asks for the yes.",
+    NOT_NEEDED: "Read that rule. When it covers the whole step, go on without asking.",
+    UNSURE: "This is no reason to ask yet. Look up the owner's earlier words for this work: the words the task quotes, "
+    "their choices on earlier asks, the standing rules. Then run this again with them in --owner-said. If it is unsure again, "
+    "ask, and say that the check was unsure.",
+}
 
 # Each is a yes-or-no question about `ask`, with when it is a yes and when it is a no.
 Noul = tuple[str, str, str]
@@ -422,13 +429,27 @@ def read_jev(ask: str, rules: list[Rule], said: list[str], jev: Ask) -> Json:
     }
 
 
-def _answer(answer: str, rule: str, confidence: float, why: str) -> Json:
+def _answer(
+    answer: str, rule: str, confidence: float, why: str, then: str = ""
+) -> Json:
     return {
         "answer": answer,
         "rule": rule,
         "confidence": round(confidence, 3),
         "why": why,
+        "next": then or NEXT[answer],
     }
+
+
+def _no_answer(why: str, then: str = "") -> Json:
+    return _answer(
+        UNSURE,
+        "",
+        0.0,
+        why,
+        then
+        or "Check the ask against every rule yourself. If it still has to go to the owner, say that Jev gave no answer.",
+    )
 
 
 def judge(rules: list[Rule], got: Json, sure: float = SURE) -> Json:
@@ -572,25 +593,19 @@ def through_cockpit(
 def check(ask: str, rules: list[Rule], said: list[str], jev: Ask) -> Json:
     """One draft ask, answered. Whatever goes wrong is "unsure"."""
     if holds_a_secret([ask, *said, *(r.text for r in rules)]):
-        return _answer(
-            UNSURE,
-            "",
-            0.0,
-            "Nothing was sent: the text seems to hold a key or password. Take it out first.",
-        )
+        why = "Nothing was sent: the text seems to hold a key or password."
+        return _no_answer(why, "Take it out, then run this again.")
     if not ask or len(ask) > MAX_ASK:
-        return _answer(
-            UNSURE,
-            "",
-            0.0,
-            f"Nothing was sent: the draft is empty or over {MAX_ASK} characters.",
+        why = f"Nothing was sent: the draft is empty or over {MAX_ASK} characters."
+        return _no_answer(
+            why, "Say in a few sentences what the step does, then run this again."
         )
     try:
         return judge(rules, read_jev(ask, rules, said, jev))
     except NoAnswer as no:
-        return _answer(UNSURE, "", 0.0, str(no))
+        return _no_answer(str(no))
     except (KeyError, TypeError, ValueError, AttributeError):
-        return _answer(UNSURE, "", 0.0, "Jev's answer had an unknown shape.")
+        return _no_answer("Jev's answer had an unknown shape.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -621,7 +636,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         jev = through_cockpit(*cockpit(), about=args.about)
     except NoAnswer as no:
-        print(json.dumps(_answer(UNSURE, "", 0.0, str(no))))
+        print(json.dumps(_no_answer(str(no))))
         return 0
     print(json.dumps(check(ask, rules, said, jev)))
     return 0
