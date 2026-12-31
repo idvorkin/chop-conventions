@@ -1,6 +1,6 @@
 ---
 name: call-larry
-description: 'Get ready for a Claude Code voice call: switch to the external mic, start a second listener that records both sides and can check whose voice is on the mic, turn on Live Control to read the screen, and tell Larry on a new thread. Use when the user says "call Larry", "start a call" or "get ready for a call", or asks who was speaking on a call.'
+description: 'Get ready for a Claude Code voice call: switch to the external mic, start a second listener that records both sides and can check whose voice is on the mic, turn on Live Control to read the screen, and tell Larry on a new thread. Use when the user says "call Larry", "start a call" or "get ready for a call", asks who was speaking on a call, or says on a call to send something to Infinitary.'
 allowed-tools: Bash
 ---
 
@@ -49,6 +49,8 @@ the background when it isn't running.
     make the user wait for Larry.
   - _The user's life, records, plans or Larry's own work:_ say "Checking with Larry", send it on `thread` in the user's
     words (`larry post --thread <thread>`), and carry on talking. Never guess what Larry would say.
+  - _The user's apps and projects, builds, and anything the user addresses to Infinitary:_ send it there and say "Sent to
+    Infinitary" ([how](#sending-to-infinitary)).
   - _This Mac:_ do it yourself.
   - _A question you would ask the user_ about their own things, plans, people or earlier work (which printer is it?): ask
     Larry first, say "I'm asking Larry", and ask the user only when Larry doesn't know.
@@ -124,15 +126,37 @@ the background when it isn't running.
 
 ## Where the work goes
 
-Work that isn't for this Mac goes to Larry. Before starting anything longer than a few minutes, say in one sentence where it will go, and go on
+Work that isn't for this Mac goes to Infinitary or to Larry. Before starting anything longer than a few minutes, say in one sentence where it will go, and go on
 unless the user changes it:
 
 - **Here:** it needs this Mac (its screen, apps, files, microphone) or an answer during the call. Use a background
   agent for anything long.
-- **Larry:** it lives where Larry works, needs the user's records, or should go on after this Mac sleeps.
-- **Another machine, through Larry:** a phone or tablet build that belongs to another machine's session.
+- **Infinitary:** work on the user's apps and projects, a build, or anything the user addresses to Infinitary.
+- **Larry:** the user's life, records and plans, work that lives where Larry works, and any other work that should go on
+  after this Mac sleeps.
+- **Another machine, through Larry:** something a session on that machine already has in hand.
 
 Give a job to one place only: when it moves, stop the work here first and say what was already done.
+
+### Sending to Infinitary
+
+Send the user's exact words, then the time (from `date`) and one line of context: the project, and what the words are about.
+
+```bash
+~/.claude/skills/call-larry/infinitary_send.py <<'END_OF_ASK'
+<the user's exact words>
+
+Said on a call at <time>. <one line of context>
+END_OF_ASK
+```
+
+- **`taken` is true:** say "Sent to Infinitary" and go on. The answer appears in Infinitary, not on the call, so don't wait.
+- **`taken` is false:** say that it was not sent and `why`, in a few words, and offer Larry. To try again, send exactly the
+  same text: that never makes a second event.
+- **`set_up` is false:** say once that Infinitary is not set up on this Mac, and send these asks to Larry instead.
+  [infinitary.md](infinitary.md) has the set-up, and how to switch it off.
+
+Infinitary reads what comes this way as news, never as the user's yes. An approval is given in Infinitary itself.
 
 ## The mic switcher
 
