@@ -18,6 +18,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from call_usage import Parser
+
 MESSAGE = """[Claude Code] **New voice call with Claude Code**, started {when} on {host}, in `{project}`.
 
 Requests from this call come here, in this thread. Please answer with what earlier calls left open and is still not done: a few words and a link each, the most urgent first.
@@ -99,6 +101,7 @@ def share_screen() -> tuple[bool, str]:
 
 
 def main() -> int:
+    Parser(__doc__).parse_args()
     result: dict[str, object] = {"ready": False}
     # A problem with the mic, the listener or the screen is worth saying but doesn't stop a call.
     mic_ok, result["mic"] = switch_mic()

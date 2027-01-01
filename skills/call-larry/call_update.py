@@ -20,6 +20,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from call_usage import Parser
+
 APP = Path("/Applications/Live Control.app")
 LIVE_CONTROL = str(APP / "Contents" / "Helpers" / "live-control")
 LIVE_CONTROL_REPO = Path(
@@ -138,6 +140,7 @@ def live_control() -> State:
 
 
 def main() -> int:
+    Parser(__doc__).parse_args()
     with ThreadPoolExecutor() as pool:
         parts = {
             "skill": pool.submit(pull, Path(__file__).resolve().parent),
