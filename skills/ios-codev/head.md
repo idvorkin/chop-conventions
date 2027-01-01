@@ -9,7 +9,7 @@ owns its merges. A head that also builds follows everything below; the dispatch 
 2. Sync with the canonical remote (`upstream` when `origin` is a fork; a fork's main is often stale).
 3. `bd list --status in_progress -n 0` and `bd ready -n 0`: resume your own lanes before starting new ones.
 4. Read the hub: which machines are up, which admit work, free slots on each.
-5. Watch the bug inbox (`~/tmp/agent/bugs/inbox.jsonl` or its notification): BugKit's listener is always on, and
+5. Leave new bug reports alone until one is handed to you ([Bugs](#bugs)). BugKit's listener is always on, and
    nobody starts it per session. The one watcher the head keeps running is the over-the-air watcher (`ota-watch`),
    as a background task you can see and stop, not `nohup`; it has no LaunchAgent.
 
@@ -76,7 +76,10 @@ owns its merges. A head that also builds follows everything below; the dispatch 
 
 ## Bugs
 
-- Watch the listener's inbox. For each report: find or write the story, add an `Issues:` line, cut a lane.
+- BugKit's listener files each report and hands it to Infinitary's first mate, who starts the fix. Never start one
+  yourself from the listener's inbox file, its notification, the issue list or `bd ready`: the report would be worked
+  on twice (Igor, 2026-12-31).
+- For a report the first mate hands you: find or write the story, add an `Issues:` line, cut a lane.
 - Phone-only symptom: instrument first (add the log event that would settle it), ship, reproduce, pull logs, then
   fix. Never ship a second guessed fix.
 - Close the issue when its fix is on main, with what was verified where, what the human should notice and anything
