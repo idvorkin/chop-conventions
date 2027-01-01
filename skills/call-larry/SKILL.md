@@ -114,6 +114,9 @@ the background when it isn't running.
   `live-control camera look --out <file.jpg>` for one picture, and read the file. macOS asks for permission the first
   time. "Snapshot" means take a picture now; take it before anything else, then say "got it" so the user can put the
   thing down.
+  - Show the camera large only when the user asks for it. While it is on: `live-control camera --size large`, or
+    `--size full` for the whole screen. When you turn it on: `live-control camera on --as Claude --size large`.
+    To go back: `live-control camera --size small`. Never open QuickTime or another app for this.
   - While the camera is in use, run `<this skill>/call_snap.py` in the background: it hears "snapshot" in the listener's
     recording, takes the picture at once with a shutter sound, and never turns the camera on. When the user has said
     it, read `call_snap.py --latest` instead of taking a second picture; if that one is older than the word, take one
