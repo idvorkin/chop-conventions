@@ -204,7 +204,8 @@ the rule above that should have stopped it.
 
 Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Then run
 `call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open.
-Then always run `call_transcript.py --send <thread>`: it gives Larry what both sides said, for the records. Add what the page doesn't say, such as a decision, in one short message. Turn
+Then always run `call_transcript.py --send <thread>`: it gives Larry what both sides said, for the records. With it, post a short list of what the user
+decided or promised, each with its time and the user's own words; when they changed their mind, only what stood at the end. Add what the page doesn't say, such as a decision, in one short message. Turn
 Live Control off (`live-control off`) if this skill turned it on.
 
 Last, run `call_update.py` again, so the next call starts current: it updates what changed during the call. Tell the user
