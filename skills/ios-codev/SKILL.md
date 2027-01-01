@@ -36,11 +36,11 @@ Work lanes are the head's unit; build lanes and host slots are a builder's. Don'
 
 ## Roles
 
-| Role              | Does                                                                                                                                                   | Never                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| **Head** (1/repo) | splits a request into work lanes; dispatches each to a builder by capacity; owns merge order and the train; says what is on which device; triages bugs | runs a build that must sign alone beside another; lets two PRs that edit one file merge out of order     |
-| **Mac builder**   | Xcode, simulators, the Mac build, signing, device installs (cable and network), the over-the-air package                                               | signs with the screen locked without the App Store Connect key; boots simulators outside its build lanes |
-| **Linux builder** | Linux Swift tests (rung 1L), every wasm build and test, token-heavy work (docs, web, research), xtool device builds when every Mac is busy             | reports "no Xcode" as a blocker; it pushes the branch and asks a Mac builder for the Apple rungs         |
+| Role              | Does                                                                                                                                                                         | Never                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Head** (1/repo) | splits a request into work lanes; dispatches each to a builder by capacity; owns merge order and the train; says what is on which device; takes the bug reports handed to it | runs a build that must sign alone beside another; lets two PRs that edit one file merge out of order     |
+| **Mac builder**   | Xcode, simulators, the Mac build, signing, device installs (cable and network), the over-the-air package                                                                     | signs with the screen locked without the App Store Connect key; boots simulators outside its build lanes |
+| **Linux builder** | Linux Swift tests (rung 1L), every wasm build and test, token-heavy work (docs, web, research), xtool device builds when every Mac is busy                                   | reports "no Xcode" as a blocker; it pushes the branch and asks a Mac builder for the Apple rungs         |
 
 The Mac side never reports "no wasm SDK" as a blocker either: it pushes the branch and asks the Linux builder.
 
@@ -100,10 +100,11 @@ stream wakes the session when an answer lands.
    A shared-package feature that only a device can show (an install prompt, a system sheet, audio routing, a
    notification) is adopted by one app first and seen working on a device. Only then do the other apps take that
    version: host tests and builds stay green while a button that does nothing on the device ships everywhere.
-6. **Bugs.** BugKit's listener files shake reports and crashes as GitHub issues. The head finds or writes the
-   story, hands the fix out as one work lane, and closes the issue when its fix is on main, saying what was
-   verified where and what is still to try on the device. Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is
-   fixed in bug-kit.
+6. **Bugs.** BugKit's listener files shake reports and crashes in the app's tracker, usually GitHub issues, and
+   hands each one to Infinitary's first mate, who starts the fix. No session picks up a report by itself, so none is
+   worked on twice. A head that is handed one finds or writes the story, hands the fix out as one work lane, and
+   closes the issue when its fix is on main, saying what was verified where and what is still to try on the device.
+   Other work, review leftovers and flaky tests are beads, not issues. A bug in BugKit itself is fixed in bug-kit.
 
 ## Machine time, and working through the night
 
@@ -286,7 +287,7 @@ the repo's schemes. Copy and adapt the reference; extract a shared version when 
 These have not run with more than one Mac yet. Decide before the second Mac takes signing or install work.
 
 - **The deploys ledger is a file on one Mac.** A second Mac's installs are invisible to the build check there.
-- **One BugKit listener per device.** Which Mac runs it, and how the others see its inbox.
+- **One BugKit listener per device.** Which Mac runs it.
 - **One over-the-air watcher per repo.** Which Mac runs it.
 - **Where the head sits** (a Mac, or the Linux VM).
 - **Device pairing.** A network install needs the device paired with that Mac; whether every Mac pairs every
