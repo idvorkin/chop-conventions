@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Get ready for a voice call: the right mic, a second listener, the screen shared, and Larry told on a new thread.

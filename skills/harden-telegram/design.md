@@ -115,6 +115,6 @@ Only 👀 means `server.ts` never picked it up. Only 🫡 shouldn't happen.
 - `assertSendable` runs before any file upload. `ATTACHMENTS_DIR` is in its allowlist; `STATE_DIR` (the credential store) is not. `download_attachment` therefore writes under `ATTACHMENTS_DIR/inbox/`, so `reply(files=…)` can send the file back.
 - A wakeup that arrives during `catchup()` sets `pendingCatchup`, and the running pass queries again before returning. Without it, a row inserted mid-pass waits for the next wakeup.
 - A permission reply that `server.ts`'s regex doesn't re-match is delivered as a regular message with a hex-dump log, never dropped. Storing the parsed groups in their own columns would remove the double match.
-- `requires-python = ">=3.11,<3.14"`, and an explicit `await _post_init(app)` between `initialize()` and `start()`: see SKILL.md, "When changing the code".
+- An explicit `await _post_init(app)` between `initialize()` and `start()`: see SKILL.md, "When changing the code".
 
 Access policy, credentials and unattended sends: [`server/runtime-safety.md`](./server/runtime-safety.md).

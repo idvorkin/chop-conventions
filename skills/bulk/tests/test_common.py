@@ -7,8 +7,6 @@ Covers:
     - parallel_map catches worker exceptions as inline errors.
 """
 
-from __future__ import annotations
-
 import io
 import json
 import sys

@@ -12,13 +12,13 @@
 - UV configuration must be present in pyproject.toml
 - Use Typer for CLI framework and Rich for terminal output
 - CLI must show help when called with no commands
-- Use Python 3.13+ Annotated types for better type hints and help text
+- Use Python 3.15+ Annotated types for better type hints and help text
 
 ## Examples
 
 <example>
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = [
 #     "typer",
 #     "rich",
@@ -26,7 +26,7 @@
 # ///
 
 import typer
-from typing_extensions import Annotated
+from typing import Annotated
 from rich.console import Console
 from rich.panel import Panel
 
@@ -63,9 +63,11 @@ app()
 </example>
 
 <example>
+
+```python
 # Lazy-import pattern for testability (tests run in system Python without uv)
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = [
 #     "typer>=0.12",
 # ]
@@ -114,6 +116,8 @@ def _build_app():
 
 if __name__ == "__main__":
     _build_app()()
+```
+
 </example>
 
 <example type="invalid">

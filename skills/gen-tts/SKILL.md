@@ -188,7 +188,7 @@ Then:
 - **Safety-filter rejection (output, `--via google`)**: `candidates[0].finishReason` of `SAFETY` / `PROHIBITED_CONTENT` / `RECITATION` / `OTHER` (anything other than `STOP` / `MAX_TOKENS`) surfaces as `refused to generate audio (finishReason=...)`. Most common trigger: certain prosody tags (`[excited]`, `[whisper]`) combined with flavorful content trip the filter. Retry without the tag or rephrase.
 - **Transient 5xx / network errors**: one automatic retry with a 2s delay before giving up. Failed-after-retry requests raise `HTTP request failed after retry: ...`.
 - **Empty audio**: If the decoded PCM is < 1 KB, the script fails fast rather than emitting a useless WAV.
-- **Dependencies**: Stdlib-only (`urllib.request`, `base64`, `struct`, `json`). No `jq` / `curl` / `requests` / `httpx` required — just a Python 3.11+ interpreter managed by `uv` (the PEP-723 shebang bootstraps it).
+- **Dependencies**: Stdlib-only (`urllib.request`, `base64`, `struct`, `json`). No `jq` / `curl` / `requests` / `httpx` required — just a Python 3.15+ interpreter managed by `uv` (the PEP-723 shebang bootstraps it).
 
 ## Safety
 

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 # ABOUTME: Publishes a showboat HTML comparison page to a GitHub Gist via gisthost.
 # ABOUTME: Handles image conversion, URL rewriting, and git push in one step.
 #

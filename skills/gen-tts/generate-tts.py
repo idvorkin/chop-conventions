@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.15"
 # dependencies = ["typer>=0.12"]
 # ///
 # ABOUTME: Python-only Gemini 3.1 Flash TTS generator — single clip or parallel batch.

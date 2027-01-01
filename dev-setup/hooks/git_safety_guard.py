@@ -16,7 +16,10 @@ Exit behavior:
   - Exit 0 with no output = allow
 """
 
-from __future__ import annotations  # runs under any python3, macOS's 3.9 included
+# Started by the python3 on the path, not uv: where uv is missing a uv shebang exits 127, which
+# Claude Code treats as a hook error and runs the command unguarded. So it must parse on any
+# python3, Apple's 3.9 included.
+from __future__ import annotations
 
 import json
 import re

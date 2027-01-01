@@ -5,8 +5,6 @@ regression (open() on a writer-less FIFO blocks), so it runs the read on a
 daemon thread with a timeout instead of calling it inline.
 """
 
-from __future__ import annotations
-
 import io
 import json
 import os

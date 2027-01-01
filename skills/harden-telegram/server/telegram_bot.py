@@ -1,14 +1,11 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11,<3.14"
+# requires-python = ">=3.15"
 # dependencies = [
 #   "python-telegram-bot>=20.7",
 #   "aiosqlite>=0.19",
 # ]
 # ///
-# ^ 3.14 is excluded: python-telegram-bot doesn't yet support cpython 3.14.
-#   Host default is 3.14, so an unpinned `>=3.11` picks the wrong interpreter.
-#   uv resolves this to 3.12 automatically with the upper bound set.
 # pyright: reportMissingImports=false
 # ^ deps live in the PEP-723 script block above; Pyright can't see uv's ephemeral venv.
 """
@@ -19,8 +16,6 @@ events to SQLite; server.ts reads from SQLite and delivers to Claude via MCP.
 
 See: docs/superpowers/specs/2026-04-12-telegram-two-process-design.md
 """
-
-from __future__ import annotations
 
 import argparse
 import asyncio

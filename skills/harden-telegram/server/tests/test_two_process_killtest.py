@@ -1,7 +1,7 @@
 # pyright: reportMissingImports=false
 # ^ pytest comes from the ephemeral uv venv; telegram_bot is imported via a
 #   runtime sys.path.insert — Pyright can't follow either, but both resolve
-#   at test time under `uv run --with pytest --python 3.12 python3 -m pytest`.
+#   at test time under `uv run --with pytest --python 3.15 python3 -m pytest`.
 """Integration kill-test for the two-process Telegram architecture.
 
 Bead: igor2-bgt.2. Plan: docs/superpowers/plans/2026-04-12-telegram-two-process-migration.md
@@ -31,8 +31,6 @@ The test is marked `@pytest.mark.slow`: it spawns two real bun subprocesses
 (one before the kill, one after) and waits up to 10s per phase for delivery.
 Wall-clock budget is ~15-20s per run; run with `pytest -m slow`.
 """
-
-from __future__ import annotations
 
 import json
 import os

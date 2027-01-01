@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 # ABOUTME: Builds a showboat comparison page from generated images and direction metadata.
 # ABOUTME: Creates showboat doc, converts to HTML via pandoc, and serves locally.
 #
@@ -26,8 +30,6 @@
 #   "_verification_reason": "explanation of why it passed or failed"
 # When present, these render as collapsible debug details under each image.
 
-from __future__ import annotations
-
 import argparse
 import json
 import re
@@ -38,7 +40,7 @@ import sys
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 
 @dataclass
@@ -59,7 +61,7 @@ class Direction:
     verification_reason: str = ""
 
     @classmethod
-    def from_dict(cls, d: dict) -> Direction:
+    def from_dict(cls, d: dict) -> Self:
         return cls(
             name=d["name"],
             scene=d.get("scene", ""),

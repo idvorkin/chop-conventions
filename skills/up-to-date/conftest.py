@@ -12,8 +12,6 @@ Keeping this as the single source of truth lets individual test
 files drop their inline `sys.path.insert` boilerplate.
 """
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 
