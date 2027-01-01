@@ -53,16 +53,16 @@ It reads every transcript in the window plus the lookback, so a run takes a minu
 - **7d sliding median.** Each row is the median of the tasks that closed in the 7 days up to that date (UTC). Read the slope, not the level: a steady climb while the codebase grows is the signal Kun watches for. A `--days 7` run prints one row. Run `--days 30` for a trend.
 - **Prices as of** and **unpriced tokens** are printed, never assumed. A non-zero unpriced count means a model is missing from `prices.toml`. Add it instead of trusting the total.
 
-## The convention that makes it work
+## What makes it more exact
 
-Attribution is only as good as the task ids in the transcripts. The shared rule in `claude-md/global.md`:
+Attribution is only as good as the task ids in the transcripts. Nothing requires them, but these help:
 
-- every agent brief opens with `Task: <bead-id>` on its own line (fan-out agents for one task carry the same id);
-- branches carry the bead id (`<bead-id>-slug`).
+- an agent brief that opens with `Task: <bead-id>` on its own line (fan-out agents for one task carry the same id);
+- a branch that carries the bead id (`<bead-id>-slug`).
 
 ## When the unattributed share is high
 
-Fix the briefs, not the heuristics. Look at which sessions land in `none` or `turn` and make their briefs open with `Task: <id>`. A rising `task` share over the weeks shows the convention taking hold.
+Read the report as rougher. To sharpen it, look at which sessions land in `none` or `turn` and open their briefs with `Task: <id>`.
 
 ## Privacy
 
