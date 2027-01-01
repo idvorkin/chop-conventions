@@ -17,6 +17,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from call_usage import Parser
+
 PROJECTS = Path.home() / ".claude" / "projects"
 SPOKEN = "Claude (voice):"
 LIMIT = 20  # words in one reply: a short sentence and a question
@@ -85,6 +87,7 @@ def audit(said: list[tuple[float, str]]) -> dict[str, Any]:
 def main() -> int:
     import call_ear
 
+    Parser(__doc__).parse_args()
     session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     transcripts = list(PROJECTS.glob(f"*/{session}.jsonl")) if session else []
     if not transcripts:

@@ -24,6 +24,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from call_usage import Parser
+
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
 PARTS = ("you", "running", "done")
@@ -131,8 +133,12 @@ def send(thread: str) -> int:
 
 
 def main() -> int:
-    if sys.argv[1:2] == ["--send"]:
-        return send(sys.argv[2])
+    parser = Parser(__doc__)
+    parser.add_argument("--open", action="store_true")
+    parser.add_argument("--send", metavar="THREAD")
+    asked = parser.parse_args()
+    if asked.send is not None:
+        return send(asked.send)
     board = cleaned(json.load(sys.stdin))
     now = datetime.now()
     board["machines"] = list(MACHINES.values())
@@ -150,7 +156,7 @@ def main() -> int:
         (call[0] / "board.json").write_text(
             json.dumps(board, indent=2, ensure_ascii=False)
         )
-    if "--open" in sys.argv[1:]:
+    if asked.open:
         subprocess.run(["open", FOLDER / "index.html"], check=True)
     print(FOLDER / "index.html")
     return 0

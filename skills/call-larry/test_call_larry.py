@@ -21,6 +21,7 @@ def calls(
 
     monkeypatch.setattr(call_larry, "run", run)
     monkeypatch.setattr(call_larry, "switch_mic", lambda: run(["mic"]))
+    monkeypatch.setattr("sys.argv", ["call_larry.py"])
     return seen
 
 
@@ -96,6 +97,7 @@ def closed_live_control(
 
     monkeypatch.setattr(call_larry, "run", run)
     monkeypatch.setattr(call_larry, "switch_mic", lambda: (True, "ok"))
+    monkeypatch.setattr("sys.argv", ["call_larry.py"])
     monkeypatch.setattr(
         call_larry, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep)
     )

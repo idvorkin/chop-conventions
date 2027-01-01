@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from call_audit import PROJECTS
+from call_usage import Parser
 
 FRICTION = re.compile(
     r"\b(hold on|wait|sorry|say that again|what did i (tell|say)|i (already|did that)|never|stop|annoying|"
@@ -98,6 +99,7 @@ def retro(said: list[Line]) -> dict[str, Any]:
 def main() -> int:
     import call_ear
 
+    Parser(__doc__).parse_args()
     session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     transcripts = list(PROJECTS.glob(f"*/{session}.jsonl")) if session else []
     if not transcripts:

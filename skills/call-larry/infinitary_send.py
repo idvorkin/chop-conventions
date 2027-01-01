@@ -26,6 +26,8 @@ from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any
 
+from call_usage import Parser
+
 FOLDER = Path.home() / ".config" / "call-larry"
 SETTINGS = FOLDER / "infinitary.toml"
 KEY = FOLDER / "infinitary_key"
@@ -117,6 +119,7 @@ def send(text: str) -> dict[str, Any]:
 
 
 def main() -> int:
+    Parser(__doc__).parse_args()
     result = send(sys.stdin.buffer.read().decode(errors="replace").strip())
     print(json.dumps(result))
     return 0 if result["taken"] else 1

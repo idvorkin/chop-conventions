@@ -56,6 +56,20 @@ def test_the_page_gets_the_board_and_only_web_links(
     ]
 
 
+def test_send_takes_a_thread_and_a_cut_off_send_posts_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(call_board, "send", lambda thread: sent.append(thread) or 0)
+    monkeypatch.setattr("sys.argv", ["call_board.py", "--send", "t-1"])
+    assert call_board.main() == 0 and sent == ["t-1"]
+    for cut_off in (["--send"], ["--sen", "t-1"]):
+        monkeypatch.setattr("sys.argv", ["call_board.py", *cut_off])
+        with pytest.raises(SystemExit) as ended:
+            call_board.main()
+        assert ended.value.code == 2 and sent == ["t-1"]
+
+
 def test_what_is_stuck_comes_first_and_what_is_queued_last() -> None:
     board = call_board.cleaned(
         {
