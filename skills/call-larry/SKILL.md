@@ -193,7 +193,7 @@ everyone in the room. macOS asks for the microphone and system audio once. It en
   only when the user has said yes, by a route that puts its numbers in no chat, log or repository, and delete the copy
   after. A voice can't be changed once it leaks, so it is never part of this skill. Then run `check` on a call the user
   was alone on: more than a few `unsure` marks mean this microphone needs a voice of its own.
-- Recordings and the voice stay on this Mac. Don't copy them anywhere unless the user asks. They are kept until
+- Recordings and the voice stay on this Mac; only the written transcript goes to Larry. Don't copy them anywhere unless the user asks. They are kept until
   someone deletes them, about 230 MB for each hour of a call.
 
 ## When the call ends
@@ -203,7 +203,9 @@ earlier one. Tell the user the average and the worst one in a sentence. If the s
 the rule above that should have stopped it.
 
 Run `check`, and tell the user about trouble, an `unsure` voice or `pushing` in one sentence. Then run
-`call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open. Add what the page doesn't say, such as a decision, in one short message. Turn
+`call_board.py --send <thread>`: it posts the call's last page to Larry, who merges it with what earlier calls left open.
+Then always run `call_transcript.py --send <thread>`: it gives Larry what both sides said, for the records. With it, post a short list of what the user
+decided or promised, each with its time and the user's own words; when they changed their mind, only what stood at the end. Add what the page doesn't say, such as a decision, in one short message. Turn
 Live Control off (`live-control off`) if this skill turned it on.
 
 Last, run `call_update.py` again, so the next call starts current: it updates what changed during the call. Tell the user

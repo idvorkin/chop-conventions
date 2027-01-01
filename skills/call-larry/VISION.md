@@ -14,7 +14,7 @@ A call lets the user think and get things done by voice, away from the keyboard,
 - **It hears well, and knows who it hears.** The right microphone, a mark on each voice, and the bad moments kept for
   fixing. A mark is a hint and never permission.
 - **It looks after the caller.** A break every twenty minutes, and a word when the voice is being pushed.
-- **Private.** Recordings and the voice stay on this Mac unless the user says otherwise.
+- **Private.** Recordings and the voice stay on this Mac unless the user says otherwise. Larry gets the written transcript of every call, and nobody else does.
 
 Take a change that saves the user a look, a wait or a word. Resist one that adds a thing to read, a question that could
 have been answered without them, or a copy of their voice.
