@@ -336,8 +336,10 @@ Grep automation configs for the calls that do: `pmset sleepnow`,
 
 ## 6. Watching over time on a Mac
 
-`machine_doctor.py watch` works on macOS (Mach CPU ticks, ps/top, sysctl). Hand
-it to a Monitor for the session; it prints only on transitions. On macOS a
+`machine_doctor.py watch` works on macOS (Mach CPU ticks, ps/top, sysctl). Igor's home
+Macs already run it from login (launch agent `com.idvorkin.machine-doctor`, from settings'
+`py/install_repos.py`), so check with `launchctl list` first. Elsewhere hand it to a
+Monitor for the session; it prints only on transitions. On macOS a
 spike also fires on **critical** memory pressure; warn-level pressure alone does
 not (it can last for hours and would bury real spikes).
 

@@ -54,5 +54,4 @@ login keychain are still closed.
 
 Tries and logs from one MacBook Pro and its devices, October to December 2026; the lid, dark wake and microphone results
 are from 2026-12-31. The page
-[What works on a locked Mac](https://idvorkin-ai-tools.github.io/locked-mac.html) explains each try for people, once
-[its pull request](https://github.com/idvorkin-ai-tools/idvorkin-ai-tools.github.io/pull/77) is merged.
+[What works on a locked Mac](https://idvorkin-ai-tools.github.io/locked-mac.html) explains each try for people.

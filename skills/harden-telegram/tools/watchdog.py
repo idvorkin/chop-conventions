@@ -179,6 +179,9 @@ def list_tmux_pane_pids() -> dict[int, str]:
 def _resolve_pane_via_rmux_helper(pid: int) -> "str | None | _FallbackSentinel":
     """Try to resolve the pane by shelling out to ``rmux_helper parent-pid-tree``.
 
+    Only builds older than 2026-12-25 have that subcommand. Newer ones exit 2 on
+    it, so the Python walker answers.
+
     Returns:
         str: the pane id (e.g. ``"%35"``) if rmux_helper found a match.
         None: if rmux_helper definitively said "no match" (exit 1) — caller
@@ -189,7 +192,7 @@ def _resolve_pane_via_rmux_helper(pid: int) -> "str | None | _FallbackSentinel":
     Exit-code semantics from the Rust ``rmux_helper parent-pid-tree``:
       0 — match found, pane id on stdout
       1 — no match (definitive; don't fall back)
-      2 — tmux not running → fall back
+      2 — tmux not running, or no such subcommand → fall back
       3 — /proc unreadable → fall back
     """
     try:
@@ -239,9 +242,8 @@ def _resolve_pane_via_python_walker(pid: int) -> str | None:
     set of known tmux pane shell pids. Resilient to env-var staleness,
     nested tmux, and pane reparenting.
 
-    Kept as a safety net even though ``rmux_helper parent-pid-tree``
-    reimplements the same algorithm in Rust — the Python walker runs
-    without external dependencies and has its own test coverage.
+    It answers wherever ``rmux_helper`` is missing or no longer has
+    ``parent-pid-tree``.
     """
     pane_pids = list_tmux_pane_pids()
     return find_ancestor_pane(pid, pane_pids)
@@ -256,12 +258,10 @@ def resolve_pane_for_pid(pid: int) -> str | None:
     land on the wrong pane — specifically, tmux's session-most-recent
     active pane rather than the caller's own pane.
 
-    Primary path: shells out to ``rmux_helper parent-pid-tree --pid <pid>``
-    (the Rust implementation from idvorkin/Settings PR #76). This matches
-    the repo convention added in d8431ad to prefer rmux_helper for
-    tmux/proc primitives instead of re-implementing them inline.
+    First try: ``rmux_helper parent-pid-tree --pid <pid>``, which only
+    builds older than 2026-12-25 have.
 
-    Fallback path: the existing Python parent-chain walker
+    Otherwise: the Python parent-chain walker
     (``_resolve_pane_via_python_walker``). Invoked only if rmux_helper is
     missing from PATH, times out, or returns an unexpected exit code.
     rmux_helper exit 1 (definitive "no pane in ancestor chain") is NOT

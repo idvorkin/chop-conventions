@@ -90,15 +90,6 @@ References: [`skills/up-to-date/diagnose.py`](skills/up-to-date/diagnose.py) (st
 
 **When a user reports "I don't see the new feature" after code changes to a compiled tool, first check the installed binary's mtime, not the source.** Compare `ls -la $(which <tool>)` or `stat` against the commit time. `cargo test` / `cargo build` does NOT replace `~/.cargo/bin/<tool>`; use `cargo install --path . --force`. Don't open the debugger until you've confirmed the binary contains the change.
 
-## Environment Primitives: Use `rmux_helper`
-
-**For tmux, `/proc`, or system-introspection primitives, call `rmux_helper <subcommand>` — do NOT hand-roll shell/Python equivalents.** It is the Rust utility at `~/gits/settings/rust/tmux_helper/`; `rmux_helper --help` lists the subcommands. Highlights:
-
-- `rmux_helper side-edit [file]` / `side-run <cmd>` — open a file in the side nvim pane, or run a command there.
-- `rmux_helper parent-pid-tree` — which tmux pane am I in? It walks the caller's parent processes, so it stays right from a backgrounded or reparented process. **Don't use `tmux display-message -p '#{pane_id}'` there**: with a stale `TMUX_PANE` it falls back to the most recently active pane, which can be another session's.
-
-**When a primitive you need doesn't exist, add a subcommand to `rmux_helper`** rather than duplicating the logic in every caller. Follow the `Subcommand` enum pattern in `rust/tmux_helper/src/main.rs`, add unit tests, rebuild with `cargo install --path . --force`. The dependency on `idvorkin/settings` is accepted.
-
 ## Abstractions: Wait for N=2
 
 **Don't generalize a pattern into templates or a framework until you have at least two concrete instances.** With one, write it directly and point at it as a _reference implementation_, not a template to clone.

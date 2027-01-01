@@ -3,7 +3,7 @@
 Rules here apply only on OrbStack Ubuntu dev VMs. Paths, hostnames,
 architecture, and shell aliases encoded here reflect the current dev VM
 topology (`/home/developer` home, `c-500X` hostnames, aarch64 architecture,
-Ubuntu with systemd).
+Ubuntu without systemd).
 
 Loaded via `@~/.claude/claude-md/machine.md`, where the symlink points at
 this file when `classify_machine` returns `"orbstack-dev"`.

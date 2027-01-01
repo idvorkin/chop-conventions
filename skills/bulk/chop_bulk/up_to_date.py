@@ -5,14 +5,11 @@ Input: a list of absolute repo paths (argv, --input-file JSON, or stdin JSON).
 Output: JSON array, one entry per repo:
     [{repo, diagnose_json, error?}, ...]
 
-Under the hood — prefers the packaged CLI introduced by PR #169:
-
-    up-to-date-diag    (on $PATH after `uv tool install chop-up-to-date`)
-
-Falls back to the script shebang invocation if the packaged CLI is not
-installed:
+Under the hood it runs the up-to-date skill's script:
 
     ~/.claude/skills/up-to-date/diagnose.py
+
+An `up-to-date-diag` on $PATH wins over it, but this repo ships none.
 
 The discovery happens once at module load — later calls don't re-probe.
 """
@@ -34,7 +31,7 @@ def resolve_diagnose_cmd() -> list[str]:
     """Pick the best available diagnose invocation.
 
     Priority:
-      1. `up-to-date-diag` on $PATH (PR #169 packaged CLI).
+      1. `up-to-date-diag` on $PATH (not shipped by this repo).
       2. `~/.claude/skills/up-to-date/diagnose.py` (shebang script).
 
     Returns a prefix command list ready to take extra args appended.

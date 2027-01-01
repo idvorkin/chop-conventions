@@ -21,7 +21,6 @@ cost-per-task *args:
     ./dev-setup/tools/cost_per_task.py {{args}}
 
 # Install the bulk-parallel CLIs (`bulk-gh-pr-details`, `bulk-bd-show`, etc.)
-# via `uv tool install`. Pre-PR-169: standalone entry point. Once #169 lands
-# `install-tools.py` will cover this too.
+# via `uv tool install`.
 install-bulk:
     uv tool install --force --reinstall ./skills/bulk/

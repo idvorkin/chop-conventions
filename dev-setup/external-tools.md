@@ -20,8 +20,7 @@ instead, and the doctor checks whether you did.
 ## Rule per kind
 
 - **binary** — manifest row with the exact install command. Never vendored, never
-  committed. If a binary needs new behaviour, add it upstream (for `rmux_helper`,
-  see CLAUDE.md "Environment Primitives").
+  committed. If a binary needs new behaviour, add it upstream.
 - **npm** — manifest row; `npm install -g <pkg>`, or `npx -y <pkg>` when it is
   rare enough not to install at all.
 - **agent-skill** (third-party, [agentskills.io](https://agentskills.io) format) —
