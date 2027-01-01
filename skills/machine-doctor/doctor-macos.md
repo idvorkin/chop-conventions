@@ -508,8 +508,9 @@ is missing here goes in `LAUNCHERS` in `tools/md_names.py`.
 **`AssociatedBundleIdentifiers` alone does not help.** With it macOS shows the app's name, but
 only if that app is installed and the first program is signed by the same team. An item with
 the key and an unsigned launcher is still listed. The other way round, a signed program
-without the key shows as software from the person who signed it. The fix that `names` prints
-therefore has both. **It is untried**: nobody has loaded a new item that way yet. Changing or
+without the key shows as software from the person who signed it. The background-item skill sets
+up both, and `names` prints its install command for the copy beside this skill, so the skill need
+not be linked. An item installed that way has shown its new name on macOS 27. Changing or
 reloading an item is the user's decision, so ask first.
 
 **Not covered:** items that apps register themselves, because reading those needs root

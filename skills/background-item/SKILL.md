@@ -34,8 +34,8 @@ It refuses uv, python, node, sh, bash, zsh and env as names, and a name another 
 
 ## Good to know
 
-- **No new item has been loaded this way yet.** The way is Apple's documented one, and macOS already names an app of ours by
-  it. Look at the first notice before moving more items over.
+- **Seen to work on macOS 27**: the notice for the first item installed this way used the app's name, and installing it
+  again brought no second notice.
 - It needs Xcode's command line tools and an Apple Development signature. On a Mac without the signature, copy the
   finished app there first: `install` uses it as it is while the launcher, name and label match.
 - The program hands over with `exec`, so the process, its restarts and its signals stay the real command's. A macOS

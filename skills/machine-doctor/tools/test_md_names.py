@@ -8,7 +8,11 @@ Run from this directory: python3 -m unittest
 """
 
 import json
+import os
 import plistlib
+import shlex
+import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Sequence
@@ -170,6 +174,22 @@ class NamesTest(unittest.TestCase):
         plist = self.plist("vague", ["/bin/sh", "-c", "while true; do x; done"])
         [item] = self.names()
         self.assertIn(plist, md_names.one_line(item))
+
+    def test_the_fix_is_a_command_that_background_item_takes(self) -> None:
+        """Asked for: the fix names the skill and its install command, not steps in words."""
+        [line] = [x for x in md_names.HOW_TO.splitlines() if " install " in x]
+        program, *args, _ = shlex.split(line)
+        # Refused for its missing command, after the name and the plist were taken and
+        # before anything is built or loaded.
+        job = self.plist("mate", [])
+        done = subprocess.run(
+            [sys.executable, program, *args, job],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "HOME": str(self.dir)},
+        )
+        self.assertIn("put the whole command in ProgramArguments", done.stderr)
 
     def test_snapshot_warns_of_launchers_and_only_notes_script_names(self) -> None:
         for label, args, *_ in RECORDED:

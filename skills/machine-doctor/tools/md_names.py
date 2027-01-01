@@ -32,11 +32,16 @@ SCRIPT_SUFFIXES = frozenset(
 )
 SUBCOMMANDS = frozenset({"exec", "run", "tool"})  # `uv tool run`, `exec x` in a shell
 
-HOW_TO = """\
-Give the item its own small app, named as Igor should read it (such as Cockpit Mate.app),
-signed with Igor's Apple Development signature. Make the program inside that app the first
-program in the plist, let it start the script, and name the app's bundle id in
-AssociatedBundleIdentifiers. Never put uv, python, node, sh, bash or env first."""
+# The copy beside this skill: background-item may not be linked into ~/.claude/skills.
+BACKGROUND_ITEM = (
+    Path(__file__).resolve().parents[2] / "background-item" / "background_item.py"
+)
+HOW_TO = f"""\
+Fix an item with the background-item skill, which runs it under an app with a name of its own:
+  {shlex.quote(str(BACKGROUND_ITEM))} install --name "Cockpit Mate" ~/Library/LaunchAgents/LABEL.plist
+Put in the item's label, and a name that says what it is. This writes over the plist and restarts
+the item, so ask first and keep a copy. If an installer wrote the plist, change that installer
+instead. Only for items in ~/Library/LaunchAgents, never for one with administrator rights."""
 
 
 @dataclass(frozen=True)
