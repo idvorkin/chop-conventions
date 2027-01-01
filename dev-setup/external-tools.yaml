@@ -31,7 +31,7 @@ tools:
     source: https://github.com/idvorkin/settings
     install: cargo install --path ~/gits/settings/rust/tmux_helper --force
     check: rmux_helper --version
-    why: Canonical tmux / /proc primitives — see CLAUDE.md "Environment Primitives".
+    why: Herdr pane layout toggle and scrollback link picker, bound to keys in settings' herdr config.
     status: adopted
 
   - name: herdr

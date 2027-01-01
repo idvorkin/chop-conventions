@@ -178,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         length = self.headers.get("Content-Length", "")
         if not length.isdecimal() or int(length) > MAX_BODY:
-            return self.answer(HTTPStatus.CONTENT_TOO_LARGE)
+            return self.answer(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         # Read before any answer: closing with unread bytes can drop the answer on its way.
         body = self.rfile.read(int(length))
         if self.path != "/":

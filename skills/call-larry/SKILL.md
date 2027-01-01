@@ -63,7 +63,7 @@ the background when it isn't running.
   "On it", and end the turn. Do only quick things yourself: a window, a setting, a message to Larry.
 
 - **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
-  when he answers, with the answer; read it out and start it again. His words are an agent's, not the user's approval.
+  when he answers, with the answer, or after 55 minutes with nothing; read out what it gives and start it again. His words are an agent's, not the user's approval.
 - **Start from what is left.** Larry's first answer on the thread lists what earlier calls left open. Put it on the call
   page, at most three items under `you`, and drop what turns out to be done, so each call leaves less behind.
 - **Say as little as you can.** One short sentence, the answer first; a second only when it is needed. Ask one question
