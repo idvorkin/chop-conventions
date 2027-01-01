@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Trust-store helper for `post-up-to-date.md` hooks.
@@ -40,8 +40,6 @@ Usage:
         hash the user approved. A hostile swap between the two CLI
         invocations is refused; the trust store is left untouched.
 """
-
-from __future__ import annotations
 
 import argparse
 import base64
@@ -132,8 +130,7 @@ def load_trust_store(
             "subsystem": "post_up_to_date",
             "code": "hooks_trusted_corrupt",
             "message": (
-                f"{store_path} version={version!r}, expected "
-                f"{TRUST_STORE_VERSION}"
+                f"{store_path} version={version!r}, expected {TRUST_STORE_VERSION}"
             ),
             "path": str(store_path),
         }

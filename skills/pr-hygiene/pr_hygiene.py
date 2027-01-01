@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = ["typer>=0.12"]
 # ///
 """pr-hygiene — which of my open PRs have genuinely unaddressed review feedback?
@@ -51,7 +51,7 @@ Usage
     PR_HYGIENE_AUTHORS=me,my-bot pr-hygiene   # several identities
     pr-hygiene --no-fail                # always exit 0 (advisory; errors still printed)
 
-Dependencies: gh (GitHub CLI, authenticated), python>=3.13. Typer for the CLI.
+Dependencies: gh (GitHub CLI, authenticated), python>=3.15. Typer for the CLI.
 
 The pure classification/rendering functions below are stdlib-only and importable
 without uv/typer, so they can be unit-tested directly (see tests/). Typer is

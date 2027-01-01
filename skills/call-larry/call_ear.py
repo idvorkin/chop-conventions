@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = ["numpy>=1.26", "sherpa-onnx>=1.10"]
 # ///
 """Listen beside a Claude Code voice call: record both sides, and say whose voice is on the microphone.

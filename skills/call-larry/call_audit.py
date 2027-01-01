@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """How much the voice said on the newest call, so the next one can be shorter. Prints JSON: how many replies, their

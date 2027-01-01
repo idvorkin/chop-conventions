@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """The raw material for a call's retro: each time the user may have been frustrated, corrected the call, repeated

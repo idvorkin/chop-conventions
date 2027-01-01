@@ -16,8 +16,6 @@ bd 1.0.5 via `bd show <id> --json` / `bd show <id> --json
 bd emits a top-level `parent` field on children of a parent-child dep.
 """
 
-from __future__ import annotations
-
 import io
 import json
 import sys

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 """YouTube VTT captions -> timestamped ~30 s blocks for a transcript page.
 
     vtt_to_blocks.py raw/video.en.vtt transcript.md [--block 30]

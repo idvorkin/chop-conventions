@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Wait for Larry's next answers in a call's thread, print them and exit. Run it in the background, and again after each.

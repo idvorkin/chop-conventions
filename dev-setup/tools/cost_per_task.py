@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = ["typer>=0.12"]
 # ///
 """Median API-equivalent $ cost per task, from Claude Code transcripts.

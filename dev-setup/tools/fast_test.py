@@ -1,12 +1,15 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 """Every test_*.py under skills/ and dev-setup/, minus @pytest.mark.slow: `just fast-test`.
 
 One pytest per directory (two of them hold a file of the same name), four at a
-time, in one throwaway uv environment: the system python3 has neither pytest,
-typer nor the Telegram bot's deps. numpy, pillow and scipy are for tests that
-skip themselves without them. Every directory runs, even after a failure.
-
-Keep this file to Python 3.9: it starts with the python3 on the path, and Apple's is 3.9.
+time, in one throwaway uv environment on this script's own Python: the system
+python3 has neither pytest, typer nor the Telegram bot's deps. numpy, pillow and
+scipy are for tests that skip themselves without them. Every directory runs,
+even after a failure.
 """
 
 import subprocess
@@ -17,13 +20,14 @@ from pathlib import Path
 DEPS = (
     "pytest typer python-telegram-bot aiosqlite numpy pillow scipy"  # one --with each
 ).split()
+PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 
 
 def run(test_dir: str) -> subprocess.CompletedProcess[str]:
     withs = [arg for dep in DEPS for arg in ("--with", dep)]
     pytest = ["python", "-m", "pytest", "-q", "-rs", "-m", "not slow", test_dir]
     return subprocess.run(
-        ["uv", "run", "--quiet", "--no-project", *withs, *pytest],
+        ["uv", "run", "--quiet", "--no-project", "--python", PYTHON, *withs, *pytest],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

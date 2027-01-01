@@ -52,7 +52,7 @@ Scripts that signal processes by pattern (cpulimit, pkill, kill by comm match) M
 
 **Default to Python for any non-trivial script, not shell.** Shell is for one-liners and the occasional `just` target. Anything with branching, data structures, or more than ~20 lines should be Python.
 
-- **Self-bootstrapping**: a `uv run --script` shebang with an inline PEP 723 dependency block, so there is no venv, `pip install` or setup. Default to `requires-python = ">=3.13"`, without `from __future__ import annotations` or compatibility shims. See [`python/uv-shebang-deps.md`](python/uv-shebang-deps.md) and [`python/python-cli.md`](python/python-cli.md).
+- **Self-bootstrapping**: a `uv run --script` shebang with an inline PEP 723 dependency block, so there is no venv, `pip install` or setup. Default to `requires-python = ">=3.15"`, without `from __future__ import annotations` or compatibility shims. See [`python/uv-shebang-deps.md`](python/uv-shebang-deps.md) and [`python/python-cli.md`](python/python-cli.md).
 - **Type-annotate everything; `just ty` must pass.** A new third-party import goes in both the script's PEP 723 block and the `dev` group in `pyproject.toml`; a script that imports its siblings needs its directory in `[tool.ty.environment] extra-paths`.
 - **Dependencies must earn their keep.** If a human will type `--help`, use Typer (`typer>=0.12`; Rich comes with it). If only Claude or a pipeline calls it, stay stdlib-only and emit JSON.
 - **Typer subcommands replace manual mutual exclusion.** Batch-vs-single mode and flags that can't combine are subcommands, not `parser.error()` calls.

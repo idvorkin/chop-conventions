@@ -11,8 +11,6 @@ Run with:
     python3 -m unittest discover -s skills/bulk/tests -p 'test_*.py'
 """
 
-from __future__ import annotations
-
 import io
 import json
 import sys

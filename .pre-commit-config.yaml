@@ -1,7 +1,8 @@
 repos:
   # 🐍 Python: Linting and formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.11
+    # Must know the Python in pyproject.toml: an older ruff silently falls back to 3.9 rules.
+    rev: v0.14.14
     hooks:
       - id: ruff
         name: Ruff Linter

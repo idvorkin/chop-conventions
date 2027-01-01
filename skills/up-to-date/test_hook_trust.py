@@ -10,8 +10,6 @@ but never touch the real user home.
 Run with: python3 -m unittest test_hook_trust.py
 """
 
-from __future__ import annotations
-
 import hashlib
 import io
 import json

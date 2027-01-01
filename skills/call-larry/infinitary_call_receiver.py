@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Take asks from calls on another Mac and drop each in Infinitary's Inbox. infinitary_send.py is the other end.

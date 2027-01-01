@@ -4,7 +4,7 @@ name = "chop-conventions"
 version = "0.0.0"
 # Without a minimum here, uv takes it from whichever Python it finds and rewrites uv.lock to
 # match, which fails the ty commit hook. A minimum on the dependency group does not stop that.
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 
 # The scripts keep their own PEP 723 deps; this group mirrors them so ty can resolve
 # third-party imports.
@@ -30,7 +30,7 @@ markers = ["slow: real processes or a browser; `just fast-test` leaves these out
 package = false
 
 [tool.ty.environment]
-python-version = "3.13"
+python-version = "3.15"
 # Directories whose scripts import their siblings (Python puts a script's own directory on
 # sys.path; ty does not).
 extra-paths = ["skills/approval-check", "skills/background-item", "skills/machine-doctor/tools", "skills/harden-telegram/tools", "skills/call-larry", "skills/ui-design"]

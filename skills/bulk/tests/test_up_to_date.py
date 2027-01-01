@@ -4,8 +4,6 @@ subprocess.run and the diagnose resolver are always faked: no real
 diagnose run, no git calls.
 """
 
-from __future__ import annotations
-
 import sys
 import tempfile
 import unittest

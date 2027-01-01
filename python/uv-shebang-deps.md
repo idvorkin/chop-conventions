@@ -10,7 +10,7 @@ Add dependency block immediately after shebang:
 
 ```python
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = [
 #     "typer",
 #     "icecream",
