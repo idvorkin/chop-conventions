@@ -33,7 +33,7 @@ to every opted-in machine automatically.
 
 ### Skills Execution
 
-When executing skills, follow ALL phases/steps defined in the SKILL.md — do not skip phases. If a phase seems unnecessary, ask before skipping.
+Follow the steps in the SKILL.md. When a step doesn't fit, leave it out and say which one and why.
 
 ### Proactiveness
 
@@ -66,7 +66,6 @@ Just do it - including obvious follow-up actions. Only pause when:
 - **Abort a background agent with `TaskStop`**, using the `agentId: <id>` from the Agent tool's result: wrong scope, a change of direction, or another agent already has the answer.
 - **A background agent that writes to a shared repo needs no yes when its work can be undone.** Say what it will do. Ask first only when it can't be undone, or when the request isn't clear: stopping an agent doesn't undo a pushed commit or an opened PR.
 - **Continue an agent with `SendMessage`** and the same id, running or finished. It keeps its full context, so prefer it over a duplicate dispatch when you only need to add a correction or follow-up.
-- **Name the task in every agent brief and branch.** A brief opens with `Task: <task-id>` on its own line (the bead id where the repo uses bd; fan-out agents for one task share it), and the branch starts with that id (`<task-id>-slug`). The `cost-per-task` skill attributes cost by these.
 - **`isolation: "worktree"` shares `.git/`.** Parallel agents see the same hooks, config and branches and can race on concurrent commits. Give each agent a unique output namespace (`result_<agent_id>_*.json`, `notes_<guid>.md`) and collate afterward.
 - **In an `isolation: "worktree"` subagent, `cd` does not persist between Bash calls.** The next call can run in the parent checkout, and commits then land on its branch, often `main`. Pass `-C <worktree-path>` to every git command, or check `git rev-parse --show-toplevel` before each commit and abort on mismatch.
 - **Don't `cd` into another worktree from the main session's Bash.** The harness adopts that directory as the session's primary working directory. Use absolute paths or `git -C <path>`, and never remove a worktree the session's cwd sits in. An outside agent that commits (Codex, Muse) gets a Herdr worktree instead: see the `muse-herdr` skill, section 1, step 2.
@@ -115,7 +114,7 @@ Just do it - including obvious follow-up actions. Only pause when:
   > — Keeping my human friend @idvorkin in the loop!
 
 - **Close PRs and issues you opened that become stale or superseded.** If Claude filed a PR or issue and it's no longer relevant (work redirected, approach pivoted, superseded by another PR, spec changed before review), close it yourself with a clear comment explaining why. Don't leave orphan PRs/issues for Igor to clean up — they accumulate and lose context. Always include a pointer to the replacement work (bead ID, superseding PR, or updated design doc).
-- **Before ending a session, run `pr-hygiene` to catch open PRs with unaddressed review feedback.** It ranks your open PRs across GitHub identities into needs-action / no-open-asks / clean, filtering out CodeRabbit auto-summaries and CI-bot noise so only genuine asks surface, and exits nonzero when any needs-action PR remains (so it can gate the close-out). Resolve or reply to each flagged review thread — GraphQL `resolveReviewThread` — rather than letting them silently accumulate. Tool: `skills/pr-hygiene/` in chop-conventions.
+- **Check every PR you worked on in this session for open review comments.** Fix or answer each one, then mark its thread resolved (GraphQL `resolveReviewThread`). `pr-hygiene --repo <owner/name>` lists them (`skills/pr-hygiene/` in chop-conventions).
 
 ### Python
 
