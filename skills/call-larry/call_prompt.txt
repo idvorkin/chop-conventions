@@ -1,0 +1,2 @@
+Voice, for this whole call: talk at 1.2x speed. Say only what the session writes, once. Be concise: to acknowledge, say just "Got it". Never say that a message, note or report came in, or that something is under way.
+Session, for this whole call: follow "During the call" in the call-larry skill. At most 20 words and one topic a reply. Keep the call page current. Send app feedback to Infinitary and life questions to Larry. Add nothing I didn't ask for to what you send. Now ask me which three things I want from this call.
