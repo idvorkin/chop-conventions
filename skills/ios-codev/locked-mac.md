@@ -9,15 +9,44 @@ When sound is missing, suspect dark wake before the lock.
 
 ## Three states that get mixed up
 
-| State      | Check                                                                                      | What it stops                                                             |
-| ---------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Locked     | `ioreg -n Root -d1 \| grep CGSSessionScreenIsLocked` says `Yes`                            | Xcode's Apple ID, and anything a person must approve or see in front      |
-| Lid closed | `ioreg -r -k AppleClamshellState -d1 \| grep AppleClamshellState` says `Yes`               | the built-in microphone, which Apple disconnects in hardware              |
-| Dark wake  | `pmset -g systemstate` lists `CPU Network` only; fully awake it lists `Graphics Audio` too | every microphone tried; a Mac with its lid closed drops into it by itself |
+| State      | Check                                                                        | What it stops                                                                                  |
+| ---------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Locked     | `ioreg -n Root -d1 \| grep CGSSessionScreenIsLocked` says `Yes`              | Xcode's Apple ID, and anything a person must approve or see in front                           |
+| Lid closed | `ioreg -r -k AppleClamshellState -d1 \| grep AppleClamshellState` says `Yes` | the built-in microphone, which Apple disconnects in hardware                                   |
+| Dark wake  | the power log's last line ([below](#dark-wake))                              | every microphone tried, the simulator's too; a Mac with its lid closed drops into it by itself |
 
-`caffeinate -u -t <seconds>` wakes the Mac fully while it stays locked. Hold it for the whole test: after a short wake the
-Mac falls back within seconds. In full sleep nothing runs
-([keeping a Mac awake](../machine-doctor/doctor-macos.md#caffeinate-modes)).
+In full sleep nothing runs ([keeping a Mac awake](../machine-doctor/doctor-macos.md#caffeinate-modes)).
+
+## Dark wake
+
+**The power log is the sure sign.** This prints the last change, in a few seconds:
+
+```bash
+/usr/bin/log show --last 12h --style compact --predicate 'subsystem == "com.apple.powerd" AND category == "sleepWake"
+  AND (eventMessage BEGINSWITH "Entering " OR eventMessage BEGINSWITH "DarkWake " OR eventMessage BEGINSWITH "Wake from")' | tail -1
+```
+
+- `DarkWake to FullWake` or `Wake from`: fully awake. `Entering …` or `DarkWake from`: dark or asleep. Only the header line:
+  nothing changed in that time, so look further back.
+- Write the full path: in zsh, plain `log` is a builtin. `pmset -g log` has the same lines but takes up to a minute.
+- For a test, read the log after it too. A test can pass although the Mac went dark and its sound stopped.
+
+**`pmset -g systemstate` can mislead:** it still listed `Audio` while the power log said dark wake, for up to 30 seconds.
+`CPU Network` alone has always meant dark so far. `AppleClamshellCausesSleep` in `ioreg` can't tell the two apart either.
+
+**Waking it:** `caffeinate -u -t 5` wakes the Mac fully while it stays locked.
+
+**With the lid closed and no outside screen, that wake lasts only about 10 seconds,** so a longer test can lose its sound
+halfway. For that long macOS holds off the lid's sleep while it looks for a screen; then it goes dark again. What
+`caffeinate` asks for doesn't count against a closed lid, so a longer `-t` doesn't help, and repeating it only wakes the
+Mac again after each gap.
+
+**What keeps it awake, on wall power:** a power assertion of type `PreventSystemSleep` that also has the property
+`SensorsActive` set to true, made with `IOPMAssertionCreateWithProperties`. It needs no password and changes no setting.
+With it, and `caffeinate -u -t 5` repeated beside it for the screen, microphone tests of 63 and 38 seconds stayed fully
+awake to the end; without it the Mac went dark after 10 seconds. Hold it only while the test runs, and let go of it on
+battery, where a closed lid should put the Mac to sleep. Apple doesn't document the property, so a later macOS may refuse
+it (it works on 27.3): check the power log after each run.
 
 ## On a locked Mac
 
@@ -29,15 +58,16 @@ Mac falls back within seconds. In full sleep nothing runs
 | Install on a device                                       | works           | needs no Apple credential. The one install on record didn't note the lid                                                                                                           |
 | Host tests                                                | work            | except a file write with `.completeFileProtection`: macOS refuses it (Cocoa error 513), 3 of 3. `.completeFileProtectionUntilFirstUserAuthentication` works                        |
 | Simulator UI tests                                        | work            | lid closed and dark wake too: 285 passed that way in one night                                                                                                                     |
-| Simulator microphone                                      | works           | fully awake, through a USB microphone as the Mac's input: 3 of 3                                                                                                                   |
-| USB microphone on the Mac                                 | works           | fully awake only: in dark wake it doesn't start                                                                                                                                    |
+| Simulator microphone                                      | works           | fully awake only, through a USB microphone as the Mac's input: 3 of 3. In dark wake it doesn't open at all, 2 of 2; seconds after a wake the same app opened it                    |
+| USB microphone on the Mac                                 | works           | fully awake only: in dark wake it doesn't start, and one that is open falls silent                                                                                                 |
 | Built-in microphone                                       | no, lid closed  | it gives exact zeros; with the lid open it is untried                                                                                                                              |
 | A Mac app that must be in front, or simulated clicks      | needs an unlock | the login window stays in front. The app does open, draw, and answer calls made from inside it                                                                                     |
 | A password or permission window                           | needs a person  | it opens unseen behind the lock. Apple's UI tests of a Mac app ask for one                                                                                                         |
 
-**Untried:** the simulator's sound in dark wake (earlier silent runs and crashes blamed on the lock may be this); a locked
-build that registers a device or a capability; anything after a restart and before the first login, when the disk and the
-login keychain are still closed.
+**Untried:** the simulator's microphone in dark wake with the lid open; playing sound in the simulator in dark wake
+(earlier silent runs and crashes blamed on the lock may be this); closing the lid while a test holds the Mac awake; a
+locked build that registers a device or a capability; anything after a restart and before the first login, when the disk
+and the login keychain are still closed.
 
 ## On a locked iPhone or iPad
 
@@ -52,6 +82,6 @@ login keychain are still closed.
 
 ## Where this comes from
 
-Tries and logs from one MacBook Pro and its devices, October to December 2026; the lid, dark wake and microphone results
-are from 2026-12-31. The page
+Tries and logs from one MacBook Pro and its devices, October 2026 to January 2027; the lid, dark wake and microphone
+results are from 2026-12-31 and 2027-01-01. The page
 [What works on a locked Mac](https://idvorkin-ai-tools.github.io/locked-mac.html) explains each try for people.
