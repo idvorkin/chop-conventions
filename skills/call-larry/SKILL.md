@@ -39,7 +39,7 @@ the background when it isn't running.
 ## During the call
 
 - **Brief the voice in your first reply of every call**, also when the user pasted the call prompt. The call's voice never
-  reads this file, only what you write. Write the "Voice" line of [call_prompt.txt](call_prompt.txt), word for word. Write
+  reads this file, only what you write. Write the "Voice" part of [call_prompt.txt](call_prompt.txt), word for word. Write
   it again after the call reconnects, and as soon as the voice breaks it.
 - **Then ask: "Which three things do you want from this call?"** Put them on the call page under `running`, first. News about anything
   else goes on the page and is not spoken until the user asks or the three are done.
