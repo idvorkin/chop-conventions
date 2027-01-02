@@ -10,6 +10,7 @@ from typing import Any, NoReturn
 import call_audit
 import call_board
 import call_larry
+import call_music
 import call_retro
 import call_update
 import infinitary_send
@@ -19,6 +20,7 @@ SCRIPTS = [
     call_audit,
     call_board,
     call_larry,
+    call_music,
     call_retro,
     call_update,
     infinitary_send,
