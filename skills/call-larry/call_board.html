@@ -79,7 +79,8 @@
         font: inherit;
         cursor: pointer;
       }
-      #break {
+      #break,
+      #prompt {
         padding: 0.2em 0.6em;
         border: 1.5px solid currentColor;
         border-radius: 1em;
@@ -254,6 +255,7 @@
         <p id="at"></p>
         <p id="clock"></p>
         <button id="break"></button>
+        <button id="prompt">📋 Copy prompt</button>
       </div>
       <p id="now"></p>
       <section id="running"></section>
@@ -320,6 +322,20 @@
         localStorage.setItem(`break-${started}`, Date.now());
         tick();
       };
+      // The older copy command: it also works in a page opened from a file, and says at once whether it did.
+      document.getElementById("prompt").onclick = ({
+        currentTarget: button,
+      }) => {
+        const words = document.createElement("textarea");
+        words.value = latest?.prompt ?? "";
+        document.body.append(words);
+        words.select();
+        const copied = words.value && document.execCommand("copy");
+        words.remove();
+        button.focus();
+        button.textContent = copied ? "✓ Copied" : "✗ Not copied";
+        setTimeout(() => (button.textContent = "📋 Copy prompt"), 2000);
+      };
       // call_board.py writes board.js beside this page; a script tag can load it from a file, where fetch can't.
       window.board = (data) => {
         // A new version of this page replaces the open one, so nobody has to open it again.
@@ -331,6 +347,7 @@
         latest = data;
         started = data.started;
         updated = data.updated;
+        document.getElementById("prompt").title = data.prompt;
         tick();
         document.getElementById("now").textContent = data.now;
         let number = 0;
