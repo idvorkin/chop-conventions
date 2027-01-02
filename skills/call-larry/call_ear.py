@@ -240,10 +240,17 @@ def utterances(you: "Vector", claude: "Vector") -> list[tuple[int, int]]:
     return [(a, b) for a, b in found if b - a >= 3]
 
 
-def read_track(path: Path) -> "Vector":
+def read_track(path: Path, last_s: int | None = None) -> "Vector":
+    """The track, or only its last seconds."""
     import numpy as np
 
-    raw = path.read_bytes() if path.is_file() else b""
+    raw = b""
+    if path.is_file():
+        with path.open("rb") as file:
+            if last_s is not None:
+                samples = path.stat().st_size // 2
+                file.seek(2 * max(0, samples - last_s * RATE))
+            raw = file.read()
     return np.frombuffer(raw[: len(raw) // 2 * 2], "<i2").astype(np.float32) / 32768
 
 

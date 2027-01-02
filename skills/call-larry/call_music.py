@@ -1,12 +1,14 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
-# dependencies = []
+# dependencies = ["numpy>=1.26"]
 # ///
 """Quiet music from Apple Music under a voice call, to cover the noise around the caller.
 
-    call_music.py on [--volume 20] [--playlist NAME]   play the playlist, or what Music already has loaded
+    call_music.py on [--volume 20] [--playlist NAME]   play the playlist, else "Call Background" when Music has one,
+                                                       else what Music already has loaded
     call_music.py quieter | louder                     one step
+    call_music.py match                                one step towards what suits the noise of the last minute
     call_music.py off                                  pause, and put Music's own volume back
     call_music.py status                               change nothing (also without a word)
 
@@ -15,6 +17,7 @@ ask whether Music may be controlled. Prints JSON; `problem` says in plain words 
 """
 
 import json
+import math
 import subprocess
 import sys
 import time
@@ -23,9 +26,20 @@ from typing import Any
 import call_ear
 from call_usage import Parser
 
-BEFORE = call_ear.HOME / "music.json"  # Music as it was; there only until `off`
+BEFORE = (
+    call_ear.HOME / "music.json"
+)  # Music as it was, and what `match` knows; there only until `off`
+PLAYLIST = "Call Background"
 QUIET = 20
 STEP = 5
+# `match`: in a quiet room QUIET suits, and each decibel of noise over that adds PER_DB.
+# ponytail: set from the levels of a few calls with one microphone; `match` starts over from any volume the user sets
+QUIET_ROOM_DB = -75.0
+PER_DB = 1.5
+LOWEST, HIGHEST = 15, 60
+MATCH_STEP = 10
+LISTEN_S = 60
+STALE_S = 30  # a recording not written to for this long is over
 START_S = 5.0  # a streamed song can take a moment to begin
 
 # Each gets its argument, if any, as `wanted`. Only these reach Music.
@@ -68,8 +82,8 @@ def osascript(script: str, wanted: str = "") -> str:
     return done.stdout.strip()
 
 
-def output_device() -> str:
-    """The name of what the Mac plays through; empty when it can't be told."""
+def output_device() -> tuple[str, bool]:
+    """(what the Mac plays through, whether it is headphones). The name is empty when it can't be told."""
     try:
         done = subprocess.run(
             ["system_profiler", "SPAudioDataType", "-json"],
@@ -81,10 +95,17 @@ def output_device() -> str:
         for group in json.loads(done.stdout)["SPAudioDataType"]:
             for device in group["_items"]:
                 if "coreaudio_default_audio_output_device" in device:
-                    return device["_name"]
-    except (subprocess.SubprocessError, ValueError, KeyError):
+                    name = device["_name"]
+                    kind = device.get("coreaudio_device_transport", "")
+                    # ponytail: a Bluetooth speaker without "speaker" in its name passes for headphones
+                    worn = kind.endswith("bluetooth") or any(
+                        word in name.lower()
+                        for word in ("headphone", "headset", "pods")
+                    )
+                    return name, worn and "speaker" not in name.lower()
+    except subprocess.SubprocessError, ValueError, KeyError:
         pass
-    return ""
+    return "", False
 
 
 def running() -> bool:
@@ -116,6 +137,14 @@ def remember() -> None:
         BEFORE.write_text(json.dumps(before))
 
 
+def set_by_script(base: tuple[int, float]) -> None:
+    """Note the volume as the script's own choice; any other volume `match` finds later is the user's.
+    `base` is a volume and the noise, in decibels, that it suits."""
+    before = json.loads(BEFORE.read_text())
+    before |= {"set": int(osascript(VOLUME)), "base": base}
+    BEFORE.write_text(json.dumps(before))
+
+
 def off() -> dict[str, Any]:
     if (
         not running()
@@ -135,12 +164,17 @@ def off() -> dict[str, Any]:
 def on(volume: int | None, playlist: str | None) -> dict[str, Any]:
     if not running():
         osascript(LAUNCH)
-    if playlist is not None and osascript(HAS_PLAYLIST, playlist) != "true":
+    if playlist is None:
+        playlist = PLAYLIST if osascript(HAS_PLAYLIST, PLAYLIST) == "true" else None
+    elif osascript(HAS_PLAYLIST, playlist) != "true":
         raise Problem(f"Music has no playlist called {playlist}")
+    first = volume is None and not BEFORE.exists()
     if volume is None:  # a new playlist keeps the volume the user settled on
-        volume = int(osascript(VOLUME)) if BEFORE.exists() else QUIET
+        volume = QUIET if first else int(osascript(VOLUME))
     remember()
     osascript(SET_VOLUME, str(volume))  # before the first sound
+    if first:
+        set_by_script((QUIET, QUIET_ROOM_DB))
     why = ""
     try:
         if playlist is None:
@@ -157,7 +191,7 @@ def on(volume: int | None, playlist: str | None) -> dict[str, Any]:
                 f"there is nothing to play: pick a song in Music, or name a playlist{why}"
             )
         time.sleep(0.25)
-    device = output_device()
+    device, _ = output_device()
     result = status() | {"output": device or "unknown"}
     # ponytail: goes by the name, so a Bluetooth speaker with another name gets no warning
     if "speaker" in device.lower():
@@ -176,13 +210,56 @@ def step(by: int) -> dict[str, Any]:
     return status()
 
 
+def room_db() -> float:
+    """How loud the room was in the last minute, between words, in decibels below the loudest the microphone gives."""
+    tracks = sorted(call_ear.CALLS.glob("*/you.pcm"))
+    if not tracks or time.time() - tracks[-1].stat().st_mtime > STALE_S:
+        raise Problem(
+            "no call is being recorded now, so the noise in the room can't be heard"
+        )
+    level = call_ear.room_level(call_ear.read_track(tracks[-1], LISTEN_S))
+    if not level:
+        raise Problem(
+            "the microphone's recording is silent, so the noise can't be heard"
+        )
+    return 20 * math.log10(level)
+
+
+def match_room() -> dict[str, Any]:
+    if not running() or osascript(STATE) != "playing":
+        return status()
+    device, headphones = output_device()
+    if not headphones:  # the music would raise the noise, and the noise the music
+        raise Problem(
+            f"the sound comes out of {device or 'an unknown device'}, not headphones as far as the script can tell, "
+            "so the microphone may hear the music itself: the volume stays as it is"
+        )
+    noise = room_db()
+    remember()
+    before = json.loads(BEFORE.read_text())
+    volume = int(osascript(VOLUME))
+    if before.get("set") != volume:
+        set_by_script((volume, noise))
+        why = "the user chose this volume: it stays, and follows the noise from here"
+    else:
+        base, base_noise = before["base"]
+        suits = round(base + PER_DB * (noise - base_noise))
+        # A base the user set outside the limits widens them.
+        suits = min(max(suits, min(LOWEST, base)), max(HIGHEST, base))
+        by = min(MATCH_STEP, max(-MATCH_STEP, suits - volume))
+        osascript(SET_VOLUME, str(volume + by))
+        set_by_script((base, base_noise))
+        why = f"{suits} suits the noise"
+    return status() | {"volume_was": volume, "noise_db": round(noise), "why": why}
+
+
 def main() -> int:
     parser = Parser(__doc__)
     parser.add_argument(
         "action",
         nargs="?",
         default="status",
-        choices=["on", "quieter", "louder", "off", "status"],
+        choices=["on", "quieter", "louder", "match", "off", "status"],
     )
     parser.add_argument("--volume", type=int, choices=range(101), metavar="0-100")
     parser.add_argument("--playlist", metavar="NAME")
@@ -199,6 +276,8 @@ def main() -> int:
                 result = step(-STEP)
             case "louder":
                 result = step(STEP)
+            case "match":
+                result = match_room()
             case _:
                 result = status()
     except Problem as problem:

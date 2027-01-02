@@ -1,10 +1,12 @@
 """call_music.py against a stand-in for the Music app: no test reaches the real one, or makes a sound."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
+import call_ear
 import call_music
 import pytest
 
@@ -19,6 +21,7 @@ class Music:
         self.track: str | None = "Old Song"
         self.playlists = {'Rain "soft"': "Drizzle"}
         self.output = "AirPods"
+        self.transport = "bluetooth"
         self.allowed = True
         self.heard: list[int] = []  # the volume each time a song began
 
@@ -34,6 +37,7 @@ class Music:
                 {
                     "_name": self.output,
                     "coreaudio_default_audio_output_device": "spaudio_yes",
+                    "coreaudio_device_transport": f"coreaudio_device_type_{self.transport}",
                 },
             ]
             said = json.dumps({"SPAudioDataType": [{"_items": devices}]})
@@ -81,6 +85,7 @@ def music(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Music:
     fake = Music()
     monkeypatch.setattr("subprocess.run", fake.run)
     monkeypatch.setattr(call_music, "BEFORE", tmp_path / "CallLarry" / "music.json")
+    monkeypatch.setattr(call_ear, "CALLS", tmp_path / "CallLarry" / "calls")
     monkeypatch.setattr(call_music, "START_S", 0.0)
     return fake
 
@@ -156,3 +161,100 @@ def test_a_refused_permission_is_said_plainly(music: Music, call: Any) -> None:
     music.allowed = False
     assert "Automation" in call("on")["problem"]
     assert music.volume == 70
+
+
+def test_on_prefers_the_call_background_playlist(music: Music, call: Any) -> None:
+    music.playlists["Call Background"] = "Waves"
+    assert call("on")["track"] == "Waves"
+    assert call("on", "--playlist", 'Rain "soft"')["track"] == "Drizzle"
+
+
+@pytest.fixture
+def room() -> Any:
+    """Makes the recording of a call: a loud minute long ago, then speech with the room's noise between the words."""
+    np = pytest.importorskip("numpy")
+    you = call_ear.CALLS / "2027-01-01-100000" / "you.pcm"
+
+    def room(db: float) -> Path:
+        def sound(seconds: int, loud: float) -> Any:
+            return np.random.default_rng(0).normal(0, loud, seconds * call_ear.RATE)
+
+        noise = 10 ** (db / 20)
+        parts = [sound(60, 0.2), *[sound(8, 0.1), sound(2, noise)] * 6]
+        you.parent.mkdir(parents=True, exist_ok=True)
+        you.write_bytes((np.concatenate(parts) * 32767).astype("<i2").tobytes())
+        return you
+
+    return room
+
+
+def test_match_follows_the_noise_in_steps_within_limits(
+    music: Music, call: Any, room: Any
+) -> None:
+    call("on")
+    room(-55)
+    said = call("match")
+    assert (said["volume_was"], said["volume"], said["noise_db"]) == (20, 30, -55)
+    assert [call("match")["volume"] for _ in range(3)] == [40, 50, 50]
+    room(-30)
+    assert [call("match")["volume"] for _ in range(2)] == [60, 60]
+    room(-80)
+    assert [call("match")["volume"] for _ in range(6)] == [50, 40, 30, 20, 15, 15]
+    assert call("off")["volume_restored"] is True
+    assert music.volume == 70
+
+
+@pytest.mark.parametrize("by_hand", [True, False])
+def test_match_keeps_the_users_volume_and_goes_on_from_it(
+    music: Music, call: Any, room: Any, by_hand: bool
+) -> None:
+    call("on")
+    room(-55)
+    call("match")
+    if by_hand:
+        music.volume = 70  # above the limit, and still the user's
+    else:
+        call("on", "--volume", "70")
+    assert call("match")["volume"] == 70
+    assert call("match")["volume"] == 70
+    room(-59)
+    assert call("match")["volume"] == 64
+
+
+def test_match_leaves_music_alone_when_it_is_not_playing(
+    music: Music, call: Any
+) -> None:
+    assert call("match")["music"] == "paused"
+    assert music.volume == 70
+    assert not call_music.BEFORE.exists()
+
+
+@pytest.mark.parametrize(
+    ("output", "transport", "fits"),
+    [
+        ("External Headphones", "builtin", True),
+        ("MacBook Air Speakers", "builtin", False),
+        ("Kitchen Speaker", "bluetooth", False),
+        ("Monitor", "hdmi", False),
+    ],
+)
+def test_match_needs_headphones(
+    music: Music, call: Any, room: Any, output: str, transport: str, fits: bool
+) -> None:
+    call("on")
+    room(-55)
+    music.output, music.transport = output, transport
+    said = call("match")
+    assert fits or output in said["problem"]
+    assert music.volume == (30 if fits else 20)
+
+
+def test_match_needs_a_recording_of_now(music: Music, call: Any, room: Any) -> None:
+    call("on")
+    assert "no call is being recorded" in call("match")["problem"]
+    you = room(-55)
+    os.utime(you, (1, 1))
+    assert "no call is being recorded" in call("match")["problem"]
+    you.write_bytes(bytes(call_ear.RATE * 4))
+    assert "silent" in call("match")["problem"]
+    assert music.volume == 20
