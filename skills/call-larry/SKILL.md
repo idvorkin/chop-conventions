@@ -32,6 +32,7 @@ the background when it isn't running.
   then ask the user to type `/voice call`. A skill can't start the call itself.
   Then give them the call prompt to paste once the call is on: show [call_prompt.txt](call_prompt.txt) in a code block,
   and copy it with `pbcopy < ~/.claude/skills/call-larry/call_prompt.txt`, saying that it's on the clipboard.
+  The call page has a button that copies it again.
 - **Not ready:** say what failed in plain words. A call still works without Larry; let the user choose.
 - **Another part failed** (`mic_ok`, `listener_ok` or `screen_ok` is false): name it, and go on.
 

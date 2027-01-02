@@ -35,6 +35,7 @@ def test_the_page_gets_the_board_and_only_web_links(
     sent = (tmp_path / "board" / "board.js").read_text().strip()
     shown = json.loads(sent.removeprefix("board(").removesuffix(");"))
     assert shown["started"] == 1000.0
+    assert shown["prompt"].startswith("Voice, for this whole call:")
     assert before <= shown["updated"] <= time.time()
     assert shown["you"] == [{"text": "Merge it?", "steps": ["Look", "Say yes"]}]
     (camera,) = shown["running"]

@@ -28,6 +28,7 @@ from call_usage import Parser
 
 FOLDER = Path.home() / "Library" / "Application Support" / "CallLarry" / "board"
 PAGE = Path(__file__).resolve().parent / "call_board.html"
+PROMPT = Path(__file__).resolve().parent / "call_prompt.txt"
 PARTS = ("you", "running", "done")
 STATES = {
     "stuck": "⛔ Stuck",
@@ -143,6 +144,7 @@ def main() -> int:
     now = datetime.now()
     board["machines"] = list(MACHINES.values())
     board["states"] = STATES
+    board["prompt"] = PROMPT.read_text().strip()
     board["updated"] = now.timestamp()
     call = call_under_way()
     board["started"] = call[1] if call else None
