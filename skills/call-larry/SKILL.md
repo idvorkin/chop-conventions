@@ -30,14 +30,16 @@ the background when it isn't running.
 
 - **Ready:** say in one sentence which mic is in use, that the call is being recorded and that the screen is shared,
   then ask the user to type `/voice call`. A skill can't start the call itself.
+  Then give them the call prompt to paste once the call is on: show [call_prompt.txt](call_prompt.txt) in a code block,
+  and copy it with `pbcopy < ~/.claude/skills/call-larry/call_prompt.txt`, saying that it's on the clipboard.
 - **Not ready:** say what failed in plain words. A call still works without Larry; let the user choose.
 - **Another part failed** (`mic_ok`, `listener_ok` or `screen_ok` is false): name it, and go on.
 
 ## During the call
 
-- **Brief the voice in your first reply of every call.** The call's voice never reads this file, only what you write. Write:
-  "Voice, for this whole call: talk at 1.2x speed. Say only what I write, once. Be concise: to acknowledge, say just
-  'Got it'. Never say that a message, note or report came in, or that something is under way." Write it again after the call reconnects, and as soon as the voice breaks it.
+- **Brief the voice in your first reply of every call**, also when the user pasted the call prompt. The call's voice never
+  reads this file, only what you write. Write the "Voice" line of [call_prompt.txt](call_prompt.txt), word for word. Write
+  it again after the call reconnects, and as soon as the voice breaks it.
 - **Then ask: "Which three things do you want from this call?"** Put them on the call page under `running`, first. News about anything
   else goes on the page and is not spoken until the user asks or the three are done.
 - **When the user says a thing a second time, your last answer missed it.** Answer only that, in one sentence that starts
