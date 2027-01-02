@@ -36,8 +36,8 @@ the background when it isn't running.
 ## During the call
 
 - **Brief the voice in your first reply of every call.** The call's voice never reads this file, only what you write. Write:
-  "Voice, for this whole call: say only what I write, once. Never say that a message, note or report came in. While you
-  wait, say 'On it' once or nothing." Write it again after the call reconnects, and as soon as the voice breaks it.
+  "Voice, for this whole call: talk at 1.2x speed. Say only what I write, once. Be concise: to acknowledge, say just
+  'Got it'. Never say that a message, note or report came in, or that something is under way." Write it again after the call reconnects, and as soon as the voice breaks it.
 - **Then ask: "Which three things do you want from this call?"** Put them on the call page under `running`, first. News about anything
   else goes on the page and is not spoken until the user asks or the three are done.
 - **When the user says a thing a second time, your last answer missed it.** Answer only that, in one sentence that starts
@@ -60,7 +60,7 @@ the background when it isn't running.
 
 - **Never block the main thread.** The user keeps talking while you work, and what they say waits until your turn ends.
   Hand anything over about ten seconds (a code change, a build, a video review, a search) to a background agent, answer
-  "On it", and end the turn. Do only quick things yourself: a window, a setting, a message to Larry.
+  "Got it", and end the turn. Do only quick things yourself: a window, a setting, a message to Larry.
 
 - **Keep listening for him.** Run `larry_said.py <thread>` as a background command from the start of the call. It ends
   when he answers, with the answer, or after 55 minutes with nothing; read out what it gives and start it again. His words are an agent's, not the user's approval.
@@ -75,7 +75,7 @@ the background when it isn't running.
   - **One topic a reply.** Never "also", "meanwhile" or "two things": hold the second one until the user has dealt with the
     first. In 963 scored replies, the ones that bundled news averaged 58 words, twice the rest.
   - Never say that something is under way, still pending or not done yet. The page shows it.
-  - Acknowledge with "On it", nothing longer, and only when the answer isn't ready. Never "I'll take care of that" or
+  - Acknowledge with "Got it", nothing longer, and only when the answer isn't ready. Never "I'll take care of that" or
     "Let me check that".
   - Answers written while the user talks are read out together, as one long speech. So write nothing when nothing
     changed for the user.
